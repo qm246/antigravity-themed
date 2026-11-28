@@ -942,6 +942,7 @@
         applyTheme();
       }
     }
+    syncEmptyGreeting(undefined, true);
     const st = getState();
     const shouldInstant = allowInstant || !st.sketchReveal;
     if (shouldInstant) {
@@ -1875,8 +1876,26 @@
     const PILLS = '.surface-composer :is([data-testid="project-selector-trigger"],[data-testid="branch-pill-trigger"],[aria-label="Select Environment"])';
     const BTB = '.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"]';
     const SB = '.agy-shell .bg-sidebar';
+    const hasCustomGreet = Boolean(st.tawaGreeting && Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean));
+    const gf = st.greetingFont || 'stark';
+    const greetFontMap = {
+      stark: `font-family:'SF Pro Display','Avenir Next',-apple-system,'Helvetica Neue',sans-serif!important;font-size:clamp(25px,2.45vw,34px)!important;line-height:1.36!important;font-weight:200!important;letter-spacing:0.018em!important;${isLight ? 'color:#0f172a!important;text-shadow:0 1px 2px rgba(255,255,255,0.55)!important;animation:agyGreetUnveil 0.76s cubic-bezier(0.16,1,0.3,1) both!important;' : `background:linear-gradient(112deg,#ffffff 0%,#e2e8f0 24%,#bae6fd 42%,#ffffff 52%,#7dd3fc 62%,#e2e8f0 82%,#ffffff 100%)!important;background-size:240% 100%!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;color:#f8fafc!important;filter:drop-shadow(0 2px 14px rgba(0,0,0,0.88)) drop-shadow(0 0 18px rgba(${darkAccentRgb},0.30))!important;text-shadow:none!important;animation:agyGreetUnveil 0.76s cubic-bezier(0.16,1,0.3,1) both,agyGreetGlint 1.35s cubic-bezier(0.22,1,0.36,1) 0.28s 1 both!important;`}`,
+      editorial: `font-family:'New York','Baskerville','Iowan Old Style',Georgia,serif!important;font-size:clamp(25px,2.4vw,34px)!important;line-height:1.38!important;font-weight:400!important;font-style:italic!important;letter-spacing:0.006em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : `0 2px 18px rgba(0,0,0,0.86),0 0 18px rgba(${darkAccentRgb},0.24)`}!important;animation:agyGreetUnveil 0.76s cubic-bezier(0.16,1,0.3,1) both!important;`,
+      geometric: `font-family:'Avenir Next','Futura','Helvetica Neue',sans-serif!important;font-size:clamp(23px,2.25vw,31px)!important;line-height:1.40!important;font-weight:300!important;letter-spacing:0.045em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : `0 2px 16px rgba(0,0,0,0.88),0 0 14px rgba(${darkAccentRgb},0.22)`}!important;animation:agyGreetUnveil 0.76s cubic-bezier(0.16,1,0.3,1) both!important;`,
+      hud_mono: `font-family:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,monospace!important;font-size:clamp(18px,1.75vw,24px)!important;line-height:1.48!important;font-weight:400!important;letter-spacing:0.085em!important;color:${isLight ? '#0f172a' : '#e0f2fe'}!important;text-shadow:${isLight ? 'none' : '0 2px 14px rgba(0,0,0,0.9),0 0 16px rgba(56,189,248,0.34)'}!important;animation:agyGreetUnveil 0.72s cubic-bezier(0.16,1,0.3,1) both!important;`,
+      handwriting: `font-family:'AgyTawaMali','Mali','Segoe Print',cursive!important;font-size:clamp(22px,2.15vw,29px)!important;line-height:1.44!important;font-weight:500!important;letter-spacing:0.01em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : '0 2px 15px rgba(0,0,0,0.85),0 1px 4px rgba(0,0,0,0.65)'}!important;animation:agyGreetUnveil 0.72s cubic-bezier(0.16,1,0.3,1) both!important;`
+    };
+    const greetCss = hasCustomGreet ? `
+      @keyframes agyGreetUnveil{0%{opacity:0;transform:translateY(14px) scale(0.965);clip-path:inset(0 18% 0 18%);}56%{opacity:1;clip-path:inset(0 0% 0 0%);}100%{opacity:1;transform:translateY(0) scale(1);clip-path:inset(0 0% 0 0%);}}
+      @keyframes agyGreetGlint{0%{background-position:100% 0;}100%{background-position:0% 0;}}
+      @keyframes agyGreetBeam{0%{opacity:0;transform:translateX(-50%) scaleX(0);}48%{opacity:0.95;}100%{opacity:0.78;transform:translateX(-50%) scaleX(1);}}
+      [data-testid="home-greeting"] .home-greeting-title,.agy-shell [data-agy-greeting]{position:relative!important;display:block!important;font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0 0 16px 0!important;}
+      [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::after,.agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);${greetFontMap[gf] || greetFontMap.stark}display:block!important;text-align:center!important;max-width:860px;margin:0 auto;white-space:normal!important;}
+      [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::before,.agy-shell [data-agy-greeting]::before{content:"";position:absolute;left:50%;bottom:0;width:164px;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(${darkAccentRgb},0.72) 28%,${isLight ? '#0f172a' : '#ffffff'} 50%,rgba(${darkAccentRgb},0.72) 72%,transparent 100%);box-shadow:${isLight ? 'none' : `0 0 10px rgba(${darkAccentRgb},0.55)`};transform-origin:center;animation:agyGreetBeam 0.72s cubic-bezier(0.22,1,0.36,1) 0.16s both;}
+    ` : '';
     const nextCss = `
       ${wpCss}
+      ${greetCss}
       ${st.hidePromo ? '[data-testid="model-selector-plan-footer"],[data-testid="model-selector-upgrade-for-access"]{display:none!important;}' : ''}
       ${sidebarOuterCss}
       ${SB} .bg-sidebar,
@@ -2459,8 +2478,90 @@
     if (force || shellChanged || holeAttrChanged || sideChanged) syncShellMetrics();
   }
 
-  function syncEmptyGreeting(stOverride) {
-    if (typeof window.__AGY_SYNC_GREETING__ === 'function') window.__AGY_SYNC_GREETING__(stOverride);
+  function ensureMaliGreetingFonts() {
+    if ($id('agy-greeting-font-style')) return;
+    const host = document.head || document.documentElement;
+    if (!host) return;
+    const ba = BOOT_ASSETS || {};
+    const subsets = [
+      [ba.greetingFontVi || 'assets/fonts/mali-500-vi.woff2', 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB'],
+      [ba.greetingFontLatinExt || 'assets/fonts/mali-500-latin-ext.woff2', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF'],
+      [ba.greetingFontLatin || 'assets/fonts/mali-500-latin.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD']
+    ];
+    const fontEl = document.createElement('style');
+    fontEl.id = 'agy-greeting-font-style';
+    fontEl.textContent = subsets.map(([p, r]) => `@font-face{font-family:'AgyTawaMali';font-style:normal;font-weight:500;font-display:swap;src:url("${sanitizeCssUrl(resolveMediaUrl(p))}") format('woff2');unicode-range:${r};}`).join('\n');
+    host.appendChild(fontEl);
+  }
+
+  function resolveGreetingText(raw, st) {
+    if (!raw) return '';
+    let s = String(raw);
+    if (s.includes('{time}')) {
+      const h = new Date().getHours();
+      s = s.replace(/\{time\}/g, h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening'));
+    }
+    if (s.includes('{op}')) {
+      const op = String((st && st.bootOperator) || 'Minh').trim();
+      s = s.replace(/\{op\}/g, op ? (op[0].toUpperCase() + op.slice(1).toLowerCase()) : 'Sir');
+    }
+    return s;
+  }
+
+  function pickCustomGreeting(st) {
+    const pool = Array.isArray(st.customGreetings) ? st.customGreetings.filter(Boolean) : [];
+    if (!pool.length) return '';
+    const prev = window.__AGY_LAST_GREETING__;
+    const choices = pool.length > 1 ? pool.filter((s) => s !== prev) : pool;
+    const picked = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+    window.__AGY_LAST_GREETING__ = picked;
+    return resolveGreetingText(picked, st);
+  }
+
+  function syncEmptyGreeting(stOverride, replayAnim = false) {
+    const st = stOverride || getState();
+    const gf = st.greetingFont || 'stark';
+    if (gf === 'handwriting') ensureMaliGreetingFonts();
+    else {
+      const oldF = $id('agy-greeting-font-style');
+      if (oldF) oldF.remove();
+    }
+    const hasCustom = Boolean(st.tawaGreeting && Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean));
+    if (!hasCustom) {
+      window.__AGY_GREET_EL__ = null;
+      if (window.__AGY_GREETING_ACTIVE__) {
+        window.__AGY_GREETING_ACTIVE__ = false;
+        document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
+          el.removeAttribute('data-agy-greeting');
+          delete el.dataset.agyGreetingOrig;
+        });
+      }
+      return;
+    }
+    let titleEl = window.__AGY_GREET_EL__;
+    if (!titleEl || !titleEl.isConnected) {
+      titleEl = document.getElementsByClassName('home-greeting-title')[0] || null;
+    }
+    if (!titleEl) {
+      window.__AGY_GREET_EL__ = null;
+      window.__AGY_GREETING_ACTIVE__ = false;
+      return;
+    }
+    window.__AGY_GREET_EL__ = titleEl;
+    window.__AGY_GREETING_ACTIVE__ = true;
+    const orig = (titleEl.textContent || '').trim();
+    const curAttr = titleEl.getAttribute('data-agy-greeting') || '';
+    const resolvedPool = st.customGreetings.filter(Boolean).map((r) => resolveGreetingText(r, st));
+    const needStamp = !curAttr || titleEl.dataset.agyGreetingOrig !== orig || !resolvedPool.includes(curAttr);
+    if (replayAnim && curAttr) {
+      titleEl.removeAttribute('data-agy-greeting');
+      void titleEl.offsetWidth;
+      titleEl.dataset.agyGreetingOrig = orig;
+      titleEl.setAttribute('data-agy-greeting', needStamp ? pickCustomGreeting(st) : curAttr);
+    } else if (needStamp) {
+      titleEl.dataset.agyGreetingOrig = orig;
+      titleEl.setAttribute('data-agy-greeting', pickCustomGreeting(st));
+    }
   }
 
   function stopTaskAudio() {
@@ -2511,6 +2612,7 @@
         applyTheme({}, { skipSave: true });
       }
     }
+    syncEmptyGreeting();
     injectMainSidebarButton();
     injectSettingsModalButton();
     hookSidebarScroll();
@@ -2520,8 +2622,21 @@
   }
 
   function scheduleTick(mutations) {
-    if (Array.isArray(mutations) && typeof window.__AGY_INTERCEPT_GREETING__ === 'function') {
-      window.__AGY_INTERCEPT_GREETING__(mutations);
+    if (Array.isArray(mutations)) {
+      const cached = window.__AGY_GREET_EL__;
+      if (!cached || !cached.isConnected) {
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === 'childList' && m.addedNodes && m.addedNodes.length) {
+            const titleEl = document.getElementsByClassName('home-greeting-title')[0];
+            if (titleEl) {
+              syncEmptyGreeting();
+              if (typeof window.__AGY_SYNC_CLOCK_NOW__ === 'function') window.__AGY_SYNC_CLOCK_NOW__();
+            }
+            break;
+          }
+        }
+      }
     }
     const attrChanged = Array.isArray(mutations) && mutations.some((m) => m.type === 'attributes');
     if (attrChanged) {
