@@ -1,13 +1,17 @@
 window.__AGY_LAZY_READER__ = function(ctx) {
   const {
     THEMES,
+    BOOT_ASSETS,
     DEFAULT_THEME_KEY,
     resolveUiTheme,
     getState,
     findActiveShell,
+    resolveMediaUrl,
+    sanitizeCssUrl,
     escapeHtml,
     showQuickToast,
   } = ctx;
+  const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
   const STYLE_ID = 'agy-reader-styles';
   const MAP_ID = 'agy-conv-map';
@@ -76,7 +80,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v7:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v8:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -241,13 +245,75 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         box-shadow: 0 0 0 1.5px rgba(${accentRgb}, 0.55), 0 10px 26px rgba(0, 0, 0, 0.62) !important;
       }
       .agy-shell [data-testid="worked-for-collapsible"] {
-        border: 1px solid rgba(255, 255, 255, 0.07) !important;
-        background: rgba(8, 11, 18, 0.48) !important;
-        transition: border-color 0.18s ease, background 0.18s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.085) !important;
+        border-radius: 10px !important;
+        background: ${isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(8, 11, 18, 0.56)'} !important;
+        box-shadow: inset 0 1px 0 ${isLight ? 'rgba(255,255,255,0.6)' : 'rgba(255, 255, 255, 0.08)'}, 0 3px 12px rgba(0, 0, 0, ${isLight ? '0.06' : '0.30'}) !important;
+        transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease !important;
       }
       .agy-shell [data-testid="worked-for-collapsible"]:hover {
-        border-color: rgba(${accentRgb}, 0.34) !important;
-        background: rgba(12, 16, 26, 0.72) !important;
+        border-color: rgba(${accentRgb}, 0.38) !important;
+        background: ${isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(12, 16, 26, 0.78)'} !important;
+      }
+      .agy-shell [data-testid="worked-for-collapsible"] button[aria-expanded="true"] {
+        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
+      }
+      .agy-shell [data-testid="worked-for-collapsible"] > div > div + div,
+      .agy-shell [data-testid="worked-for-collapsible"] [role="region"] {
+        border-left: 1.5px solid rgba(${accentRgb}, 0.36) !important;
+        margin-left: 11px !important;
+        padding-left: 10px !important;
+      }
+      .agy-shell [data-testid="step-plan"] {
+        background: ${isLight ? 'rgba(255,255,255,0.72)' : 'rgba(8, 11, 19, 0.72)'} !important;
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255, 255, 255, 0.10)'} !important;
+        border-radius: 11px !important;
+        box-shadow: inset 0 1px 0 ${isLight ? 'rgba(255,255,255,0.75)' : 'rgba(255, 255, 255, 0.10)'}, 0 6px 20px rgba(0, 0, 0, ${isLight ? '0.08' : '0.38'}) !important;
+      }
+      .agy-shell [data-testid="step-plan-chip"] {
+        background: rgba(${accentRgb}, 0.14) !important;
+        border: 1px solid rgba(${accentRgb}, 0.30) !important;
+        border-radius: 999px !important;
+      }
+      .agy-shell [data-testid="step-plan-item"] {
+        border-left: 1.5px solid rgba(${accentRgb}, 0.24) !important;
+        padding-left: 8px !important;
+        transition: border-color 0.15s ease, background 0.15s ease !important;
+      }
+      .agy-shell [data-testid="step-plan-item"]:hover {
+        border-left-color: ${accent} !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+      }
+      .agy-shell [data-testid="changed-files-card"] {
+        background: ${isLight ? 'rgba(255,255,255,0.76)' : 'rgba(8, 12, 20, 0.76)'} !important;
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255, 255, 255, 0.11)'} !important;
+        border-radius: 11px !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 6px 20px rgba(0, 0, 0, ${isLight ? '0.08' : '0.40'}) !important;
+        transition: border-color 0.18s ease !important;
+      }
+      .agy-shell [data-testid="changed-files-card"]:hover {
+        border-color: rgba(${accentRgb}, 0.36) !important;
+      }
+      .agy-shell [data-testid="changed-files-card-review"] {
+        border: 1px solid rgba(${accentRgb}, 0.34) !important;
+        background: rgba(${accentRgb}, 0.14) !important;
+        border-radius: 7px !important;
+        transition: background 0.15s ease, border-color 0.15s ease !important;
+      }
+      .agy-shell [data-testid="changed-files-card-review"]:hover {
+        background: rgba(${accentRgb}, 0.24) !important;
+        border-color: ${accent} !important;
+      }
+      .agy-shell [data-testid="load-older-messages-button"] {
+        background: rgba(9, 13, 22, 0.80) !important;
+        border: 1px solid rgba(255, 255, 255, 0.13) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px rgba(0, 0, 0, 0.44) !important;
+        border-radius: 999px !important;
+        transition: border-color 0.15s ease, background 0.15s ease !important;
+      }
+      .agy-shell [data-testid="load-older-messages-button"]:hover {
+        border-color: ${accent} !important;
+        background: rgba(14, 19, 32, 0.92) !important;
       }
       .agy-shell button[aria-label="Scroll to Bottom"] {
         background: rgba(8, 11, 19, 0.90) !important;
@@ -337,6 +403,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     ` : '';
 
     el.textContent = `
+      ${DOC} :is(.md-table-bleed,.md-table-host){width:100%!important;min-width:0!important;max-width:100%!important;margin:0!important;left:auto!important;right:auto!important;transform:none!important;box-sizing:border-box!important;}
+      ${DOC} :is(.md-table-scroll,.agy-table-scroll-wrap){display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;padding:0 0 2px!important;box-sizing:border-box!important;scrollbar-width:auto!important;scrollbar-color:auto!important;}
+      ${DOC} .md-table-frame{width:fit-content!important;min-width:100%!important;max-width:none!important;margin:0!important;transform:none!important;box-sizing:border-box!important;}
+      ${DOC} :is(.md-table-scroll,.agy-table-scroll-wrap)::-webkit-scrollbar{height:8px!important;display:block!important;}
+      ${DOC} :is(.md-table-scroll,.agy-table-scroll-wrap)::-webkit-scrollbar-track{background:${isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.06)'}!important;border-radius:9999px!important;}
+      ${DOC} :is(.md-table-scroll,.agy-table-scroll-wrap)::-webkit-scrollbar-thumb{background:${isLight ? 'rgba(15,23,42,0.34)' : 'rgba(148,163,184,0.48)'}!important;border-radius:9999px!important;}
+      ${DOC} :is(.md-table-scroll,.agy-table-scroll-wrap)::-webkit-scrollbar-thumb:hover{background:${isLight ? 'rgba(15,23,42,0.54)' : 'rgba(148,163,184,0.72)'}!important;}
+      ${DOC} table{width:100%!important;min-width:100%!important;max-width:none!important;margin:0!important;table-layout:auto!important;box-sizing:border-box!important;}
+      ${DOC} :is(th,td){max-width:none!important;white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;padding:8px 12px!important;}
+      ${DOC} :is(td,th) .inline-pill-wrap{min-width:0!important;}
+      .agy-shell [data-agy-greeting]{font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;}
+      .agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);font-family:'AgyTawaMali','Mali','Segoe Print','Comic Sans MS',cursive!important;font-size:clamp(22px,2.15vw,29px)!important;line-height:1.44!important;font-weight:500!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : '0 2px 15px rgba(0,0,0,0.85),0 1px 4px rgba(0,0,0,0.65)'}!important;display:block!important;text-align:center!important;letter-spacing:0.01em!important;max-width:820px;margin:0 auto;white-space:normal!important;}
       #agy-live-bg-layer::after {
         content: "";
         position: absolute;
@@ -1781,8 +1859,30 @@ window.__AGY_LAZY_READER__ = function(ctx) {
             }, 1200);
           });
         });
+        const oldCp = bar.querySelector('.agy-code-copy-btn');
+        if (oldCp) oldCp.remove();
         const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
         bar.insertBefore(shBtn, wrapBtn || null);
+      } else if (!shellMode && !bar.querySelector('.agy-code-copy-btn') && !bar.querySelector('.agy-code-shcopy-btn')) {
+        const cpBtn = document.createElement('button');
+        cpBtn.type = 'button';
+        cpBtn.className = 'agy-code-pill agy-code-copy-btn';
+        cpBtn.textContent = 'Copy';
+        cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
+        cpBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const curCode = (pre.querySelector('code') || pre).textContent || '';
+          copyText(curCode.replace(/\n$/, '')).then(() => {
+            cpBtn.textContent = 'Copied ✓';
+            cpBtn.classList.add('active');
+            setTimeout(() => {
+              cpBtn.textContent = 'Copy';
+              cpBtn.classList.remove('active');
+            }, 1200);
+          });
+        });
+        const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
+        bar.insertBefore(cpBtn, wrapBtn || null);
       }
 
       if (isWideWorthy && !bar.querySelector('.agy-code-wide-btn')) {
@@ -2027,15 +2127,96 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  function syncMarkdownTableWrappers(shell) {
+    const tables = shell.querySelectorAll('[data-testid="agent-response"] table:not([data-agy-tbl-wrapped]), [data-side-panel-body="true"] table:not([data-agy-tbl-wrapped])');
+    for (let i = 0; i < tables.length; i++) {
+      const tbl = tables[i];
+      tbl.dataset.agyTblWrapped = '1';
+      const parent = tbl.parentElement;
+      if (parent && !parent.classList.contains('md-table-frame') && !parent.classList.contains('md-table-scroll')) {
+        parent.classList.add('agy-table-scroll-wrap');
+      }
+    }
+  }
+
+  function ensureGreetingFonts() {
+    if (document.getElementById('agy-greeting-font-style')) return;
+    const host = document.head || document.documentElement;
+    if (!host) return;
+    const ba = BOOT_ASSETS || {};
+    const subsets = [
+      [ba.greetingFontVi || 'assets/fonts/mali-500-vi.woff2', 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB'],
+      [ba.greetingFontLatinExt || 'assets/fonts/mali-500-latin-ext.woff2', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF'],
+      [ba.greetingFontLatin || 'assets/fonts/mali-500-latin.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD']
+    ];
+    const fontEl = document.createElement('style');
+    fontEl.id = 'agy-greeting-font-style';
+    fontEl.textContent = subsets.map(([p, r]) => `@font-face{font-family:'AgyTawaMali';font-style:normal;font-weight:500;font-display:swap;src:url("${sanitizeCssUrl(resolveMediaUrl(p))}") format('woff2');unicode-range:${r};}`).join('\n');
+    host.appendChild(fontEl);
+  }
+
+  function pickTawaGreeting() {
+    const st = getState();
+    const pool = Array.isArray(st.customGreetings) ? st.customGreetings.filter(Boolean) : [];
+    if (!pool.length) return '';
+    const prev = window.__AGY_LAST_GREETING__;
+    const choices = pool.length > 1 ? pool.filter((s) => s !== prev) : pool;
+    const picked = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+    window.__AGY_LAST_GREETING__ = picked;
+    return picked;
+  }
+
+  function syncEmptyGreeting(stOverride) {
+    const st = stOverride || getState();
+    const hasCustom = Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean);
+    if (!st.tawaGreeting || !hasCustom) {
+      if (window.__AGY_GREETING_ACTIVE__) {
+        window.__AGY_GREETING_ACTIVE__ = false;
+        document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
+          el.removeAttribute('data-agy-greeting');
+          delete el.dataset.agyGreetingOrig;
+        });
+      }
+      return;
+    }
+    ensureGreetingFonts();
+    const shell = findActiveShell();
+    if (!shell) return;
+    const root = shell.querySelector('[data-main-content-body="true"]') || shell;
+    if (root.querySelector('[data-testid="agent-response"], .agy-user-bubble-frame')) {
+      window.__AGY_GREETING_NEED_FRESH__ = true;
+      return;
+    }
+    const candidates = root.querySelectorAll('h1, h2, h3, p, div, span');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.children.length > 0) continue;
+      if (el.closest('.surface-composer, [data-testid="agent-response"], .agy-user-bubble-frame, .settings-modal-container, #agy-custom-theme-modal-backdrop, .bg-sidebar, [class*="@container/titlebar"], pre, code, button, input, textarea')) continue;
+      const txt = (el.textContent || '').trim();
+      if (!txt || txt.length > 85 || !GREETING_RX.test(txt)) continue;
+      if (!el.hasAttribute('data-agy-greeting') || window.__AGY_GREETING_NEED_FRESH__ || el.dataset.agyGreetingOrig !== txt) {
+        el.dataset.agyGreetingOrig = txt;
+        el.setAttribute('data-agy-greeting', pickTawaGreeting());
+        window.__AGY_GREETING_NEED_FRESH__ = false;
+      }
+      window.__AGY_GREETING_ACTIVE__ = true;
+      break;
+    }
+  }
+
   function syncAll() {
     const shell = findActiveShell();
     const st = getState();
     if (!shell) return;
+    syncMarkdownTableWrappers(shell);
+    syncEmptyGreeting(st);
     syncHidePromo(shell, Boolean(st.hidePromo));
     if (st.autoCalm) bindAutoCalm();
     else unbindAutoCalm();
     bindV10Interactions();
     const craftOn = Boolean(st.uiCraft);
+    const { accent, isLight } = getActiveAccent();
+    ensureStyles(accent, craftOn, isLight);
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn && !st.ambientClock) {
       removeConvMap();
       removeAmbientClock();
@@ -2044,8 +2225,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncTableTools(shell, false);
       return;
     }
-    const { accent, isLight } = getActiveAccent();
-    ensureStyles(accent, craftOn, isLight);
     syncObsidianCraft(shell, craftOn);
     syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
     syncCodeBlocks(shell, Boolean(st.codeTools));
@@ -2072,6 +2251,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  window.__AGY_SYNC_GREETING__ = syncEmptyGreeting;
   window.__AGY_READER_SYNC__ = syncAll;
   window.__AGY_READER_CLEANUP__ = cleanup;
   window.__AGY_STEP_TURN__ = stepTurn;

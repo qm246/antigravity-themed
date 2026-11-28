@@ -60,12 +60,25 @@
   }
 
   const SK = (k) => `agy_${k}_v3`;
-  const OVERRIDE_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,bootIntro:boot_intro,sketchReveal:sketch_reveal,tawaGreeting:tawa_greeting,userAvatar:user_avatar,agentAvatar:agent_avatar,glassBlur:glass_blur,avatarSize:avatar_size,avatarRadius:avatar_radius,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,aiCardOpacity:ai_card_opacity,glowIntensity:glow_intensity,vignette:vignette,videoSpeed:video_speed,videoPaused:video_paused,focusMode:focus_mode,uiRadius:ui_radius,bgPos:bg_pos,bgZoom:bg_zoom,batterySaver:battery_saver,batteryThreshold:battery_threshold,codeFont:code_font,zebraTables:zebra_tables,autoMediaProfile:auto_media_profile,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,playlistEnabled:playlist_enabled,playlistIntervalMin:playlist_interval,playlistShuffle:playlist_shuffle,chatWidth:chat_width,fontScale:font_scale,customCss:custom_css,bootOperator:boot_operator,bootSfx:boot_sfx,pauseOnBlur:pause_on_blur,videoContrast:video_contrast,videoSaturate:video_saturate,thinkingGlow:thinking_glow,nightDim:night_dim,stealthTrigger:stealth_trigger,autoOptUpload:auto_opt_upload,zenMode:zen_mode,smoothLoop:smooth_loop,codeTools:code_tools,convMap:conv_map,lineHeight:line_height,msgSpacing:msg_spacing,hidePromo:hide_promo,autoCalm:auto_calm,uiCraft:ui_craft,ambientClock:ambient_clock'.split(',').map((s) => {
+  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,playlistEnabled:playlist_enabled:0,playlistShuffle:playlist_shuffle:0,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1'.split(',').map((s) => {
+    const [f, k, d] = s.split(':');
+    return [f, k, d === '1'];
+  });
+  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,playlistIntervalMin:playlist_interval:30:0:240,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180'.split(',').map((s) => {
+    const [f, k, d, lo, hi] = s.split(':');
+    return [f, k, +d, +lo, +hi];
+  });
+  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
-  const ALL_STORAGE_KEYS = ['theme','bubble','input','dimming','wp_enabled','wp_mode', ...OVERRIDE_KEYS.map((x) => x[1])].map(SK);
-  const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
+  const OVERRIDE_KEYS = [
+    ...BOOL_SPECS.filter(([f]) => f !== 'wpEnabled').map(([f, k]) => [f, k, 0]),
+    ...INT_SPECS.filter(([f]) => f !== 'dimming').map(([f, k]) => [f, k, 0]),
+    ...EXTRA_KEYS
+  ];
+  const ALL_STORAGE_KEYS = ['theme', 'bubble', 'input', 'dimming', 'wp_enabled', 'wp_mode', ...OVERRIDE_KEYS.map((x) => x[1])].map(SK);
+  const SPARKLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`;
 
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 
@@ -551,13 +564,12 @@
     const rawPal = ls('ui_palette') || init.uiPalette || 'auto';
     const rawFont = ls('code_font') || init.codeFont || 'default';
     const rawCW = ls('chat_width') || init.chatWidth || 'default';
+    const rawSp = ls('msg_spacing') || init.msgSpacing;
     const parsedSpd = parseFloat(ls('video_speed') ?? init.videoSpeed);
     const cached = {
       themeName,
       bubbleName: (DARK_BUBBLES[rawBubble] || THEMES[rawBubble]) ? rawBubble : themeName,
       inputStyle: INPUT_STYLES[rawInput] ? rawInput : 'sync',
-      dimming: rdInt(SK('dimming'), init.dimming, 69, 15, 92),
-      wpEnabled: rdBool(SK('wp_enabled'), init.wpEnabled, true),
       wpMode: (storedMode === 'video' || storedMode === 'image')
         ? storedMode
         : ((init.wpMode === 'video' || init.wpMode === 'image') ? init.wpMode : (activeThObj.wallpaperVideo ? 'video' : 'image')),
@@ -570,57 +582,27 @@
       customGreetings: readCustomGreetings(init),
       userAvatar: ls('user_avatar') ?? init.userAvatar ?? '',
       agentAvatar: ls('agent_avatar') ?? init.agentAvatar ?? '',
-      glassBlur: rdInt(SK('glass_blur'), init.glassBlur, 3, 0, 16),
-      avatarSize: rdInt(SK('avatar_size'), init.avatarSize, 32, 22, 52),
-      avatarRadius: rdInt(SK('avatar_radius'), init.avatarRadius, 50, 0, 50),
-      bootIntro: rdBool(SK('boot_intro'), init.bootIntro, true),
-      sketchReveal: rdBool(SK('sketch_reveal'), init.sketchReveal, true),
-      tawaGreeting: rdBool(SK('tawa_greeting'), init.tawaGreeting, true),
       uiPalette: (rawPal in UI_PALETTE_DEFS) ? rawPal : 'auto',
       adaptiveHex: ls('adaptive_hex') ?? init.adaptiveHex ?? '',
       customAccentHex: ls('custom_accent') ?? init.customAccentHex ?? '',
-      aiCardOpacity: rdInt(SK('ai_card_opacity'), init.aiCardOpacity, 74, 30, 95),
-      glowIntensity: rdInt(SK('glow_intensity'), init.glowIntensity, 100, 0, 100),
-      vignette: rdInt(SK('vignette'), init.vignette, 0, 0, 85),
       videoSpeed: Number.isFinite(parsedSpd) ? Math.max(0.25, Math.min(1.5, parsedSpd)) : 1.0,
-      videoPaused: rdBool(SK('video_paused'), init.videoPaused, false),
-      focusMode: rdBool(SK('focus_mode'), init.focusMode, false),
-      uiRadius: rdInt(SK('ui_radius'), init.uiRadius, 12, 6, 18),
       bgPos: ls('bg_pos') || init.bgPos || 'auto',
-      bgZoom: rdInt(SK('bg_zoom'), init.bgZoom, 100, 100, 130),
-      batterySaver: rdBool(SK('battery_saver'), init.batterySaver, true),
-      batteryThreshold: rdInt(SK('battery_threshold'), init.batteryThreshold, 30, 10, 60),
       codeFont: (rawFont in CODE_FONTS) ? rawFont : 'default',
-      zebraTables: rdBool(SK('zebra_tables'), init.zebraTables, true),
-      autoMediaProfile: rdBool(SK('auto_media_profile'), init.autoMediaProfile, true),
       mediaProfiles: rdJson(SK('media_profiles'), init.mediaProfiles, false),
       savedProfiles: rdJson(SK('saved_profiles'), init.savedProfiles, true),
-      playlistEnabled: rdBool(SK('playlist_enabled'), init.playlistEnabled, false),
-      playlistIntervalMin: rdInt(SK('playlist_interval'), init.playlistIntervalMin, 30, 0, 240),
-      playlistShuffle: rdBool(SK('playlist_shuffle'), init.playlistShuffle, false),
       chatWidth: (rawCW in CHAT_WIDTHS) ? rawCW : 'default',
-      fontScale: rdInt(SK('font_scale'), init.fontScale, 100, 85, 125),
       customCss: String(ls('custom_css') ?? init.customCss ?? '').slice(0, 16384),
       bootOperator: String(ls('boot_operator') ?? init.bootOperator ?? 'MINH').trim().slice(0, 20) || 'MINH',
-      bootSfx: rdBool(SK('boot_sfx'), init.bootSfx, true),
-      pauseOnBlur: rdBool(SK('pause_on_blur'), init.pauseOnBlur, true),
-      videoContrast: rdInt(SK('video_contrast'), init.videoContrast, 100, 80, 130),
-      videoSaturate: rdInt(SK('video_saturate'), init.videoSaturate, 100, 50, 130),
-      thinkingGlow: rdBool(SK('thinking_glow'), init.thinkingGlow, true),
-      nightDim: rdBool(SK('night_dim'), init.nightDim, false),
-      stealthTrigger: rdBool(SK('stealth_trigger'), init.stealthTrigger, true),
-      autoOptUpload: rdBool(SK('auto_opt_upload'), init.autoOptUpload, true),
-      zenMode: rdBool(SK('zen_mode'), init.zenMode, false),
-      smoothLoop: rdBool(SK('smooth_loop'), init.smoothLoop, false),
-      codeTools: rdBool(SK('code_tools'), init.codeTools, true),
-      convMap: rdBool(SK('conv_map'), init.convMap, true),
-      lineHeight: rdInt(SK('line_height'), init.lineHeight, 160, 145, 180),
-      msgSpacing: ['compact', 'normal', 'relaxed'].includes(ls('msg_spacing') || init.msgSpacing) ? (ls('msg_spacing') || init.msgSpacing) : 'normal',
-      hidePromo: rdBool(SK('hide_promo'), init.hidePromo, true),
-      autoCalm: rdBool(SK('auto_calm'), init.autoCalm, true),
-      uiCraft: rdBool(SK('ui_craft'), init.uiCraft, true),
-      ambientClock: rdBool(SK('ambient_clock'), init.ambientClock, true)
+      msgSpacing: ['compact', 'normal', 'relaxed'].includes(rawSp) ? rawSp : 'normal'
     };
+    for (let i = 0; i < BOOL_SPECS.length; i++) {
+      const [f, k, d] = BOOL_SPECS[i];
+      cached[f] = rdBool(SK(k), init[f], d);
+    }
+    for (let i = 0; i < INT_SPECS.length; i++) {
+      const [f, k, d, lo, hi] = INT_SPECS[i];
+      cached[f] = rdInt(SK(k), init[f], d, lo, hi);
+    }
     window.__AGY_STATE_CACHE__ = cached;
     return cached;
   }
@@ -1029,7 +1011,7 @@
           <video id="agy-live-bg-video" autoplay muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
           <canvas id="agy-video-xfade" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;transition:opacity 0.42s ease;"></canvas>
           <img id="agy-live-bg-img" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;" />
-          <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease;"></div>
+          <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease,background 0.28s ease;"></div>
         </div>
         <canvas id="agy-sketch-reveal-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;"></canvas>
       `;
@@ -1372,41 +1354,80 @@
   }
   window.__ANTIGRAVITY_REPLAY_BOOT__ = () => mountBootSequence(true);
 
-  function ensureGreetingFonts() {
-    if ($id('agy-greeting-font-style')) return;
-    const host = document.head || document.documentElement;
-    if (!host) return;
-    const subsets = [
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontVi || 'assets/fonts/mali-500-vi.woff2'),
-        range: 'U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB'
-      },
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontLatinExt || 'assets/fonts/mali-500-latin-ext.woff2'),
-        range: 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF'
-      },
-      {
-        src: resolveMediaUrl(BOOT_ASSETS.greetingFontLatin || 'assets/fonts/mali-500-latin.woff2'),
-        range: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD'
-      }
+  function triggerThemeCrossfade() {
+    if (!document.body || document.hidden) return;
+    let veil = $id('agy-theme-xfade');
+    if (!veil) {
+      veil = document.createElement('div');
+      veil.id = 'agy-theme-xfade';
+      veil.style.cssText = 'position:fixed;inset:0;z-index:99990;pointer-events:none;background:#04060b;opacity:0;transition:opacity 0.26s cubic-bezier(0.22,1,0.36,1);';
+      document.body.appendChild(veil);
+    }
+    if (window.__AGY_THEME_XFADE_T__) {
+      clearTimeout(window.__AGY_THEME_XFADE_T__);
+      window.__AGY_THEME_XFADE_T__ = 0;
+    }
+    veil.style.transition = 'none';
+    veil.style.opacity = '0.32';
+    void veil.offsetWidth;
+    veil.style.transition = 'opacity 0.26s cubic-bezier(0.22,1,0.36,1)';
+    veil.style.opacity = '0';
+    window.__AGY_THEME_XFADE_T__ = setTimeout(() => {
+      window.__AGY_THEME_XFADE_T__ = 0;
+      if (veil && veil.parentNode) veil.remove();
+    }, 300);
+  }
+
+  function resolveComposerStyle(style, bubbleTheme, mainGlow, bubbleGlow, glowFactor, darkAccentHex, darkAccentRgb) {
+    const fg = (a) => scaleColorAlpha(`rgba(${darkAccentRgb},${a})`, Math.max(0.25, glowFactor));
+    const map = {
+      obsidian_glass: [
+        'linear-gradient(165deg,rgba(10,14,23,0.86),rgba(5,7,13,0.94))',
+        `linear-gradient(180deg,rgba(255,255,255,0.28),rgba(${darkAccentRgb},0.18) 14%,rgba(255,255,255,0.06))`,
+        '1.5px', `0 12px 34px rgba(0,0,0,0.74),0 0 14px ${scaleColorAlpha(mainGlow, 0.45)}`,
+        `.surface-composer:focus-within{background:linear-gradient(180deg,rgba(255,255,255,0.42),rgba(${darkAccentRgb},0.52) 20%,rgba(${darkAccentRgb},0.16))!important;box-shadow:0 16px 40px rgba(0,0,0,0.82),0 0 18px ${fg(0.28)}!important;}`,
+        '1px solid rgba(255,255,255,0.09)'
+      ],
+      pitch_stealth: [
+        'linear-gradient(160deg,rgba(7,9,14,0.88),rgba(4,6,10,0.94))', 'rgba(255,255,255,0.08)',
+        '1px', '0 4px 18px rgba(0,0,0,0.55)',
+        `.surface-composer:focus-within{background:rgba(${darkAccentRgb},0.38)!important;box-shadow:0 6px 24px rgba(0,0,0,0.7),0 0 12px ${fg(0.22)}!important;}`,
+        '1px solid rgba(255,255,255,0.04)'
+      ],
+      smoked_float: [
+        'linear-gradient(160deg,rgba(9,12,18,0.62),rgba(5,7,12,0.74))', 'linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0.05))',
+        '1.5px', `0 14px 36px rgba(0,0,0,0.72),0 0 10px ${scaleColorAlpha(mainGlow, 0.5)}`,
+        `.surface-composer:focus-within{box-shadow:0 16px 40px rgba(0,0,0,0.8),0 0 14px ${scaleColorAlpha(`rgba(${darkAccentRgb},0.20)`, glowFactor)}!important;}`,
+        '1px solid rgba(255,255,255,0.09)'
+      ],
+      gothic_slate: [
+        'linear-gradient(145deg,rgba(11,14,21,0.92),rgba(6,8,13,0.96))', 'linear-gradient(135deg,rgba(148,163,184,0.46),rgba(51,65,85,0.22) 50%,rgba(203,213,225,0.34))',
+        '1.5px', `0 8px 26px rgba(0,0,0,0.65),0 0 10px ${scaleColorAlpha(mainGlow, 0.45)}`, '', '1px solid rgba(148,163,184,0.12)'
+      ],
+      accent_bar: [
+        'linear-gradient(160deg,rgba(8,10,15,0.93),rgba(5,7,11,0.97))', `linear-gradient(180deg,rgba(${darkAccentRgb},0.72),rgba(255,255,255,0.09) 6%,rgba(255,255,255,0.07))`,
+        '2px 1px 1px 1px', `0 8px 24px rgba(0,0,0,0.62),0 0 12px ${scaleColorAlpha(mainGlow, 0.55)}`,
+        `.surface-composer:focus-within{background:linear-gradient(180deg,${darkAccentHex},rgba(${darkAccentRgb},0.24) 8%,rgba(255,255,255,0.12))!important;}`,
+        '1px solid rgba(255,255,255,0.04)'
+      ],
+      double_gold: [
+        'linear-gradient(145deg,rgba(44,28,20,0.90),rgba(24,15,12,0.92))', 'linear-gradient(135deg,#f59e0b,rgba(217,119,6,0.35) 50%,#fbbf24)',
+        '1.5px', `0 6px 24px rgba(0,0,0,0.5),0 0 14px ${bubbleGlow}`, '', bubbleTheme.innerBorder || '1px solid rgba(255,255,255,0.07)'
+      ]
+    };
+    return map[style] || [
+      style === 'glass' ? (bubbleTheme.inputGlassBg || 'rgba(20,15,13,0.52)') : (bubbleTheme.inputCardBg || 'rgba(28,19,16,0.88)'),
+      bubbleTheme.frameBg, '1.5px', `0 6px 24px rgba(0,0,0,0.5),0 0 14px ${bubbleGlow}`, '', bubbleTheme.innerBorder || '1px solid rgba(255,255,255,0.07)'
     ];
-    const fontEl = document.createElement('style');
-    fontEl.id = 'agy-greeting-font-style';
-    fontEl.textContent = subsets.map((s) => `
-      @font-face {
-        font-family: 'AgyTawaMali';
-        font-style: normal;
-        font-weight: 500;
-        font-display: swap;
-        src: url("${sanitizeCssUrl(s.src)}") format('woff2');
-        unicode-range: ${s.range};
-      }`).join('\n');
-    host.appendChild(fontEl);
   }
 
   function applyTheme(overrides = {}, opts = {}) {
+    const wantXfade = Boolean(
+      opts.crossfade || (!opts.debounceSave && !opts.skipSave && (
+        overrides.uiPalette !== undefined || overrides.themeName !== undefined || overrides.customWp !== undefined || overrides.focusMode !== undefined
+      ))
+    );
     const st = { ...getState(), ...overrides };
-    if (st.tawaGreeting) ensureGreetingFonts();
     try {
       localStorage.setItem(SK('theme'), st.themeName);
       localStorage.setItem(SK('bubble'), st.bubbleName);
@@ -1422,6 +1443,7 @@
       }
     } catch (e) {}
     window.__AGY_STATE_CACHE__ = st;
+    if (wantXfade) triggerThemeCrossfade();
 
     if (!opts.skipSave) {
       persistThemeConfig(st, Boolean(opts.debounceSave));
@@ -1487,230 +1509,38 @@
       .agy-shell .overflow-y-auto {
         will-change: scroll-position;
       }
-      .agy-sheet,
-      .agy-inset-shell,
-      .browser-hole-opaque,
-      [data-main-content-body="true"],
-      [data-side-panel-body="true"],
-      [class*="agy-inset-shell"],
-      [class*="--shell-canvas"],
-      .agy-shell div.absolute.bottom-0.pointer-events-none,
-      .agy-shell [class*="z-50"] .pointer-events-none.right-full,
-      .agy-shell .bg-background:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-custom-theme-modal-backdrop *) {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
-      }
-      ${isVideoMode ? '' : `
-      ${BH}::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-        background-image: ${bgLayers};
-        background-size: cover;
-        background-position: ${bgPosition};
-        background-repeat: no-repeat;
-        clip-path: var(--agy-hole-clip, none);
-        will-change: transform;
-      }
-      `}
+      .agy-sheet,.agy-inset-shell,.browser-hole-opaque,[data-main-content-body="true"],[data-side-panel-body="true"],[class*="agy-inset-shell"],[class*="--shell-canvas"],.agy-shell div.absolute.bottom-0.pointer-events-none,.agy-shell [class*="z-50"] .pointer-events-none.right-full,.agy-shell .bg-background:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-custom-theme-modal-backdrop *){background:none!important;}
+      ${isVideoMode ? '' : `${BH}::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:${bgLayers};background-size:cover;background-position:${bgPosition};background-repeat:no-repeat;clip-path:var(--agy-hole-clip,none);will-change:transform;}`}
       ${BH} > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
-      ${BH} .browser-hole-opaque:not([data-has-browser-hole="true"]),
-      ${BH} [data-pane-id]:not([data-has-browser-hole="true"]),
-      ${BH} [data-tiling-pane]:not([data-has-browser-hole="true"]),
-      ${BH} [data-main-content-header]:not([data-has-browser-hole="true"]),
-      ${BH} [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
-      }
-      ${BH} :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
-        box-shadow: none !important;
-      }
-      ${BH} [data-split-sash] {
-        background: rgba(56, 189, 248, 0.14) !important;
-        background-image: none !important;
-      }
+      ${BH} :is(.browser-hole-opaque,[data-pane-id],[data-tiling-pane],[data-main-content-header],[data-side-panel-strip]):not([data-has-browser-hole="true"]){background:none!important;}
+      ${BH} :is([data-main-content-body],[data-side-panel-body]):not([data-has-browser-hole="true"]){box-shadow:none!important;}
+      ${BH} [data-split-sash]{background:rgba(56,189,248,0.14)!important;}
     ` : `
-      .agy-shell {
-        background: ${st.focusMode ? '#090b10' : '#111113'} !important;
-      }
+      .agy-shell { background: ${st.focusMode ? '#090b10' : '#111113'} !important; }
     `;
 
     const defaultCornerSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M2 20 L2 6 Q2 2 6 2 L20 2' stroke='%23fbbf24' stroke-width='1.5' fill='none' opacity='0.65'/%3E%3Ccircle cx='6' cy='6' r='2' fill='%23fbbf24' opacity='0.75'/%3E%3C/svg%3E";
     const cornerFiligreeUrl = bubbleTheme.cornerSvg ? resolveMediaUrl(bubbleTheme.cornerSvg) : defaultCornerSvg;
     const stickerUrl = bubbleTheme.sticker ? resolveMediaUrl(bubbleTheme.sticker) : '';
 
-    const bubbleStickerCss = stickerUrl ? (bubbleTheme.isOrnament ? `
-      .group\\/user-input-step {
-        padding-top: 18px !important;
-      }
-      .agy-user-bubble-frame::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: ${bubbleTheme.stickerRight}px;
-        width: ${bubbleTheme.stickerW}px;
-        height: ${bubbleTheme.stickerH}px;
-        background-image: url("${stickerUrl}");
-        background-size: contain;
-        background-position: center;
-        background-repeat: no-repeat;
-        z-index: 25;
-        pointer-events: none;
-        transition: transform 0.2s ease;
-      }
-    ` : `
-      .group\\/user-input-step {
-        padding-top: ${Math.max(36, Math.abs(bubbleTheme.stickerTop) + 8)}px !important;
-      }
-      .agy-user-bubble-frame::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: ${bubbleTheme.stickerRight}px;
-        width: ${bubbleTheme.stickerW}px;
-        height: ${bubbleTheme.stickerH}px;
-        background-image: url("${stickerUrl}");
-        background-size: contain;
-        background-position: bottom center;
-        background-repeat: no-repeat;
-        z-index: 25;
-        pointer-events: none;
-        transition: transform 0.2s ease;
-      }
-    `) : `
-      .agy-user-bubble-frame::before { display: none !important; }
-    `;
+    const bubbleStickerCss = stickerUrl ? `
+      .group\\/user-input-step{padding-top:${bubbleTheme.isOrnament ? 18 : Math.max(36, Math.abs(bubbleTheme.stickerTop) + 8)}px!important;}
+      .agy-user-bubble-frame::before{content:"";position:absolute;top:${bubbleTheme.stickerTop}px;right:${bubbleTheme.stickerRight}px;width:${bubbleTheme.stickerW}px;height:${bubbleTheme.stickerH}px;background:url("${stickerUrl}") ${bubbleTheme.isOrnament ? 'center' : 'bottom center'}/contain no-repeat;z-index:25;pointer-events:none;transition:transform 0.2s ease;}
+    ` : `.agy-user-bubble-frame::before{display:none!important;}`;
 
     const isDarkComposer = Boolean(INPUT_STYLES[st.inputStyle] && INPUT_STYLES[st.inputStyle].isDarkPack);
     const showInputSticker = st.inputStyle !== 'minimal' && !isDarkComposer && stickerUrl;
-    const inputStickerCss = showInputSticker ? (bubbleTheme.isOrnament ? `
-      .surface-composer {
-        margin-top: 16px !important;
-        overflow: visible !important;
-      }
-      .surface-composer::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop}px;
-        right: 16px;
-        width: ${bubbleTheme.stickerW + 8}px;
-        height: ${bubbleTheme.stickerH + 2}px;
-        background-image: url("${stickerUrl}");
-        background-size: contain;
-        background-position: center;
-        background-repeat: no-repeat;
-        z-index: 30;
-        pointer-events: none;
-      }
-      .surface-composer::after {
-        content: "";
-        position: absolute;
-        bottom: 3px;
-        left: 4px;
-        width: 16px;
-        height: 16px;
-        background-image: url("${cornerFiligreeUrl}");
-        background-size: contain;
-        background-repeat: no-repeat;
-        transform: rotate(180deg);
-        z-index: 25;
-        pointer-events: none;
-        opacity: 0.78;
-      }
-    ` : `
-      .surface-composer {
-        margin-top: 28px !important;
-        overflow: visible !important;
-      }
-      .surface-composer::before {
-        content: "";
-        position: absolute;
-        top: ${bubbleTheme.stickerTop - 4}px;
-        right: 16px;
-        width: ${bubbleTheme.stickerW + 6}px;
-        height: ${bubbleTheme.stickerH + 6}px;
-        background-image: url("${stickerUrl}");
-        background-size: contain;
-        background-position: bottom center;
-        background-repeat: no-repeat;
-        z-index: 30;
-        pointer-events: none;
-      }
-      .surface-composer::after { display: none !important; }
-    `) : `
-      .surface-composer::before,
-      .surface-composer::after { display: none !important; }
-    `;
+    const inputStickerCss = showInputSticker ? `
+      .surface-composer{margin-top:${bubbleTheme.isOrnament ? 16 : 28}px!important;overflow:visible!important;}
+      .surface-composer::before{content:"";position:absolute;top:${bubbleTheme.isOrnament ? bubbleTheme.stickerTop : bubbleTheme.stickerTop - 4}px;right:16px;width:${bubbleTheme.stickerW + (bubbleTheme.isOrnament ? 8 : 6)}px;height:${bubbleTheme.stickerH + (bubbleTheme.isOrnament ? 2 : 6)}px;background:url("${stickerUrl}") ${bubbleTheme.isOrnament ? 'center' : 'bottom center'}/contain no-repeat;z-index:30;pointer-events:none;}
+      ${bubbleTheme.isOrnament ? `.surface-composer::after{content:"";position:absolute;bottom:3px;left:4px;width:16px;height:16px;background:url("${cornerFiligreeUrl}") center/contain no-repeat;transform:rotate(180deg);z-index:25;pointer-events:none;opacity:0.78;}` : `.surface-composer::after{display:none!important;}`}
+    ` : `.surface-composer::before,.surface-composer::after{display:none!important;}`;
 
     const darkAccentHex = mainTheme.primary || '#94a3b8';
     const darkAccentRgb = hexToRgbTriplet(darkAccentHex);
-    const inputCardBg =
-      st.inputStyle === 'obsidian_glass'
-        ? 'linear-gradient(165deg, rgba(10, 14, 23, 0.86) 0%, rgba(5, 7, 13, 0.94) 100%)'
-        : st.inputStyle === 'pitch_stealth'
-        ? 'linear-gradient(160deg, rgba(7, 9, 14, 0.88) 0%, rgba(4, 6, 10, 0.94) 100%)'
-        : st.inputStyle === 'smoked_float'
-        ? 'linear-gradient(160deg, rgba(9, 12, 18, 0.62) 0%, rgba(5, 7, 12, 0.74) 100%)'
-        : st.inputStyle === 'gothic_slate'
-        ? 'linear-gradient(145deg, rgba(11, 14, 21, 0.92) 0%, rgba(6, 8, 13, 0.96) 100%)'
-        : st.inputStyle === 'accent_bar'
-        ? 'linear-gradient(160deg, rgba(8, 10, 15, 0.93) 0%, rgba(5, 7, 11, 0.97) 100%)'
-        : st.inputStyle === 'glass'
-        ? (bubbleTheme.inputGlassBg || 'rgba(20, 15, 13, 0.52)')
-        : st.inputStyle === 'double_gold'
-        ? 'linear-gradient(145deg, rgba(44, 28, 20, 0.90) 0%, rgba(24, 15, 12, 0.92) 100%)'
-        : (bubbleTheme.inputCardBg || 'rgba(28, 19, 16, 0.88)');
-
-    const inputOuterBorder =
-      st.inputStyle === 'obsidian_glass'
-        ? `linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(${darkAccentRgb}, 0.18) 14%, rgba(255, 255, 255, 0.06) 100%)`
-        : st.inputStyle === 'pitch_stealth'
-        ? 'rgba(255, 255, 255, 0.08)'
-        : st.inputStyle === 'smoked_float'
-        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%)'
-        : st.inputStyle === 'gothic_slate'
-        ? 'linear-gradient(135deg, rgba(148, 163, 184, 0.46) 0%, rgba(51, 65, 85, 0.22) 50%, rgba(203, 213, 225, 0.34) 100%)'
-        : st.inputStyle === 'accent_bar'
-        ? `linear-gradient(180deg, rgba(${darkAccentRgb}, 0.72) 0%, rgba(255, 255, 255, 0.09) 6%, rgba(255, 255, 255, 0.07) 100%)`
-        : st.inputStyle === 'double_gold'
-        ? 'linear-gradient(135deg, #f59e0b 0%, rgba(217, 119, 6, 0.35) 50%, #fbbf24 100%)'
-        : bubbleTheme.frameBg;
-
-    const composerPad = st.inputStyle === 'pitch_stealth' ? '1px' : (st.inputStyle === 'accent_bar' ? '2px 1px 1px 1px' : '1.5px');
-    const composerShadow =
-      st.inputStyle === 'obsidian_glass'
-        ? `0 12px 34px rgba(0, 0, 0, 0.74), 0 0 14px ${scaleColorAlpha(mainGlow, 0.45)}`
-        : st.inputStyle === 'pitch_stealth'
-        ? '0 4px 18px rgba(0, 0, 0, 0.55)'
-        : st.inputStyle === 'smoked_float'
-        ? `0 14px 36px rgba(0, 0, 0, 0.72), 0 0 10px ${scaleColorAlpha(mainGlow, 0.5)}`
-        : st.inputStyle === 'gothic_slate'
-        ? `0 8px 26px rgba(0, 0, 0, 0.65), 0 0 10px ${scaleColorAlpha(mainGlow, 0.45)}`
-        : st.inputStyle === 'accent_bar'
-        ? `0 8px 24px rgba(0, 0, 0, 0.62), 0 0 12px ${scaleColorAlpha(mainGlow, 0.55)}`
-        : `0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleGlow}`;
-    const composerFocusCss =
-      st.inputStyle === 'obsidian_glass'
-        ? `.surface-composer:focus-within { background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(${darkAccentRgb}, 0.52) 20%, rgba(${darkAccentRgb}, 0.16) 100%) !important; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.82), 0 0 18px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.28)`, Math.max(0.3, glowFactor))} !important; }`
-        : st.inputStyle === 'pitch_stealth'
-        ? `.surface-composer:focus-within { background: rgba(${darkAccentRgb}, 0.38) !important; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 12px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.22)`, Math.max(0.25, glowFactor))} !important; }`
-        : st.inputStyle === 'accent_bar'
-        ? `.surface-composer:focus-within { background: linear-gradient(180deg, ${darkAccentHex} 0%, rgba(${darkAccentRgb}, 0.24) 8%, rgba(255, 255, 255, 0.12) 100%) !important; }`
-        : st.inputStyle === 'smoked_float'
-        ? `.surface-composer:focus-within { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 14px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.20)`, glowFactor)} !important; }`
-        : '';
-    const composerInnerBorder =
-      st.inputStyle === 'obsidian_glass' || st.inputStyle === 'smoked_float'
-        ? '1px solid rgba(255, 255, 255, 0.09)'
-        : st.inputStyle === 'pitch_stealth' || st.inputStyle === 'accent_bar'
-        ? '1px solid rgba(255, 255, 255, 0.04)'
-        : st.inputStyle === 'gothic_slate'
-        ? '1px solid rgba(148, 163, 184, 0.12)'
-        : (bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)');
+    const [inputCardBg, inputOuterBorder, composerPad, composerShadow, composerFocusCss, composerInnerBorder] = resolveComposerStyle(
+      st.inputStyle, bubbleTheme, mainGlow, bubbleGlow, glowFactor, darkAccentHex, darkAccentRgb
+    );
 
     const sidebarBg = mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)';
     const sidebarHoverBg = mainTheme.sidebarHoverBg || 'rgba(255, 255, 255, 0.08)';
@@ -1874,95 +1704,9 @@
         max-width: ${CHAT_WIDTHS[st.chatWidth]} !important;
       }
       ` : ''}
-      ${st.fontScale && st.fontScale !== 100 ? `
-      ${AR},
-      .agy-shell .agy-user-bubble {
-        font-size: ${st.fontScale}% !important;
-      }
-      ` : ''}
-      ${AR} .md-table-bleed,
-      ${AR} .md-table-host {
-        width: 100% !important;
-        min-width: 0 !important;
-        max-width: 100% !important;
-        margin-left: 0 !important;
-        margin-right: 0 !important;
-        margin-inline: 0 !important;
-        left: auto !important;
-        right: auto !important;
-        transform: none !important;
-        box-sizing: border-box !important;
-      }
-      ${AR} .md-table-scroll,
-      ${AR} .agy-table-scroll-wrap {
-        display: block !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        max-width: 100% !important;
-        overflow-x: auto !important;
-        overflow-y: hidden !important;
-        padding-left: 0 !important;
-        padding-right: 0 !important;
-        padding-bottom: 2px !important;
-        box-sizing: border-box !important;
-        scrollbar-width: auto !important;
-        scrollbar-color: auto !important;
-      }
-      ${AR} .md-table-frame {
-        width: fit-content !important;
-        min-width: 100% !important;
-        max-width: none !important;
-        margin: 0 !important;
-        transform: none !important;
-        box-sizing: border-box !important;
-      }
-      ${AR} .md-table-scroll::-webkit-scrollbar,
-      ${AR} .agy-table-scroll-wrap::-webkit-scrollbar {
-        height: 8px !important;
-        display: block !important;
-      }
-      ${AR} .md-table-scroll::-webkit-scrollbar-track,
-      ${AR} .agy-table-scroll-wrap::-webkit-scrollbar-track {
-        background: ${isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)'} !important;
-        border-radius: 9999px !important;
-      }
-      ${AR} .md-table-scroll::-webkit-scrollbar-thumb,
-      ${AR} .agy-table-scroll-wrap::-webkit-scrollbar-thumb {
-        background: ${isLight ? 'rgba(15, 23, 42, 0.34)' : 'rgba(148, 163, 184, 0.48)'} !important;
-        border-radius: 9999px !important;
-      }
-      ${AR} .md-table-scroll::-webkit-scrollbar-thumb:hover,
-      ${AR} .agy-table-scroll-wrap::-webkit-scrollbar-thumb:hover {
-        background: ${isLight ? 'rgba(15, 23, 42, 0.54)' : 'rgba(148, 163, 184, 0.72)'} !important;
-      }
-      ${AR} table {
-        width: 100% !important;
-        min-width: 100% !important;
-        max-width: none !important;
-        margin: 0 !important;
-        table-layout: auto !important;
-        box-sizing: border-box !important;
-      }
-      ${AR} :is(th, td) {
-        max-width: none !important;
-        white-space: normal !important;
-        word-break: normal !important;
-        overflow-wrap: break-word !important;
-        padding: 8px 12px !important;
-      }
-      ${AR} :is(td, th) .inline-pill-wrap {
-        min-width: 0 !important;
-      }
-      ${isLight ? `
-      .agy-shell [data-main-content-body="true"],
-      ${AR} :is(p, li, span, code, h1, h2, h3, h4, strong, td, th) {
-        color: ${uiInk};
-      }
-      ` : ''}
-      .agy-shell [data-main-content-body="true"] h1,
-      .agy-shell [data-main-content-body="true"] h2 {
-        text-shadow: ${isLight ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.85)'};
-      }
+      ${st.fontScale && st.fontScale !== 100 ? `${AR},.agy-shell .agy-user-bubble{font-size:${st.fontScale}%!important;}` : ''}
+      ${isLight ? `.agy-shell [data-main-content-body="true"],${AR} :is(p,li,span,code,h1,h2,h3,h4,strong,td,th){color:${uiInk};}` : ''}
+      .agy-shell [data-main-content-body="true"] :is(h1,h2){text-shadow:${isLight ? 'none' : '0 2px 10px rgba(0,0,0,0.85)'};}
     ` : '';
 
     const rawBlurPx = Number.isFinite(st.glassBlur)
@@ -2182,6 +1926,7 @@
         backdrop-filter: none !important;
         border-radius: ${Math.min(18.5, uiRad + 0.5)}px !important;
         border: ${composerInnerBorder} !important;
+        transition: background 0.24s ease, border-color 0.2s ease, box-shadow 0.22s ease !important;
         ${st.inputStyle === 'smoked_float' ? 'box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;' : ''}
       }
 
@@ -2245,54 +1990,10 @@
       #agy-custom-theme-modal-header {
         background: ${mainTheme.modalHeaderBg || 'rgba(22, 16, 14, 0.85)'} !important;
       }
-      #agy-custom-theme-badge {
-        color: ${mainTheme.primary} !important;
-        border-color: ${mainTheme.borderColor} !important;
-        background: ${mainTheme.glow} !important;
-      }
-      #agy-custom-theme-sidebar-btn svg {
-        color: ${mainTheme.primary} !important;
-      }
-      .agy-shell > #agy-live-bg-layer,
-      #agy-live-bg-layer {
-        display: block !important;
-        position: absolute !important;
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        z-index: 0 !important;
-        pointer-events: none !important;
-        overflow: hidden !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      #agy-live-bg-layer.agy-bg-hidden {
-        display: none !important;
-      }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer {
-        clip-path: var(--agy-hole-clip, none) !important;
-      }
-      .agy-shell [data-agy-greeting] {
-        font-size: 0 !important;
-        line-height: 0 !important;
-        color: transparent !important;
-        text-shadow: none !important;
-      }
-      .agy-shell [data-agy-greeting]::after {
-        content: attr(data-agy-greeting);
-        font-family: 'AgyTawaMali', 'Mali', 'Segoe Print', 'Comic Sans MS', cursive !important;
-        font-size: clamp(22px, 2.15vw, 29px) !important;
-        line-height: 1.44 !important;
-        font-weight: 500 !important;
-        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
-        text-shadow: ${isLight ? '0 1px 2px rgba(255, 255, 255, 0.55)' : '0 2px 15px rgba(0, 0, 0, 0.85), 0 1px 4px rgba(0, 0, 0, 0.65)'} !important;
-        display: block !important;
-        text-align: center !important;
-        letter-spacing: 0.01em !important;
-        max-width: 820px;
-        margin: 0 auto;
-        white-space: normal !important;
-      }
+      #agy-custom-theme-badge{color:${mainTheme.primary}!important;border-color:${mainTheme.borderColor}!important;background:${mainTheme.glow}!important;}
+      .agy-shell > #agy-live-bg-layer,#agy-live-bg-layer{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;margin:0!important;padding:0!important;}
+      #agy-live-bg-layer.agy-bg-hidden{display:none!important;}
+      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer{clip-path:var(--agy-hole-clip,none)!important;}
     `;
 
     syncUserCustomCss(st.customCss);
@@ -2395,6 +2096,21 @@
     });
   }
 
+  function clearWinTimers(full = false) {
+    if (window.__AGY_TICK_RAF__) { cancelAnimationFrame(window.__AGY_TICK_RAF__); window.__AGY_TICK_RAF__ = 0; }
+    ['__AGY_TASK_COMPLETE_TIMER__', '__AGY_SAVE_TIMER__', '__AGY_BLUR_TIMER__', '__AGY_TICK_TIMER__', '__AGY_TOAST_TIMER__', '__AGY_WIN_BLUR_TIMER__', '__AGY_XFADE_TIMER__', '__AGY_THEME_XFADE_T__'].forEach((k) => {
+      if (window[k]) { clearTimeout(window[k]); window[k] = 0; }
+    });
+    if (window.__AGY_PLAYLIST_TIMER__) { clearInterval(window.__AGY_PLAYLIST_TIMER__); window.__AGY_PLAYLIST_TIMER__ = 0; }
+    if (window.__AGY_SHELL_RO__) { try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {} window.__AGY_SHELL_RO__ = null; }
+    if (window.__AGY_SCROLL_AC__) { try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {} }
+    if (window.__AGY_MODAL_AC__) { try { window.__AGY_MODAL_AC__.abort(); } catch (e) {} window.__AGY_MODAL_AC__ = null; }
+    if (full && window.__AGY_MODAL_OBSERVER__) { try { window.__AGY_MODAL_OBSERVER__.disconnect(); } catch (e) {} window.__AGY_MODAL_OBSERVER__ = null; }
+  }
+  function rmIds(ids) {
+    for (let i = 0; i < ids.length; i++) { const n = $id(ids[i]); if (n) n.remove(); }
+  }
+
   function removeCustomTheme() {
     if (typeof window.__AGY_READER_CLEANUP__ === 'function') {
       try { window.__AGY_READER_CLEANUP__(); } catch (e) {}
@@ -2403,96 +2119,26 @@
     clearRevealRaf();
     teardownBootOverlay();
     stopTaskAudio();
-    if (window.__AGY_TASK_COMPLETE_TIMER__) {
-      clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-      window.__AGY_TASK_COMPLETE_TIMER__ = null;
-    }
-    if (window.__AGY_SAVE_TIMER__) {
-      clearTimeout(window.__AGY_SAVE_TIMER__);
-      window.__AGY_SAVE_TIMER__ = 0;
-    }
-    if (window.__AGY_BLUR_TIMER__) {
-      clearTimeout(window.__AGY_BLUR_TIMER__);
-      window.__AGY_BLUR_TIMER__ = 0;
-    }
-    if (window.__AGY_MODAL_OBSERVER__) {
-      try { window.__AGY_MODAL_OBSERVER__.disconnect(); } catch (e) {}
-      window.__AGY_MODAL_OBSERVER__ = null;
-    }
-    if (window.__AGY_TICK_RAF__) {
-      cancelAnimationFrame(window.__AGY_TICK_RAF__);
-      window.__AGY_TICK_RAF__ = 0;
-    }
-    if (window.__AGY_TICK_TIMER__) {
-      clearTimeout(window.__AGY_TICK_TIMER__);
-      window.__AGY_TICK_TIMER__ = 0;
-    }
-    if (window.__AGY_SHELL_RO__) {
-      try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
-      window.__AGY_SHELL_RO__ = null;
-    }
-    window.__AGY_HOLE_EL__ = null;
-    window.__AGY_SIDE_EL__ = null;
-    window.__AGY_SIDE_WRAP_EL__ = null;
-    window.__AGY_LAST_SIDE_OPEN__ = null;
+    clearWinTimers(true);
+    window.__AGY_HOLE_EL__ = window.__AGY_SIDE_EL__ = window.__AGY_SIDE_WRAP_EL__ = window.__AGY_LAST_SIDE_OPEN__ = null;
     window.__AGY_USE_BAKED_GLASS__ = false;
-    if (window.__AGY_SCROLL_AC__) {
-      try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {}
-    }
-    if (window.__AGY_MODAL_AC__) {
-      try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
-      window.__AGY_MODAL_AC__ = null;
-    }
     revokeAllAgyBlobs();
     invalidateStateCache();
     window.__AGY_METRICS_STATE__ = null;
     window.__AGY_LAST_METRICS_CSS__ = '';
     document.querySelectorAll('.agy-table-scroll-wrap').forEach((el) => el.classList.remove('agy-table-scroll-wrap'));
-    document.querySelectorAll('[data-agy-tbl-wrapped]').forEach((el) => delete el.dataset.agyTblWrapped);
-    document.querySelectorAll('[data-agy-has-hole]').forEach((el) => delete el.dataset.agyHasHole);
-    const liveBgLayer = $id('agy-live-bg-layer');
-    if (liveBgLayer) liveBgLayer.remove();
-    const styleEl = $id('antigravity-custom-theme-active');
-    if (styleEl) styleEl.remove();
-    const userCssEl = $id('antigravity-custom-theme-user-css');
-    if (userCssEl) userCssEl.remove();
-    if (window.__AGY_PLAYLIST_TIMER__) {
-      clearInterval(window.__AGY_PLAYLIST_TIMER__);
-      window.__AGY_PLAYLIST_TIMER__ = 0;
-    }
-    const metricsEl = $id('antigravity-custom-theme-metrics');
-    if (metricsEl) metricsEl.remove();
-    const fontStyleEl = $id('agy-greeting-font-style');
-    if (fontStyleEl) fontStyleEl.remove();
-    const navBtn = $id('agy-custom-theme-sidebar-btn');
-    if (navBtn) navBtn.remove();
-    const settingsBtn = $id('agy-custom-theme-settings-btn');
-    if (settingsBtn) settingsBtn.remove();
-    const modal = $id('agy-custom-theme-modal-backdrop');
-    if (modal) modal.remove();
-    const toast = $id('agy-quick-toast');
-    if (toast) toast.remove();
-    if (window.__AGY_TOAST_TIMER__) {
-      clearTimeout(window.__AGY_TOAST_TIMER__);
-      window.__AGY_TOAST_TIMER__ = 0;
-    }
-    document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
-      el.removeAttribute('data-agy-greeting');
-      delete el.dataset.agyGreetingOrig;
-    });
+    document.querySelectorAll('[data-agy-tbl-wrapped],[data-agy-has-hole]').forEach((el) => { delete el.dataset.agyTblWrapped; delete el.dataset.agyHasHole; });
+    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-active', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade']);
+    document.querySelectorAll('[data-agy-greeting]').forEach((el) => { el.removeAttribute('data-agy-greeting'); delete el.dataset.agyGreetingOrig; });
     const shell = findActiveShell();
     if (shell) {
       shell.classList.remove('agy-revealing');
       delete shell.dataset.agyHoleActive;
       delete shell.dataset.agySideGlass;
-      ['--agy-hole-clip', '--agy-l-glass-bg', '--agy-sidebar-w', '--agy-hdr-h', '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b'].forEach((p) => {
-        shell.style.removeProperty(p);
-      });
+      ['--agy-hole-clip', '--agy-l-glass-bg', '--agy-sidebar-w', '--agy-hdr-h', '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b'].forEach((p) => shell.style.removeProperty(p));
     }
     if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {
-      try {
-        window.electronNative.setTitleBarOverlay({ color: '#111114', symbolColor: '#f8fafc' });
-      } catch (e) {}
+      try { window.electronNative.setTitleBarOverlay({ color: '#111114', symbolColor: '#f8fafc' }); } catch (e) {}
     }
   }
 
@@ -2556,10 +2202,7 @@
     btn.type = 'button';
     btn.className = 'w-full flex items-center gap-2.5 px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer select-none';
     btn.style.cssText = 'text-align: left;';
-    btn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-      <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Custom theme</span>
-    `;
+    btn.innerHTML = `${SPARKLE_SVG}<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Custom theme</span>`;
 
     row.parentNode.insertBefore(btn, row.nextSibling);
 
@@ -2593,10 +2236,7 @@
     btn.type = 'button';
     btn.className = 'select-none rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer text-white';
     btn.style.cssText = 'background: linear-gradient(135deg, #e08e55 0%, #b45309 100%); border: 1px solid rgba(251, 191, 36, 0.4); box-shadow: 0 2px 10px rgba(224, 142, 85, 0.3); margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;';
-    btn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-      <span>Open Custom Theme Studio</span>
-    `;
+    btn.innerHTML = `${SPARKLE_SVG}<span>Open Custom Theme Studio</span>`;
 
     targetContainer.parentNode.insertBefore(btn, targetContainer.nextSibling);
 
@@ -2712,18 +2352,6 @@
     flushMetricsStyle();
   }
 
-  function syncMarkdownTableWrappers() {
-    const tables = document.querySelectorAll('.agy-shell [data-testid="agent-response"] table:not([data-agy-tbl-wrapped])');
-    for (let i = 0; i < tables.length; i++) {
-      const tbl = tables[i];
-      tbl.dataset.agyTblWrapped = '1';
-      const parent = tbl.parentElement;
-      if (parent && !parent.classList.contains('md-table-frame') && !parent.classList.contains('md-table-scroll')) {
-        parent.classList.add('agy-table-scroll-wrap');
-      }
-    }
-  }
-
   function hookShellMetrics(force = false) {
     const shell = findActiveShell();
     if (!shell) return;
@@ -2738,10 +2366,7 @@
     const shellChanged = window.__AGY_METRICS_SHELL__ !== shell;
     if (shellChanged && window.__AGY_SHELL_RO__) {
       try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
-      window.__AGY_SHELL_RO__ = null;
-      window.__AGY_HOLE_EL__ = null;
-      window.__AGY_SIDE_EL__ = null;
-      window.__AGY_SIDE_WRAP_EL__ = null;
+      window.__AGY_SHELL_RO__ = window.__AGY_HOLE_EL__ = window.__AGY_SIDE_EL__ = window.__AGY_SIDE_WRAP_EL__ = null;
     }
     window.__AGY_METRICS_SHELL__ = shell;
     if (!window.__AGY_SHELL_RO__ && typeof ResizeObserver !== 'undefined') {
@@ -2761,61 +2386,11 @@
     window.__AGY_LAST_SIDE_EL__ = sideBody;
     window.__AGY_LAST_SIDE_HAS_CHILD__ = sideHasChild;
     window.__AGY_LAST_SIDE_OPEN__ = sideOpen;
-    if (force || shellChanged || holeAttrChanged || sideChanged) {
-      syncShellMetrics();
-    }
-  }
-
-  function pickTawaGreeting() {
-    const st = getState();
-    const pool = Array.isArray(st.customGreetings) ? st.customGreetings.filter(Boolean) : [];
-    if (!pool.length) return '';
-    const prev = window.__AGY_LAST_GREETING__;
-    const choices = pool.length > 1 ? pool.filter(s => s !== prev) : pool;
-    const picked = choices[Math.floor(Math.random() * choices.length)] || pool[0];
-    window.__AGY_LAST_GREETING__ = picked;
-    return picked;
+    if (force || shellChanged || holeAttrChanged || sideChanged) syncShellMetrics();
   }
 
   function syncEmptyGreeting(stOverride) {
-    const st = stOverride || getState();
-    const hasCustom = Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean);
-    if (!st.tawaGreeting || (!hasCustom)) {
-      if (window.__AGY_GREETING_ACTIVE__) {
-        window.__AGY_GREETING_ACTIVE__ = false;
-        document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
-          el.removeAttribute('data-agy-greeting');
-          delete el.dataset.agyGreetingOrig;
-        });
-      }
-      return;
-    }
-    const shell = findActiveShell();
-    if (!shell) return;
-    const root = shell.querySelector('[data-main-content-body="true"]') || shell;
-    const hasChat = Boolean(root.querySelector('[data-testid="agent-response"], .agy-user-bubble-frame'));
-    if (hasChat) {
-      window.__AGY_GREETING_NEED_FRESH__ = true;
-      return;
-    }
-    const candidates = root.querySelectorAll('h1, h2, h3, p, div, span');
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (el.children.length > 0) continue;
-      if (el.closest('.surface-composer, [data-testid="agent-response"], .agy-user-bubble-frame, .settings-modal-container, #agy-custom-theme-modal-backdrop, .bg-sidebar, [class*="@container/titlebar"], pre, code, button, input, textarea')) {
-        continue;
-      }
-      const txt = (el.textContent || '').trim();
-      if (!txt || txt.length > 85) continue;
-      if (!GREETING_RX.test(txt)) continue;
-      if (!el.hasAttribute('data-agy-greeting') || window.__AGY_GREETING_NEED_FRESH__ || el.dataset.agyGreetingOrig !== txt) {
-        el.dataset.agyGreetingOrig = txt;
-        el.setAttribute('data-agy-greeting', pickTawaGreeting());
-        window.__AGY_GREETING_NEED_FRESH__ = false;
-      }
-      window.__AGY_GREETING_ACTIVE__ = true;
-      break;
-    }
+    if (typeof window.__AGY_SYNC_GREETING__ === 'function') window.__AGY_SYNC_GREETING__(stOverride);
   }
 
   function stopTaskAudio() {
@@ -2848,7 +2423,7 @@
       return;
     }
     const st = getState();
-    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock) || window.__AGY_READER_LOADING__) return;
+    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock && !st.tawaGreeting && !st.zebraTables) || window.__AGY_READER_LOADING__) return;
     window.__AGY_READER_LOADING__ = true;
     loadLazyModule('reader')
       .then((fn) => {
@@ -2870,8 +2445,6 @@
     injectSettingsModalButton();
     hookSidebarScroll();
     hookShellMetrics(forceMetrics);
-    syncMarkdownTableWrappers();
-    syncEmptyGreeting();
     syncThinkingState();
     syncReaderTools();
   }
@@ -2926,50 +2499,8 @@
 
   invalidateStateCache();
   clearTitleBarTimers();
-  if (window.__AGY_TICK_RAF__) {
-    cancelAnimationFrame(window.__AGY_TICK_RAF__);
-    window.__AGY_TICK_RAF__ = 0;
-  }
-  if (window.__AGY_TICK_TIMER__) {
-    clearTimeout(window.__AGY_TICK_TIMER__);
-    window.__AGY_TICK_TIMER__ = 0;
-  }
-  if (window.__AGY_SHELL_RO__) {
-    try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
-    window.__AGY_SHELL_RO__ = null;
-  }
-  if (window.__AGY_SCROLL_AC__) {
-    try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {}
-  }
-  if (window.__AGY_MODAL_AC__) {
-    try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
-    window.__AGY_MODAL_AC__ = null;
-  }
-  if (window.__AGY_SAVE_TIMER__) {
-    clearTimeout(window.__AGY_SAVE_TIMER__);
-    window.__AGY_SAVE_TIMER__ = 0;
-  }
-  if (window.__AGY_BLUR_TIMER__) {
-    clearTimeout(window.__AGY_BLUR_TIMER__);
-    window.__AGY_BLUR_TIMER__ = 0;
-  }
+  clearWinTimers(false);
   stopTaskAudio();
-  if (window.__AGY_TASK_COMPLETE_TIMER__) {
-    clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-    window.__AGY_TASK_COMPLETE_TIMER__ = null;
-  }
-  if (window.__AGY_PLAYLIST_TIMER__) {
-    clearInterval(window.__AGY_PLAYLIST_TIMER__);
-    window.__AGY_PLAYLIST_TIMER__ = 0;
-  }
-  if (window.__AGY_WIN_BLUR_TIMER__) {
-    clearTimeout(window.__AGY_WIN_BLUR_TIMER__);
-    window.__AGY_WIN_BLUR_TIMER__ = 0;
-  }
-  if (window.__AGY_XFADE_TIMER__) {
-    clearTimeout(window.__AGY_XFADE_TIMER__);
-    window.__AGY_XFADE_TIMER__ = 0;
-  }
   window.__AGY_WIN_BLURRED__ = false;
   window.__AGY_SCROLL_AC__ = new AbortController();
   window.addEventListener('storage', invalidateStateCache, { signal: window.__AGY_SCROLL_AC__.signal });

@@ -427,6 +427,27 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             border-bottom-width: 2px;
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
           }
+          .agy-preset-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+          }
+          .agy-preset-card {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(8, 11, 18, 0.72);
+            transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+          }
+          .agy-preset-card:hover {
+            border-color: var(--agy-st-accent, #94a3b8);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+          }
+          .agy-studio-docked .agy-preset-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          }
           #agy-custom-theme-modal-dialog .agy-bubble-card,
           #agy-custom-theme-modal-dialog .agy-input-card,
           #agy-custom-theme-modal-dialog .agy-saved-media-card {
@@ -862,16 +883,60 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <button id="agy-save-profile-btn" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090b10; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">+ Lưu Preset</button>
                 </div>
               </div>
-              <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                ${BUILTIN_COMBOS.map((cb) => `
-                  <button type="button" class="agy-combo-btn" data-combo="${cb.id}" style="padding: 4.5px 10px; border-radius: 8px; background: rgba(148,163,184,0.13); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 11.5px; font-weight: 500; cursor: pointer;">${escapeHtml(cb.label)}</button>
-                `).join('')}
-                ${savedProfileList.map((prof) => `
-                  <span style="display: inline-flex; align-items: center; border-radius: 8px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); overflow: hidden;">
-                    <button type="button" class="agy-user-profile-btn" data-pid="${escapeHtml(prof.id)}" style="padding: 4.5px 9px; background: transparent; border: none; color: #f1f5f9; font-size: 11.5px; cursor: pointer;">★ ${escapeHtml(prof.name)}</button>
-                    <button type="button" class="agy-user-profile-del" data-pid="${escapeHtml(prof.id)}" title="Xóa preset" style="padding: 4.5px 6px; background: transparent; border: none; border-left: 1px solid rgba(255,255,255,0.10); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
-                  </span>
-                `).join('')}
+              <div class="agy-preset-grid">
+                ${BUILTIN_COMBOS.map((cb) => {
+                  const pMeta = PALETTE_META[cb.cfg.uiPalette] || { label: cb.cfg.uiPalette, swatch: '#94a3b8' };
+                  const bObj = getBubbleObj(cb.cfg.bubbleName);
+                  const sw1 = pMeta.swatch || '#94a3b8';
+                  const sw2 = bObj.primary || '#cbd5e1';
+                  const bgImg = pvBgUrl ? `background: linear-gradient(180deg, rgba(6,8,14,0.36), rgba(6,8,14,0.88)), url('${sanitizeCssUrl(pvBgUrl)}') center/cover no-repeat;` : `background: linear-gradient(135deg, rgba(15,20,32,0.92), rgba(6,8,14,0.98));`;
+                  return `
+                    <button type="button" class="agy-preset-card agy-combo-btn" data-combo="${cb.id}" style="padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column;">
+                      <div style="height: 30px; width: 100%; ${bgImg} display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw1}; border: 1px solid rgba(255,255,255,0.45);"></span>
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw2}; border: 1px solid rgba(255,255,255,0.35);"></span>
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #090c14; border: 1px solid rgba(255,255,255,0.30);"></span>
+                      </div>
+                      <div style="padding: 7px 9px; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: 11.5px; font-weight: 600; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(cb.label)}</span>
+                        <span style="font-size: 10px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dim ${cb.cfg.dimming}% · ${escapeHtml(pMeta.label)}</span>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+                ${savedProfileList.map((prof) => {
+                  const pCfg = prof.cfg || {};
+                  const pMeta = PALETTE_META[pCfg.uiPalette] || { label: pCfg.uiPalette || 'Auto', swatch: '#94a3b8' };
+                  const bObj = getBubbleObj(pCfg.bubbleName || st.bubbleName);
+                  const sw1 = (pCfg.uiPalette === 'custom' && pCfg.customAccentHex) ? pCfg.customAccentHex : (pMeta.swatch || '#94a3b8');
+                  const sw2 = bObj.primary || '#cbd5e1';
+                  let profBg = pvBgUrl;
+                  if (prof.mediaKey && String(prof.mediaKey).startsWith('user_media/')) {
+                    const mf = String(prof.mediaKey).slice('user_media/'.length);
+                    if (/\.(mp4|webm|mov|m4v)$/i.test(mf)) {
+                      const stem = mf.replace(/\.[^.\/]+$/, '').replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+|\.+$/g, '').slice(0, 120);
+                      if (stem) profBg = resolveMediaUrl(`user_media/.posters/${encodeURIComponent(stem)}.webp`);
+                    } else {
+                      profBg = resolveMediaUrl(prof.mediaKey);
+                    }
+                  }
+                  const bgImg = profBg ? `background: linear-gradient(180deg, rgba(6,8,14,0.32), rgba(6,8,14,0.88)), url('${sanitizeCssUrl(profBg)}') center/cover no-repeat;` : `background: linear-gradient(135deg, rgba(16,22,34,0.92), rgba(6,8,14,0.98));`;
+                  return `
+                    <div class="agy-preset-card" style="display: flex; flex-direction: column;">
+                      <button type="button" class="agy-user-profile-btn" data-pid="${escapeHtml(prof.id)}" style="padding: 0; background: transparent; border: none; text-align: left; cursor: pointer; display: flex; flex-direction: column; width: 100%;">
+                        <div style="height: 30px; width: 100%; ${bgImg} display: flex; align-items: center; justify-content: flex-start; gap: 4px; padding: 0 26px 0 8px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                          <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw1}; border: 1px solid rgba(255,255,255,0.45);"></span>
+                          <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw2}; border: 1px solid rgba(255,255,255,0.35);"></span>
+                        </div>
+                        <div style="padding: 7px 9px; display: flex; flex-direction: column; gap: 2px;">
+                          <span style="font-size: 11.5px; font-weight: 600; color: #f1f5f9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">★ ${escapeHtml(prof.name)}</span>
+                          <span style="font-size: 10px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dim ${pCfg.dimming || st.dimming}% · ${escapeHtml(pMeta.label)}</span>
+                        </div>
+                      </button>
+                      <button type="button" class="agy-user-profile-del" data-pid="${escapeHtml(prof.id)}" title="Xóa preset" style="position: absolute; top: 5px; right: 5px; width: 19px; height: 19px; border-radius: 5px; background: rgba(6,8,14,0.78); border: 1px solid rgba(255,255,255,0.16); color: #fca5a5; font-size: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;">✕</button>
+                    </div>
+                  `;
+                }).join('')}
               </div>
             </div>
 
@@ -1331,7 +1396,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       btn.addEventListener('click', () => {
         const combo = BUILTIN_COMBOS.find((c) => c.id === btn.dataset.combo);
         if (!combo) return;
-        applyTheme({ ...combo.cfg, focusMode: false, videoPaused: false, wpEnabled: true });
+        applyTheme({ ...combo.cfg, focusMode: false, videoPaused: false, wpEnabled: true }, { crossfade: true });
         if (showQuickToast) showQuickToast(`Đã áp dụng ${combo.label}`);
         renderThemePanels(container);
       });
@@ -1350,11 +1415,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const cur = getState();
         const list = Array.isArray(cur.savedProfiles) ? cur.savedProfiles.slice() : [];
         const snap = extractProfileSnapshot(cur);
+        const mediaKey = getActiveMediaKey(cur);
         const existingIdx = list.findIndex((p) => String(p.name || '').toLowerCase() === name.toLowerCase());
         if (existingIdx >= 0) {
-          list[existingIdx] = { ...list[existingIdx], name, cfg: snap };
+          list[existingIdx] = { ...list[existingIdx], name, cfg: snap, mediaKey };
         } else {
-          list.push({ id: `p_${Date.now()}`, name, cfg: snap });
+          list.push({ id: `p_${Date.now()}`, name, cfg: snap, mediaKey });
         }
         applyTheme({ savedProfiles: list });
         if (showQuickToast) showQuickToast(`Đã lưu Preset "${name}" ★`);
@@ -1367,7 +1433,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const cur = getState();
         const found = (cur.savedProfiles || []).find((p) => p.id === btn.dataset.pid);
         if (!found || !found.cfg) return;
-        applyTheme({ ...found.cfg, focusMode: false });
+        applyTheme({ ...found.cfg, focusMode: false }, { crossfade: true });
         if (showQuickToast) showQuickToast(`Đã áp dụng Preset "${found.name}"`);
         renderThemePanels(container);
       });
