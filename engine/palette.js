@@ -1,0 +1,328 @@
+window.__AGY_LAZY_PALETTE__ = function(ctx) {
+  const {
+    THEMES,
+    DEFAULT_THEME_KEY,
+    resolveUiTheme,
+    getState,
+    applyTheme,
+    getMediaLibrary,
+    canonicalMediaKey,
+    extractProfileSnapshot,
+    rotateNextVideo,
+    showQuickToast,
+    escapeHtml,
+    mountBootSequence,
+    openCustomThemeModal,
+  } = ctx;
+
+  const EXISTING_ID = 'agy-quick-palette-backdrop';
+  const existing = document.getElementById(EXISTING_ID);
+  if (existing) {
+    existing.remove();
+    return;
+  }
+
+  const st = getState();
+  const baseTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+  const uiTh = resolveUiTheme(baseTh, st);
+  const accent = uiTh.primary || '#94a3b8';
+
+  const PALETTES = [
+    ['obsidian', 'Obsidian Void', 'Đen sâu tối giản'],
+    ['gothic_mist', 'Gothic Mist', 'Bạc sương mù hợp lâu đài'],
+    ['crimson_ash', 'Crimson Ash', 'Đỏ thẫm trầm'],
+    ['deep_slate', 'Deep Slate', 'Xanh đá lạnh'],
+    ['abyssal_emerald', 'Abyssal Emerald', 'Xanh ngọc sâu'],
+    ['auto', 'Auto Theme', 'Theo preset gốc'],
+  ];
+
+  const COMBOS = [
+    {
+      label: 'Combo: Stealth Obsidian',
+      hint: 'Dark tối giản · Dim 62%',
+      cfg: { uiPalette: 'obsidian', bubbleName: 'Obsidian Matte', inputStyle: 'pitch_stealth', dimming: 62, vignette: 40, aiCardOpacity: 84, glowIntensity: 15, videoSpeed: 0.75, uiRadius: 10 }
+    },
+    {
+      label: 'Combo: Castle Mist',
+      hint: 'Gothic Mist · Dim 58%',
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 58, vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
+    },
+    {
+      label: 'Combo: Tactical Crimson',
+      hint: 'Crimson Ash · Dim 64%',
+      cfg: { uiPalette: 'crimson_ash', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 64, vignette: 48, aiCardOpacity: 85, glowIntensity: 25, videoSpeed: 0.85, uiRadius: 8 }
+    }
+  ];
+
+  function switchMedia(kind, item) {
+    const cur = getState();
+    const prevKey = canonicalMediaKey(cur.wpMode === 'video' ? (cur.customVideo || '') : (cur.customWp || ''));
+    const nextKey = canonicalMediaKey(item.url);
+    const profiles = { ...(cur.mediaProfiles || {}) };
+    if (cur.autoMediaProfile && prevKey && prevKey !== nextKey) {
+      profiles[prevKey] = extractProfileSnapshot(cur);
+    }
+    const restored = (cur.autoMediaProfile && nextKey && profiles[nextKey]) ? profiles[nextKey] : null;
+    const patch = kind === 'video'
+      ? { ...(restored || {}), wpMode: 'video', customVideo: item.url, wpEnabled: true, focusMode: false, mediaProfiles: profiles }
+      : { ...(restored || {}), wpMode: 'image', customWp: item.url, wpEnabled: true, focusMode: false, mediaProfiles: profiles };
+    applyTheme(patch);
+    showQuickToast(`${kind === 'video' ? '🎬' : '🖼'} ${item.name || 'Media'}`);
+  }
+
+  function buildActions(query) {
+    const cur = getState();
+    const q = String(query || '').trim().toLowerCase();
+    const items = [];
+
+    const dimMatch = q.match(/^(?:dim\s*)?(\d{2})$/);
+    if (dimMatch) {
+      const target = Math.max(15, Math.min(92, parseInt(dimMatch[1], 10)));
+      items.push({
+        icon: '◐',
+        title: `Đặt độ tối nền (Dim): ${target}%`,
+        meta: 'Áp dụng ngay',
+        run: () => { applyTheme({ dimming: target }); showQuickToast(`Độ tối nền: ${target}%`); }
+      });
+    }
+
+    items.push(
+      {
+        icon: '◈',
+        title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
+        meta: '⌘⇧B',
+        kw: 'focus an nen hide background',
+        run: () => {
+          const next = !cur.focusMode;
+          applyTheme({ focusMode: next });
+          showQuickToast(next ? 'Focus Mode: BẬT' : 'Focus Mode: TẮT');
+        }
+      },
+      {
+        icon: cur.videoPaused ? '▶' : '⏸',
+        title: cur.videoPaused ? 'Phát tiếp Video nền' : 'Tạm dừng Video nền',
+        meta: '⌃⌥P',
+        kw: 'pause play video dung phat',
+        run: () => {
+          const next = !cur.videoPaused;
+          applyTheme({ videoPaused: next });
+          showQuickToast(next ? '⏸ Đã tạm dừng video' : '▶ Tiếp tục phát video');
+        }
+      },
+      {
+        icon: '⏭',
+        title: 'Chuyển Video tiếp theo (Playlist Next)',
+        meta: '⌃⌥]',
+        kw: 'next playlist chuyen video',
+        run: () => { if (!rotateNextVideo(true)) showQuickToast('Cần ít nhất 2 video trong thư viện'); }
+      },
+      {
+        icon: '☾',
+        title: cur.nightDim ? 'Tắt Chế độ Dịu mắt Đêm (22h–6h)' : 'Bật Chế độ Dịu mắt Đêm (+8% Dim sau 22h)',
+        meta: cur.nightDim ? 'Đang bật' : 'Đang tắt',
+        kw: 'night circadian dem diu mat',
+        run: () => {
+          const next = !cur.nightDim;
+          applyTheme({ nightDim: next });
+          showQuickToast(next ? '☾ Night Dim (22h–6h): BẬT' : '☾ Night Dim: TẮT');
+        }
+      },
+      {
+        icon: '✦',
+        title: cur.thinkingGlow ? 'Tắt Viền Thở AI đang chạy' : 'Bật Viền Thở AI đang chạy (Thinking Edge)',
+        meta: cur.thinkingGlow ? 'Đang bật' : 'Đang tắt',
+        kw: 'thinking glow composer vien tho',
+        run: () => {
+          const next = !cur.thinkingGlow;
+          applyTheme({ thinkingGlow: next });
+          showQuickToast(next ? 'Thinking Edge: BẬT' : 'Thinking Edge: TẮT');
+        }
+      },
+      {
+        icon: '↻',
+        title: 'Chạy lại màn hình khởi động Endfield',
+        meta: 'Boot Intro',
+        kw: 'replay boot intro endfield khoi dong',
+        run: () => mountBootSequence(true)
+      },
+      {
+        icon: '⚙',
+        title: 'Mở Custom Theme Studio đầy đủ',
+        meta: 'Studio',
+        kw: 'studio settings cai dat mo',
+        run: () => openCustomThemeModal()
+      }
+    );
+
+    COMBOS.forEach((cb) => {
+      items.push({
+        icon: '★',
+        title: cb.label,
+        meta: cb.hint,
+        kw: 'combo preset ' + cb.label.toLowerCase(),
+        run: () => {
+          applyTheme({ ...cb.cfg, focusMode: false, videoPaused: false, wpEnabled: true });
+          showQuickToast(`Đã áp dụng ${cb.label}`);
+        }
+      });
+    });
+
+    (cur.savedProfiles || []).forEach((prof) => {
+      if (!prof || !prof.cfg) return;
+      items.push({
+        icon: '★',
+        title: `Preset: ${prof.name}`,
+        meta: 'Cá nhân',
+        kw: 'preset profile ' + String(prof.name || '').toLowerCase(),
+        run: () => {
+          applyTheme({ ...prof.cfg, focusMode: false });
+          showQuickToast(`Đã áp dụng Preset "${prof.name}"`);
+        }
+      });
+    });
+
+    PALETTES.forEach(([key, label, desc]) => {
+      items.push({
+        icon: '●',
+        title: `Bảng màu: ${label}`,
+        meta: cur.uiPalette === key ? 'Đang dùng' : desc,
+        kw: `palette mau ${key} ${label.toLowerCase()}`,
+        run: () => {
+          applyTheme({ uiPalette: key });
+          showQuickToast(`Bảng màu: ${label}`);
+        }
+      });
+    });
+
+    getMediaLibrary('video').forEach((v) => {
+      items.push({
+        icon: '🎬',
+        title: v.name || 'Saved Video',
+        meta: 'Video',
+        kw: 'video nen ' + String(v.name || '').toLowerCase(),
+        run: () => switchMedia('video', v)
+      });
+    });
+
+    getMediaLibrary('image').forEach((im) => {
+      items.push({
+        icon: '🖼',
+        title: im.name || 'Saved Image',
+        meta: 'Ảnh nền',
+        kw: 'image anh nen ' + String(im.name || '').toLowerCase(),
+        run: () => switchMedia('image', im)
+      });
+    });
+
+    if (!q) return items.slice(0, 14);
+    const toks = q.split(/\s+/).filter(Boolean);
+    return items.filter((it) => {
+      const hay = `${it.title} ${it.meta || ''} ${it.kw || ''}`.toLowerCase();
+      return toks.every((t) => hay.includes(t));
+    }).slice(0, 14);
+  }
+
+  const backdrop = document.createElement('div');
+  backdrop.id = EXISTING_ID;
+  backdrop.style.cssText = 'position:fixed;inset:0;z-index:2147482500;background:rgba(2,3,6,0.62);display:flex;align-items:flex-start;justify-content:center;padding-top:14vh;font-family:system-ui,-apple-system,sans-serif;';
+
+  const box = document.createElement('div');
+  box.style.cssText = `width:min(520px,92vw);background:rgba(9,11,17,0.97);border:1px solid rgba(255,255,255,0.16);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.85),0 0 0 1px rgba(255,255,255,0.04);overflow:hidden;color:#f1f5f9;`;
+
+  box.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(255,255,255,0.09);">
+      <span style="color:${accent};font-size:14px;">✦</span>
+      <input id="agy-pal-input" type="text" placeholder="Gõ lệnh: focus, pause, next, dim 65, tên preset hoặc video..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none;outline:none;color:#f8fafc;font-size:13.5px;" />
+      <span style="font-size:10.5px;color:#71717a;font-family:ui-monospace,monospace;">ESC</span>
+    </div>
+    <div id="agy-pal-list" style="max-height:330px;overflow-y:auto;padding:6px;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.07);font-size:11px;color:#71717a;">
+      <span>↑↓ chọn · Enter áp dụng</span>
+      <span style="font-family:ui-monospace,monospace;">⌃⌥K Quick Palette</span>
+    </div>
+  `;
+  backdrop.appendChild(box);
+  document.body.appendChild(backdrop);
+
+  const input = box.querySelector('#agy-pal-input');
+  const listEl = box.querySelector('#agy-pal-list');
+  let filtered = [];
+  let selIdx = 0;
+
+  function close() {
+    backdrop.remove();
+  }
+
+  function render() {
+    filtered = buildActions(input.value);
+    if (selIdx >= filtered.length) selIdx = Math.max(0, filtered.length - 1);
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="padding:18px;text-align:center;font-size:12.5px;color:#71717a;">Không tìm thấy lệnh phù hợp</div>';
+      return;
+    }
+    listEl.innerHTML = filtered.map((it, idx) => {
+      const active = idx === selIdx;
+      return `
+        <button type="button" data-idx="${idx}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;border:none;cursor:pointer;text-align:left;background:${active ? 'rgba(255,255,255,0.11)' : 'transparent'};color:${active ? '#ffffff' : '#d4d4d8'};">
+          <span style="display:flex;align-items:center;gap:9px;min-width:0;">
+            <span style="width:18px;text-align:center;color:${active ? accent : '#94a3b8'};font-size:12.5px;flex-shrink:0;">${it.icon}</span>
+            <span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</span>
+          </span>
+          <span style="font-size:11px;color:#71717a;flex-shrink:0;font-family:ui-monospace,monospace;">${escapeHtml(it.meta || '')}</span>
+        </button>
+      `;
+    }).join('');
+    listEl.querySelectorAll('button[data-idx]').forEach((btn) => {
+      btn.addEventListener('mouseenter', () => {
+        selIdx = parseInt(btn.dataset.idx, 10) || 0;
+        listEl.querySelectorAll('button[data-idx]').forEach((b, j) => {
+          b.style.background = j === selIdx ? 'rgba(255,255,255,0.11)' : 'transparent';
+          b.style.color = j === selIdx ? '#ffffff' : '#d4d4d8';
+        });
+      });
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10) || 0;
+        const picked = filtered[idx];
+        close();
+        if (picked && typeof picked.run === 'function') picked.run();
+      });
+    });
+  }
+
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  input.addEventListener('input', () => {
+    selIdx = 0;
+    render();
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || (e.ctrlKey && e.altKey && e.code === 'KeyK')) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (filtered.length > 0) {
+        selIdx = (selIdx + 1) % filtered.length;
+        render();
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (filtered.length > 0) {
+        selIdx = (selIdx - 1 + filtered.length) % filtered.length;
+        render();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const picked = filtered[selIdx];
+      close();
+      if (picked && typeof picked.run === 'function') picked.run();
+    }
+  });
+
+  render();
+  input.focus();
+};

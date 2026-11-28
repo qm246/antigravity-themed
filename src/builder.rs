@@ -21,7 +21,7 @@ const ASSET_KEYS: &[&str] = &[
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
-const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js"];
+const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js"];
 
 fn is_js_ident(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
@@ -95,7 +95,15 @@ pub fn compact_js(src: &str) -> String {
                 let prev = out.chars().last().unwrap_or('\0');
                 let nxt = if i < n { chars[i].1 } else { '\0' };
                 let is_imp = i < n && src[chars[i].0..].starts_with("!important");
-                if is_imp || matches!(prev, '{' | '}' | ';') || matches!(nxt, '{' | '}' | ';') {
+                let is_css_val_sep = (prev == ','
+                    && (nxt.is_ascii_digit() || matches!(nxt, '.' | '-' | '#' | '$' | '[')))
+                    || (prev == ':'
+                        && (nxt.is_ascii_digit() || matches!(nxt, '.' | '-' | '#' | '$')));
+                if is_imp
+                    || is_css_val_sep
+                    || matches!(prev, '{' | '}' | ';')
+                    || matches!(nxt, '{' | '}' | ';')
+                {
                     continue;
                 }
                 if had_nl && (prev == '`' || nxt == '`') {

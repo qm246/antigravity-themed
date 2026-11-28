@@ -731,7 +731,58 @@ fn handle_upload(
         return send_json(stream, status, &json!({ "error": err_msg }), cors);
     }
 
-    let upload_md5 = hasher.finalize_hex();
+    let mut upload_md5 = hasher.finalize_hex();
+    let mut final_name = final_name;
+    let mut optimized = false;
+    let mut orig_bytes: u64 = total_written;
+
+    #[cfg(target_os = "macos")]
+    {
+        let want_opt = parse_query_param(query, "optimize").as_deref() == Some("1");
+        let is_video = get_media_kind(&final_name) == Some("video");
+        const AUTO_OPT_THRESHOLD: u64 = 15 * 1024 * 1024;
+        if want_opt && is_video && total_written > AUTO_OPT_THRESHOLD && Path::new("/usr/bin/avconvert").is_file() {
+            let opt_tmp = paths
+                .user_media_dir
+                .join(format!(".upload_opt_{ts}_{}.mp4", std::process::id()));
+            let status = std::process::Command::new("/usr/bin/avconvert")
+                .args([
+                    "--source",
+                    &tmp_path.to_string_lossy(),
+                    "--output",
+                    &opt_tmp.to_string_lossy(),
+                    "--preset",
+                    "Preset1920x1080",
+                    "--replace",
+                ])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if let Ok(st) = status {
+                if st.success() {
+                    if let Ok(opt_meta) = fs::metadata(&opt_tmp) {
+                        if opt_meta.len() > 0 && opt_meta.len() < total_written {
+                            if let Ok(new_md5) = crate::md5::md5_file_streaming(&opt_tmp) {
+                                let _ = fs::remove_file(&tmp_path);
+                                if fs::rename(&opt_tmp, &tmp_path).is_ok() {
+                                    orig_bytes = total_written;
+                                    total_written = opt_meta.len();
+                                    upload_md5 = new_md5;
+                                    optimized = true;
+                                    let stem = Path::new(&final_name)
+                                        .file_stem()
+                                        .and_then(|s| s.to_str())
+                                        .unwrap_or("video");
+                                    final_name = format!("{stem}.mp4");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let _ = fs::remove_file(&opt_tmp);
+        }
+    }
 
     if let Ok(entries) = fs::read_dir(&paths.user_media_dir) {
         for entry in entries.flatten() {
@@ -780,12 +831,72 @@ fn handle_upload(
     let resp = json!({
         "ok": true,
         "duplicate": false,
+        "optimized": optimized,
+        "savedBytes": orig_bytes.saturating_sub(total_written),
         "url": format!("user_media/{}", percent_encode_component(&final_name)),
         "fileName": final_name,
         "name": strip_media_timestamp(&final_name),
         "kind": get_media_kind(&final_name).unwrap_or("image"),
     });
     send_json(stream, "200 OK", &resp, cors)
+}
+
+fn poster_stem_for_file(file_name: &str) -> String {
+    let base = normalize_user_media_file_name(file_name);
+    let stem = Path::new(&base)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let cleaned: String = stem
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') { c } else { '_' })
+        .take(120)
+        .collect();
+    cleaned.trim_matches('.').to_string()
+}
+
+fn handle_save_poster(
+    stream: &mut TcpStream,
+    leftover: Vec<u8>,
+    query: &str,
+    content_length: Option<u64>,
+    is_chunked: bool,
+    paths: &AppPaths,
+    cors: &str,
+) -> Result<()> {
+    const MAX_POSTER_BYTES: usize = 512 * 1024;
+    let raw_name = parse_query_param(query, "name").unwrap_or_default();
+    let stem = poster_stem_for_file(&raw_name);
+    if stem.is_empty() {
+        return send_json(stream, "400 Bad Request", &json!({ "error": "Invalid poster name" }), cors);
+    }
+    let mut reader = BodyReader {
+        stream,
+        leftover,
+        pos: 0,
+    };
+    let body = match read_small_body(&mut reader, content_length, is_chunked, MAX_POSTER_BYTES) {
+        Ok(b) => b,
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "error": msg }), cors),
+    };
+    let is_webp = body.len() >= 12 && &body[0..4] == b"RIFF" && &body[8..12] == b"WEBP";
+    if !is_webp {
+        return send_json(stream, "400 Bad Request", &json!({ "error": "Poster must be WebP" }), cors);
+    }
+    let posters_dir = paths.user_media_dir.join(".posters");
+    fs::create_dir_all(&posters_dir)?;
+    let poster_file = format!("{stem}.webp");
+    let dest = posters_dir.join(&poster_file);
+    crate::config::atomic_write(&dest, &body)?;
+    send_json(
+        stream,
+        "200 OK",
+        &json!({
+            "ok": true,
+            "url": format!("user_media/.posters/{}", percent_encode_component(&poster_file))
+        }),
+        cors,
+    )
 }
 
 fn handle_delete_media(
@@ -855,7 +966,14 @@ fn handle_delete_media(
                         });
                         if same_file || same_md5 {
                             if fs::remove_file(&candidate).is_ok() {
-                                deleted_files.push(entry.file_name().to_string_lossy().into_owned());
+                                let del_name = entry.file_name().to_string_lossy().into_owned();
+                                let p_stem = poster_stem_for_file(&del_name);
+                                if !p_stem.is_empty() {
+                                    let _ = fs::remove_file(
+                                        paths.user_media_dir.join(".posters").join(format!("{p_stem}.webp")),
+                                    );
+                                }
+                                deleted_files.push(del_name);
                             }
                         }
                     }
@@ -1073,7 +1191,10 @@ fn handle_connection(
     let pathname = percent_decode(raw_path, false);
 
     let is_protected = (method == "GET" && pathname == "/user_media_list")
-        || (method == "POST" && (pathname == "/upload" || pathname == "/delete_media"));
+        || (method == "POST"
+            && (pathname == "/upload"
+                || pathname == "/delete_media"
+                || pathname == "/save_poster"));
     if is_protected {
         if let Some(ref origin) = origin_hdr {
             if !is_allowed_origin(origin, media_port) {
@@ -1135,6 +1256,18 @@ fn handle_connection(
         );
     }
 
+    if method == "POST" && pathname == "/save_poster" {
+        return handle_save_poster(
+            &mut stream,
+            leftover,
+            query,
+            content_length,
+            is_chunked,
+            paths,
+            &cors,
+        );
+    }
+
     if method == "GET" || method == "HEAD" {
         let head_only = method == "HEAD";
         let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
@@ -1142,7 +1275,7 @@ fn handle_connection(
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {

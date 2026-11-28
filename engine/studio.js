@@ -573,6 +573,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Tạm dừng khi mất focus
               </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự động cộng +8% độ tối &amp; giảm -10% bão hòa video từ 22:00 đến 06:00">
+                <input id="agy-nightdim-toggle" type="checkbox" ${st.nightDim ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Dịu mắt đêm (22h–6h)
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Viền khung nhập chat sáng thở nhẹ theo màu nhấn khi AI đang xử lý">
+                <input id="agy-thinking-toggle" type="checkbox" ${st.thinkingGlow ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Viền thở AI chạy
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nén video nặng &gt; 15 MB về 1080p bằng Apple VideoToolbox khi tải lên">
+                <input id="agy-autoopt-toggle" type="checkbox" ${st.autoOptUpload ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Tự nén Video &gt;15MB
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Làm nút Custom theme ở thanh bên hòa màu tối, chỉ sáng màu khi rê chuột vào">
+                <input id="agy-stealth-toggle" type="checkbox" ${st.stealthTrigger ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Nút ✨ Stealth
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
@@ -731,6 +747,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div style="font-size: 11px; color: #71717a; display: flex; flex-wrap: wrap; gap: 10px;">
               <span>Phím tắt:</span>
+              <code>⌃⌥K</code><span>Quick Palette</span>
               <code>⌘⇧B</code><span>Focus</span>
               <code>⌃⌥P</code><span>Pause/Play</span>
               <code>⌃⌥]</code><span>Next Video</span>
@@ -1005,6 +1022,30 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (pauseBlurToggle) {
       pauseBlurToggle.addEventListener('change', (e) => {
         applyTheme({ pauseOnBlur: e.target.checked });
+      });
+    }
+    const nightDimToggle = container.querySelector('#agy-nightdim-toggle');
+    if (nightDimToggle) {
+      nightDimToggle.addEventListener('change', (e) => {
+        applyTheme({ nightDim: e.target.checked });
+      });
+    }
+    const thinkingToggle = container.querySelector('#agy-thinking-toggle');
+    if (thinkingToggle) {
+      thinkingToggle.addEventListener('change', (e) => {
+        applyTheme({ thinkingGlow: e.target.checked });
+      });
+    }
+    const autoOptToggle = container.querySelector('#agy-autoopt-toggle');
+    if (autoOptToggle) {
+      autoOptToggle.addEventListener('change', (e) => {
+        applyTheme({ autoOptUpload: e.target.checked });
+      });
+    }
+    const stealthToggle = container.querySelector('#agy-stealth-toggle');
+    if (stealthToggle) {
+      stealthToggle.addEventListener('change', (e) => {
+        applyTheme({ stealthTrigger: e.target.checked });
       });
     }
 
@@ -1379,11 +1420,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       return headers;
     }
 
-    async function uploadMediaToServer(file, fallbackName) {
+    async function uploadMediaToServer(file, fallbackName, optimizeVideo = false) {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base) return null;
       try {
-        const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name || fallbackName)}`, {
+        const optQs = optimizeVideo ? '&optimize=1' : '';
+        const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name || fallbackName)}${optQs}`, {
           method: 'POST',
           headers: mediaAuthHeaders({ 'Content-Type': file.type || 'application/octet-stream' }),
           body: file
@@ -1421,10 +1463,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!file) return;
       const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
       const kind = isVideo ? 'video' : 'image';
-      if (uploadStatus) uploadStatus.textContent = isVideo ? 'Đang nạp video...' : 'Đang tối ưu & nạp ảnh nền...';
+      const wantAutoOpt = Boolean(isVideo && getState().autoOptUpload && file.size > 15 * 1024 * 1024);
+      if (uploadStatus) {
+        uploadStatus.textContent = wantAutoOpt
+          ? 'Video > 15MB — đang nén VideoToolbox 1080p & nạp...'
+          : (isVideo ? 'Đang nạp video...' : 'Đang tối ưu & nạp ảnh nền...');
+      }
 
       const preparedFile = isVideo ? file : await compressWallpaperImageFile(file, 2560);
-      const uploaded = await uploadMediaToServer(preparedFile, isVideo ? 'custom.mp4' : 'custom.webp');
+      const uploaded = await uploadMediaToServer(preparedFile, isVideo ? 'custom.mp4' : 'custom.webp', wantAutoOpt);
       let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
       const displayName = (uploaded && uploaded.name) || preparedFile.name || (isVideo ? 'Custom Video' : 'Custom Image');
 
@@ -1456,7 +1503,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (isVideo) {
         applyTheme({ wpMode: 'video', customVideo: mediaUrl, savedVideos: nextList, wpEnabled: true });
         syncModeButtons('video');
-        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Đã chọn lại video đã lưu!' : 'Đã lưu & cập nhật video nền!';
+        if (uploadStatus) {
+          if (uploaded && uploaded.duplicate) {
+            uploadStatus.textContent = 'Đã chọn lại video đã lưu!';
+          } else if (uploaded && uploaded.optimized) {
+            const savedMb = ((uploaded.savedBytes || 0) / 1048576).toFixed(1);
+            uploadStatus.textContent = `Đã nén VideoToolbox (-${savedMb} MB) & cập nhật video nền!`;
+          } else {
+            uploadStatus.textContent = 'Đã lưu & cập nhật video nền!';
+          }
+        }
       } else {
         applyTheme({ wpMode: 'image', customWp: mediaUrl, savedImages: nextList, wpEnabled: true });
         syncModeButtons('image');
@@ -1594,7 +1650,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1660,7 +1716,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         bootSfx: true,
         pauseOnBlur: true,
         videoContrast: 100,
-        videoSaturate: 100
+        videoSaturate: 100,
+        thinkingGlow: true,
+        nightDim: false,
+        stealthTrigger: true,
+        autoOptUpload: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

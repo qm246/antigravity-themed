@@ -223,6 +223,216 @@ pub fn print_status(paths: &AppPaths) {
     }
 }
 
+pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+
+    let mut healthy = true;
+    println!("=== agy-theme doctor ===");
+
+    // 1. Payload & lazy modules
+    match fs::metadata(&paths.payload_js) {
+        Ok(m) => {
+            let sz = m.len();
+            let ok = sz < 120_000;
+            if !ok {
+                healthy = false;
+            }
+            println!(
+                "[{}] Payload: {:.1} KB ({} / 120,000 bytes)",
+                if ok { "OK" } else { "WARN" },
+                sz as f64 / 1024.0,
+                sz
+            );
+        }
+        Err(_) => {
+            healthy = false;
+            println!("[FAIL] Payload missing: {} (run 'agy-theme build')", paths.payload_js.display());
+        }
+    }
+    let mut missing_mods = Vec::new();
+    for m in ["studio.js", "boot.js", "reveal.js", "palette.js"] {
+        if !paths.dist_dir.join(m).is_file() {
+            missing_mods.push(m);
+        }
+    }
+    if missing_mods.is_empty() {
+        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js present");
+    } else {
+        healthy = false;
+        println!("[WARN] Missing lazy module(s): {}", missing_mods.join(", "));
+    }
+
+    // 2. Daemon & RAM
+    if let Some(pid) = read_running_pid(paths) {
+        let ram = process_memory_stats(pid)
+            .map(|ms| format!("{:.2} MB RSS", ms.working_set_kb as f64 / 1024.0))
+            .unwrap_or_else(|| "RAM n/a".into());
+        println!("[OK] Daemon: RUNNING (PID {pid}, {ram})");
+    } else {
+        healthy = false;
+        println!("[FAIL] Daemon: STOPPED (run 'agy-theme start')");
+    }
+
+    // 3. Media server token auth check
+    let media_port: u16 = std::env::var("AGY_MEDIA_PORT")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(47821);
+    match TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], media_port)),
+        Duration::from_millis(600),
+    ) {
+        Ok(mut s) => {
+            let _ = s.set_read_timeout(Some(Duration::from_millis(800)));
+            let req = format!(
+                "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{media_port}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"
+            );
+            let _ = s.write_all(req.as_bytes());
+            let mut resp = [0u8; 256];
+            let n = s.read(&mut resp).unwrap_or(0);
+            let first = String::from_utf8_lossy(&resp[..n]);
+            if first.starts_with("HTTP/1.1 403") {
+                println!("[OK] Media Server (127.0.0.1:{media_port}): Auth token + Origin allowlist ENFORCED (403 on unauthorized)");
+            } else {
+                healthy = false;
+                println!("[WARN] Media Server (127.0.0.1:{media_port}): Unexpected response without token");
+            }
+        }
+        Err(_) => {
+            healthy = false;
+            println!("[FAIL] Media Server unreachable on 127.0.0.1:{media_port}");
+        }
+    }
+
+    // 4. CDP status
+    match read_port_info() {
+        Some(info) => {
+            let pages = fetch_targets(info.port, Duration::from_millis(1200))
+                .map(filter_antigravity_pages)
+                .map(|v| v.len())
+                .unwrap_or(0);
+            println!("[OK] Antigravity CDP: port {} active ({} page(s))", info.port, pages);
+        }
+        None => {
+            println!("[INFO] Antigravity CDP: not active (launch via Antigravity Themed.app)");
+        }
+    }
+
+    // 5. User media health & heavy video audit
+    let mut vid_cnt = 0usize;
+    let mut img_cnt = 0usize;
+    let mut aud_cnt = 0usize;
+    let mut total_bytes = 0u64;
+    let mut heavy_videos: Vec<(String, u64)> = Vec::new();
+    if let Ok(entries) = fs::read_dir(&paths.user_media_dir) {
+        for e in entries.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if !ft.is_file() {
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            let sz = e.metadata().map(|m| m.len()).unwrap_or(0);
+            total_bytes += sz;
+            let low = name.to_ascii_lowercase();
+            if low.ends_with(".mp4") || low.ends_with(".webm") || low.ends_with(".mov") {
+                vid_cnt += 1;
+                if sz > 20 * 1024 * 1024 {
+                    heavy_videos.push((name, sz));
+                }
+            } else if low.ends_with(".mp3") || low.ends_with(".wav") || low.ends_with(".ogg") || low.ends_with(".m4a") {
+                aud_cnt += 1;
+            } else {
+                img_cnt += 1;
+            }
+        }
+    }
+    let poster_cnt = fs::read_dir(paths.user_media_dir.join(".posters"))
+        .map(|it| it.flatten().filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false)).count())
+        .unwrap_or(0);
+    println!(
+        "[OK] User Media: {} video(s), {} image(s), {} audio(s), {} cached poster(s) ({:.2} MB total)",
+        vid_cnt,
+        img_cnt,
+        aud_cnt,
+        poster_cnt,
+        total_bytes as f64 / 1_048_576.0
+    );
+    for (vname, vsz) in &heavy_videos {
+        println!(
+            "  [TIP] Heavy video ({:.1} MB): {} — run scripts/optimize-video.sh to shrink & lower GPU load",
+            *vsz as f64 / 1_048_576.0,
+            vname
+        );
+    }
+
+    // 6. macOS LaunchAgent + Antigravity Themed.app icon sync check
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let plist = Path::new(&home)
+                .join("Library/LaunchAgents")
+                .join(format!("{SERVICE_LABEL}.plist"));
+            if plist.is_file() {
+                println!("[OK] LaunchAgent plist installed: {}", plist.display());
+            } else {
+                println!("[WARN] LaunchAgent plist not found at {}", plist.display());
+            }
+        }
+
+        let orig_app = Path::new("/Applications/Antigravity.app");
+        let themed_app = Path::new("/Applications/Antigravity Themed.app");
+        let launcher_bin = themed_app.join("Contents/MacOS/AntigravityThemed");
+        if launcher_bin.is_file() {
+            let has_usr1 = fs::read_to_string(&launcher_bin)
+                .map(|s| s.contains("kill -USR1"))
+                .unwrap_or(false);
+            println!(
+                "[{}] Launcher: {} ({})",
+                if has_usr1 { "OK" } else { "WARN" },
+                themed_app.display(),
+                if has_usr1 { "SIGUSR1 35ms sprint enabled" } else { "missing SIGUSR1 hook" }
+            );
+
+            let orig_icns = fs::read_dir(orig_app.join("Contents/Resources"))
+                .ok()
+                .and_then(|it| {
+                    it.flatten()
+                        .map(|e| e.path())
+                        .find(|p| p.extension().and_then(|s| s.to_str()) == Some("icns"))
+                });
+            let themed_icns = themed_app.join("Contents/Resources/AppIcon.icns");
+            if let Some(src_icns) = orig_icns {
+                let src_sz = fs::metadata(&src_icns).map(|m| m.len()).unwrap_or(0);
+                let dst_sz = fs::metadata(&themed_icns).map(|m| m.len()).unwrap_or(0);
+                if src_sz != dst_sz {
+                    if sync_icon {
+                        fs::copy(&src_icns, &themed_icns)?;
+                        let _ = std::process::Command::new("/usr/bin/codesign")
+                            .args(["--force", "--deep", "--sign", "-", "/Applications/Antigravity Themed.app"])
+                            .status();
+                        let _ = std::process::Command::new("/usr/bin/touch")
+                            .arg("/Applications/Antigravity Themed.app")
+                            .status();
+                        println!("[OK] Synced updated icon from Antigravity.app and re-signed Antigravity Themed.app");
+                    } else {
+                        println!("[INFO] Antigravity.app icon changed ({src_sz} vs {dst_sz} bytes). Run 'agy-theme doctor --sync-icon' to sync.");
+                    }
+                } else {
+                    println!("[OK] Launcher icon is in sync with Antigravity.app");
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = sync_icon;
+
+    Ok(healthy)
+}
+
 pub fn install(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Result<()> {
     if !paths.payload_js.is_file() {
         println!("[install] Building dist/theme_payload.js...");

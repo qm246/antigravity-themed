@@ -1,7 +1,7 @@
 use agy_theme::builder::{build_payload, list_themes, BuildOptions};
 use agy_theme::cdp::verify_live;
 use agy_theme::daemon::{run as run_daemon, DaemonOptions};
-use agy_theme::installer::{install, print_status, start_daemon, stop_daemon, uninstall};
+use agy_theme::installer::{install, print_status, run_doctor, start_daemon, stop_daemon, uninstall};
 use agy_theme::paths::AppPaths;
 use agy_theme::sys::process_memory_stats;
 use std::env;
@@ -28,6 +28,7 @@ COMMANDS:
                 [--no-startup] [--watch-themes]
   uninstall   Remove auto-start, stop daemon, and restore Antigravity default UI
   verify      Live CDP inspection (themeActive, zero live blur, zero :has(), sidebar trigger)
+  doctor      Audit daemon health, token/CORS lock, media weight & macOS launcher icon [--sync-icon]
   themes      List all configured presets in themes/themes.json
 
 GLOBAL OPTIONS:
@@ -172,6 +173,11 @@ fn run_cli() -> Result<ExitCode, String> {
                 outcome.themed_count, outcome.total_count, outcome.port
             );
             Ok(ExitCode::SUCCESS)
+        }
+        "doctor" => {
+            let sync_icon = rest.iter().any(|a| a == "--sync-icon");
+            let ok = run_doctor(&paths, sync_icon).map_err(|e| e.to_string())?;
+            Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
         }
         "themes" => {
             let list = list_themes(&paths.themes_json).map_err(|e| e.to_string())?;
