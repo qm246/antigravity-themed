@@ -507,8 +507,8 @@
       savedImages: getMediaLibrary('image', init, customWp),
       savedVideos: getMediaLibrary('video', init, customVideo),
       taskVoices: getMediaLibrary('audio', init, ''),
-      taskVoiceEnabled: rdBool(SK('task_voice_enabled'), init.taskVoiceEnabled, true),
-      taskVoiceVol: rdInt(SK('task_voice_vol'), init.taskVoiceVol, 85, 0, 100),
+      taskVoiceEnabled: false,
+      taskVoiceVol: 0,
       customGreetings: readCustomGreetings(init),
       userAvatar: ls('user_avatar') ?? init.userAvatar ?? '',
       agentAvatar: ls('agent_avatar') ?? init.agentAvatar ?? '',
@@ -2722,14 +2722,6 @@
     }
   }
 
-  const taskVoiceState = {
-    wasRunning: false,
-    lastUrl: location.href,
-    urlChangedAt: 0,
-    userCancelledAt: 0,
-    lastPlayedUrl: ''
-  };
-
   function stopTaskAudio() {
     const audio = window.__AGY_TASK_AUDIO__;
     if (audio) {
@@ -2742,56 +2734,7 @@
     }
   }
 
-  function playOneShotTaskAudio(rawUrl, volPercent = 85) {
-    const resolved = resolveMediaUrl(rawUrl);
-    if (!resolved) return;
-    stopTaskAudio();
-    try {
-      const audio = new Audio(resolved);
-      audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
-      window.__AGY_TASK_AUDIO__ = audio;
-      const cleanup = () => {
-        try {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch (e) {}
-        if (window.__AGY_TASK_AUDIO__ === audio) {
-          window.__AGY_TASK_AUDIO__ = null;
-        }
-      };
-      audio.addEventListener('ended', cleanup, { once: true });
-      audio.addEventListener('error', cleanup, { once: true });
-      audio.play().catch(cleanup);
-    } catch (e) {}
-  }
-
-  function playRandomTaskVoice(ignoreEnabled = false) {
-    const st = getState();
-    if (!ignoreEnabled && !st.taskVoiceEnabled) return;
-    const pool = getMediaLibrary('audio');
-    if (pool.length === 0) return;
-    const choices = pool.length > 1
-      ? pool.filter((item) => !isSameMediaUrl(item.url, taskVoiceState.lastPlayedUrl))
-      : pool;
-    const picked = choices[Math.floor(Math.random() * choices.length)] || pool[0];
-    if (!picked || !picked.url) return;
-    taskVoiceState.lastPlayedUrl = picked.url;
-    playOneShotTaskAudio(picked.url, st.taskVoiceVol);
-  }
-  window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
-
-  function syncTaskCompletionVoice() {
-    if (location.href !== taskVoiceState.lastUrl) {
-      taskVoiceState.lastUrl = location.href;
-      taskVoiceState.urlChangedAt = Date.now();
-      taskVoiceState.wasRunning = false;
-      if (window.__AGY_TASK_COMPLETE_TIMER__) {
-        clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-        window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      }
-      return;
-    }
+  function syncThinkingState() {
     const shell = findActiveShell();
     if (!shell) return;
     const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
@@ -2801,29 +2744,6 @@
     } else if (shell.dataset.agyThinking) {
       delete shell.dataset.agyThinking;
     }
-    if (isRunning) {
-      if (window.__AGY_TASK_COMPLETE_TIMER__) {
-        clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
-        window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      }
-      taskVoiceState.wasRunning = true;
-      return;
-    }
-    if (!taskVoiceState.wasRunning || window.__AGY_TASK_COMPLETE_TIMER__) return;
-    window.__AGY_TASK_COMPLETE_TIMER__ = setTimeout(() => {
-      window.__AGY_TASK_COMPLETE_TIMER__ = null;
-      const curShell = findActiveShell();
-      if (!curShell || curShell.querySelector('[data-testid="input-cancel-button"]')) {
-        return;
-      }
-      taskVoiceState.wasRunning = false;
-      const now = Date.now();
-      if (location.href !== taskVoiceState.lastUrl) return;
-      if (now - taskVoiceState.urlChangedAt < 1200) return;
-      if (now - taskVoiceState.userCancelledAt < 1800) return;
-      if (!curShell.querySelector('[data-testid="agent-response"]')) return;
-      playRandomTaskVoice(false);
-    }, 450);
   }
 
   function tick(forceMetrics = false) {
@@ -2840,7 +2760,7 @@
     hookShellMetrics(forceMetrics);
     syncMarkdownTableWrappers();
     syncEmptyGreeting();
-    syncTaskCompletionVoice();
+    syncThinkingState();
   }
 
   function scheduleTick(mutations) {
@@ -2886,7 +2806,7 @@
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
-    syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,
+    syncEmptyGreeting,
     mountBootSequence, triggerSketchBloomReveal,
     openCustomThemeModal, openQuickPalette
   };
@@ -2920,6 +2840,7 @@
     clearTimeout(window.__AGY_BLUR_TIMER__);
     window.__AGY_BLUR_TIMER__ = 0;
   }
+  stopTaskAudio();
   if (window.__AGY_TASK_COMPLETE_TIMER__) {
     clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
     window.__AGY_TASK_COMPLETE_TIMER__ = null;
@@ -2939,17 +2860,10 @@
   window.__AGY_WIN_BLURRED__ = false;
   window.__AGY_SCROLL_AC__ = new AbortController();
   window.addEventListener('storage', invalidateStateCache, { signal: window.__AGY_SCROLL_AC__.signal });
-  document.addEventListener('click', (e) => {
-    if (e.target && typeof e.target.closest === 'function' && e.target.closest('[data-testid="input-cancel-button"]')) {
-      taskVoiceState.userCancelledAt = Date.now();
-    }
-  }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('keydown', (e) => {
     const key = String(e.key || '').toLowerCase();
     const code = String(e.code || '');
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && key === 'd') {
-      taskVoiceState.userCancelledAt = Date.now();
-    } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && key === 'b') {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && key === 'b') {
       e.preventDefault();
       const cur = getState();
       const next = !cur.focusMode;
