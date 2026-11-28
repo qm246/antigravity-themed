@@ -611,6 +611,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-autocalm-toggle" type="checkbox" ${st.autoCalm ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Auto-Calm khi gõ
               </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ánh sáng viền kính 1px, mép cuộn mờ mềm, chỉ tiến độ đọc &amp; nhấn tinh tế Heading">
+                <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Obsidian Craft
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
@@ -1096,6 +1100,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (autoCalmToggle) {
       autoCalmToggle.addEventListener('change', (e) => {
         applyTheme({ autoCalm: e.target.checked });
+      });
+    }
+    const uiCraftToggle = container.querySelector('#agy-uicraft-toggle');
+    if (uiCraftToggle) {
+      uiCraftToggle.addEventListener('change', (e) => {
+        applyTheme({ uiCraft: e.target.checked });
       });
     }
     const lhSlider = container.querySelector('#agy-lh-slider');
@@ -1715,7 +1725,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1793,7 +1803,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         lineHeight: 160,
         msgSpacing: 'normal',
         hidePromo: true,
-        autoCalm: true
+        autoCalm: true,
+        uiCraft: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

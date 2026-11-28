@@ -152,6 +152,17 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '✧',
+        title: cur.uiCraft ? 'Tắt Obsidian Craft (Viền kính, Mép cuộn, Chỉ đọc)' : 'Bật Obsidian Craft (Viền kính 1px, Mép cuộn mềm, Chỉ tiến độ đọc)',
+        meta: cur.uiCraft ? 'Đang bật' : 'Đang tắt',
+        kw: 'obsidian craft rim fade hairline progress glass polish dep',
+        run: () => {
+          const next = !cur.uiCraft;
+          applyTheme({ uiCraft: next });
+          showQuickToast(next ? 'Obsidian Craft: BẬT' : 'Obsidian Craft: TẮT');
+        }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',
