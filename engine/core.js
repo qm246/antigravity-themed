@@ -1040,8 +1040,7 @@
     const zoomScale = Math.max(100, Math.min(130, Number(st.bgZoom) || 100)) / 100;
     const scaleTf = zoomScale > 1.001 ? `scale(${zoomScale.toFixed(3)})` : 'none';
     const vCon = Math.max(80, Math.min(130, Number(st.videoContrast) || 100));
-    const nightDelta = isNightDimActive(st) ? -10 : 0;
-    const vSat = Math.max(50, Math.min(130, (Number(st.videoSaturate) || 100) + nightDelta));
+    const vSat = Math.max(50, Math.min(130, Number(st.videoSaturate) || 100));
     const vFilter = (vCon !== 100 || vSat !== 100) ? `contrast(${vCon}%) saturate(${vSat}%)` : 'none';
     const pausedEffective = Boolean(st.videoPaused || isVideoBatteryBlocked(st) || isVideoWindowBlocked(st));
     if (videoEl) {
@@ -1052,6 +1051,27 @@
       videoEl.defaultPlaybackRate = desiredRate;
       if (Math.abs((videoEl.playbackRate || 1) - desiredRate) > 0.01) {
         try { videoEl.playbackRate = desiredRate; } catch (e) {}
+      }
+      if (st.smoothLoop) {
+        if (!videoEl.ontimeupdate) {
+          videoEl.ontimeupdate = () => {
+            if (!videoEl.duration || videoEl.duration < 2.5) return;
+            const rem = videoEl.duration - videoEl.currentTime;
+            if (rem <= 0.42 && !videoEl.dataset.agyLoopDim) {
+              videoEl.dataset.agyLoopDim = '1';
+              videoEl.style.opacity = '0.28';
+            } else if (videoEl.currentTime < 0.45 && rem > 0.6 && videoEl.dataset.agyLoopDim) {
+              delete videoEl.dataset.agyLoopDim;
+              videoEl.style.opacity = '1';
+            }
+          };
+        }
+      } else {
+        if (videoEl.ontimeupdate) videoEl.ontimeupdate = null;
+        if (videoEl.dataset.agyLoopDim) {
+          delete videoEl.dataset.agyLoopDim;
+          videoEl.style.opacity = '1';
+        }
       }
     }
     if (imgEl) {
@@ -1178,24 +1198,6 @@
             }
           };
           videoEl.onplaying = markVideoReady;
-          videoEl.ontimeupdate = () => {
-            const cur = getState();
-            if (!cur.smoothLoop || !videoEl.duration || videoEl.duration < 2.5) {
-              if (videoEl.dataset.agyLoopDim) {
-                delete videoEl.dataset.agyLoopDim;
-                videoEl.style.opacity = '1';
-              }
-              return;
-            }
-            const rem = videoEl.duration - videoEl.currentTime;
-            if (rem <= 0.42 && !videoEl.dataset.agyLoopDim) {
-              videoEl.dataset.agyLoopDim = '1';
-              videoEl.style.opacity = '0.28';
-            } else if (videoEl.currentTime < 0.45 && rem > 0.6 && videoEl.dataset.agyLoopDim) {
-              delete videoEl.dataset.agyLoopDim;
-              videoEl.style.opacity = '1';
-            }
-          };
           videoEl.onerror = () => {
             const fallbackVid = resolveMediaUrl(mainTheme.wallpaperVideo || '');
             if (fallbackVid && wpVideoUrl !== fallbackVid && !videoEl.getAttribute('data-fallback-tried')) {
@@ -1508,11 +1510,8 @@
         position: relative;
         z-index: 1;
       }
-      .agy-shell .overflow-y-auto {
-        will-change: scroll-position;
-      }
       .agy-sheet,.agy-inset-shell,.browser-hole-opaque,[data-main-content-body="true"],[data-side-panel-body="true"],[class*="agy-inset-shell"],[class*="--shell-canvas"],.agy-shell div.absolute.bottom-0.pointer-events-none,.agy-shell [class*="z-50"] .pointer-events-none.right-full,.agy-shell .bg-background:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-custom-theme-modal-backdrop *){background:none!important;}
-      ${isVideoMode ? '' : `${BH}::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:${bgLayers};background-size:cover;background-position:${bgPosition};background-repeat:no-repeat;clip-path:var(--agy-hole-clip,none);will-change:transform;}`}
+      ${isVideoMode ? '' : `${BH}::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:${bgLayers};background-size:cover;background-position:${bgPosition};background-repeat:no-repeat;clip-path:var(--agy-hole-clip,none);}`}
       ${BH} > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
       ${BH} :is(.browser-hole-opaque,[data-pane-id],[data-tiling-pane],[data-main-content-header],[data-side-panel-strip]):not([data-has-browser-hole="true"]){background:none!important;}
       ${BH} :is([data-main-content-body],[data-side-panel-body]):not([data-has-browser-hole="true"]){box-shadow:none!important;}
@@ -1778,7 +1777,6 @@
         `}
         backdrop-filter: none !important;
         transition: opacity 0.28s ease;
-        will-change: transform;
       }
       .agy-shell.agy-revealing::before {
         opacity: 0 !important;
@@ -1905,13 +1903,23 @@
         transition: background 0.18s ease, box-shadow 0.18s ease !important;
       }
       ${composerFocusCss}
-      @keyframes agyThinkBreath {
-        0%, 100% { box-shadow: 0 8px 26px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(${darkAccentRgb}, 0.28), 0 0 12px rgba(${darkAccentRgb}, 0.16); }
-        50% { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.74), 0 0 0 1.5px rgba(${darkAccentRgb}, 0.70), 0 0 24px rgba(${darkAccentRgb}, 0.34); }
+      @keyframes agyThinkPulse {
+        0%, 100% { opacity: 0.22; }
+        50% { opacity: 0.90; }
       }
-      .agy-shell[data-agy-thinking="1"] .surface-composer {
-        animation: agyThinkBreath 2.1s ease-in-out infinite !important;
+      ${!(showInputSticker && bubbleTheme.isOrnament) ? `
+      .agy-shell[data-agy-thinking="1"] .surface-composer::after {
+        content: "" !important;
+        display: block !important;
+        position: absolute !important;
+        inset: -1px !important;
+        border-radius: inherit !important;
+        pointer-events: none !important;
+        z-index: 0 !important;
+        box-shadow: 0 0 0 1.5px rgba(${darkAccentRgb}, 0.72), 0 0 18px rgba(${darkAccentRgb}, 0.34) !important;
+        animation: agyThinkPulse 2.3s ease-in-out infinite !important;
       }
+      ` : `.agy-shell[data-agy-thinking="1"] .surface-composer { box-shadow: 0 8px 26px rgba(0,0,0,0.68), 0 0 0 1.5px rgba(${darkAccentRgb}, 0.58) !important; }`}
       #agy-custom-theme-sidebar-btn {
         opacity: ${st.stealthTrigger ? '0.68' : '1'};
         transition: opacity 0.18s ease, color 0.18s ease !important;
@@ -2249,8 +2257,10 @@
 
   function hookSidebarScroll() {
     if (!window.__AGY_SCROLL_AC__) return;
+    if (window.__AGY_SB_SCROLLER__ && window.__AGY_SB_SCROLLER__.isConnected) return;
     const scrollers = document.querySelectorAll('.agy-shell .bg-sidebar .overflow-y-auto');
     scrollers.forEach(sc => {
+      window.__AGY_SB_SCROLLER__ = sc;
       if (sc.dataset.agyScrollBound) return;
       sc.dataset.agyScrollBound = '1';
       const sync = () => sc.classList.toggle('agy-scrolled', sc.scrollTop > 2);
@@ -2383,8 +2393,9 @@
     window.__AGY_LAST_HOLE_ATTR__ = holeAttr;
     const sideBody = shell.querySelector('[data-side-panel-body="true"]');
     const sideHasChild = sideBody ? (sideBody.children.length > 0) : false;
-    const sideOpen = isSidePanelVisible(sideBody);
-    const sideChanged = window.__AGY_LAST_SIDE_EL__ !== sideBody || window.__AGY_LAST_SIDE_HAS_CHILD__ !== sideHasChild || window.__AGY_LAST_SIDE_OPEN__ !== sideOpen;
+    const sideElOrChildChanged = window.__AGY_LAST_SIDE_EL__ !== sideBody || window.__AGY_LAST_SIDE_HAS_CHILD__ !== sideHasChild;
+    const sideOpen = (!sideHasChild) ? false : ((force || shellChanged || sideElOrChildChanged) ? isSidePanelVisible(sideBody) : Boolean(window.__AGY_LAST_SIDE_OPEN__));
+    const sideChanged = sideElOrChildChanged || window.__AGY_LAST_SIDE_OPEN__ !== sideOpen;
     window.__AGY_LAST_SIDE_EL__ = sideBody;
     window.__AGY_LAST_SIDE_HAS_CHILD__ = sideHasChild;
     window.__AGY_LAST_SIDE_OPEN__ = sideOpen;
@@ -2476,10 +2487,12 @@
         tick(false);
       });
     } else {
+      const sh = findActiveShell();
+      const delay = (sh && sh.dataset.agyThinking === '1') ? 560 : 360;
       window.__AGY_TICK_TIMER__ = setTimeout(() => {
         window.__AGY_TICK_TIMER__ = 0;
         tick(false);
-      }, 180);
+      }, delay);
     }
   }
 
