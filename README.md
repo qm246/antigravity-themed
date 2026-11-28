@@ -1,8 +1,8 @@
 # Antigravity Themed — Dark Studio Edition
 
-Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động (`1080p`/`4K`), màn hình khởi động chiến thuật **Endfield Tactical**, bộ công cụ đọc chuyên sâu **Power Reader** và âm thanh tập trung **0 MB Web Audio** dành cho **Antigravity** — vận hành hoàn toàn ngoài nhân ứng dụng (không sửa `app.asar`) thông qua daemon native viết bằng **Rust** (`~2,1 MB RAM`).
+Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động (`1080p`/`4K`), màn hình khởi động holographic **J.A.R.V.I.S. HUD**, bộ công cụ đọc chuyên sâu **Power Reader** và âm thanh tập trung **0 MB Web Audio** dành cho **Antigravity** — vận hành hoàn toàn ngoài nhân ứng dụng (không sửa `app.asar`) thông qua daemon native viết bằng **Rust** (`~2,1 MB RAM`).
 
-![Antigravity Themed — Endfield Tactical Boot, Sketch Reveal, Dark Studio & Quick Palette](docs/demo.webp)
+![Antigravity Themed — J.A.R.V.I.S. Boot HUD, Sketch Reveal, Dark Studio & Quick Palette](docs/demo.webp)
 
 > Phát triển và mở rộng chuyên sâu (**Dark Studio Edition**) dựa trên nền tảng mã nguồn mở [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) và [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (giấy phép MIT).
 
@@ -11,8 +11,9 @@ Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động
 ## Tính năng nổi bật
 
 ### 1. Màn hình khởi động & Hiệu ứng chuyển cảnh
-- **Endfield Tactical Boot Sequence (`engine/boot.js`):** Giao diện khởi động ~2,5 giây không cần chạm chuột — vẽ nét vector logo Antigravity, hai vòng telemetry xoay ngược chiều, hiệu ứng quét scanline, luồng mã hex, tuỳ chỉnh định danh Operator và âm thanh Web Audio siêu nhẹ. Nhấn `ESC` / `Enter` để bỏ qua ngay lập tức.
+- **J.A.R.V.I.S. Holographic Boot HUD (`engine/boot.js`):** Giao diện khởi động ~3 giây lấy cảm hứng Mark LXXXV không cần chạm chuột — 4 vòng Arc-Reactor SVG đồng tâm (la bàn 360°, vòng năng lượng phân đoạn, radar quét, khung khóa mục tiêu), cánh telemetry hai bên, vẽ nét logo Antigravity, xác thực `VERIFYING IDENTITY · <OPERATOR>` rồi bung sóng khóa mục tiêu chào **`Welcome back, Sir.`** kèm dòng trạng thái theo khung giờ và hợp âm Web Audio nhẹ. Nhấn `ESC` / `Enter` để bỏ qua ngay.
 - **Sketch-Bloom Reveal (`engine/reveal.js`):** Tự động trích xuất đường viền đa kênh màu trực tiếp từ khung hình video/ảnh nền hiện tại rồi loang mượt sang hình nền thật sau khi boot hoàn tất.
+- **5 kiểu Font lời chào trang trống (`engine/reader.js`):** `Stark Display (SF Pro Light)` với ánh kim platinum-cyan mặc định, `Editorial Serif (New York)`, `Geometric (Avenir Next)`, `J.A.R.V.I.S. (SF Mono)` và `Viết tay (Mali)`.
 - **Obsidian Crossfade Curtain:** Hiệu ứng chuyển màn mượt `260 ms` khi đổi theme, bảng màu hoặc chế độ tập trung.
 
 ### 2. Dark Video Studio & Live Wallpaper Engine
@@ -151,7 +152,7 @@ Mở bảng tuỳ chỉnh trong Antigravity bằng nút **✦ Custom theme** tr�
 │   ├── studio.js              # Custom Theme Studio Pro (4 tab, Live Stage Preview, Side-Dock 440px)
 │   ├── reader.js              # Obsidian Craft, Code/Table Pro, Wide Inspector, Finder, Lightbox, Soundscape, Pomodoro, Micro-HUD
 │   ├── palette.js             # Quick Theme Palette (Ctrl+Option+K)
-│   ├── boot.js                # Endfield Tactical Boot Sequence (zero-click, SVG logo trace, Web Audio whisper)
+│   ├── boot.js                # J.A.R.V.I.S. Holographic Boot HUD (Arc-Reactor rings, verify Operator → Welcome back, Sir.)
 │   └── reveal.js              # Sketch-Bloom Contour Reveal (edge tracing trực tiếp từ khung hình)
 ├── scripts/
 │   ├── install-unix.sh        # Cài đặt LaunchAgent / systemd cho macOS & Linux

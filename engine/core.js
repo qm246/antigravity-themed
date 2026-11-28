@@ -68,7 +68,7 @@
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
-  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset'.split(',').map((s) => {
+  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
@@ -563,6 +563,7 @@
     const customVideo = ls('custom_video') ?? init.customVideo ?? '';
     const rawPal = ls('ui_palette') || init.uiPalette || 'auto';
     const rawFont = ls('code_font') || init.codeFont || 'default';
+    const rawGF = ls('greeting_font') || init.greetingFont || 'stark';
     const rawCW = ls('chat_width') || init.chatWidth || 'default';
     const rawSp = ls('msg_spacing') || init.msgSpacing;
     const parsedSpd = parseFloat(ls('video_speed') ?? init.videoSpeed);
@@ -588,6 +589,7 @@
       videoSpeed: Number.isFinite(parsedSpd) ? Math.max(0.25, Math.min(1.5, parsedSpd)) : 1.0,
       bgPos: ls('bg_pos') || init.bgPos || 'auto',
       codeFont: (rawFont in CODE_FONTS) ? rawFont : 'default',
+      greetingFont: ['stark', 'editorial', 'geometric', 'hud_mono', 'handwriting'].includes(rawGF) ? rawGF : 'stark',
       mediaProfiles: rdJson(SK('media_profiles'), init.mediaProfiles, false),
       savedProfiles: rdJson(SK('saved_profiles'), init.savedProfiles, true),
       chatWidth: (rawCW in CHAT_WIDTHS) ? rawCW : 'default',

@@ -13,6 +13,29 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     scheduleRevealWhenReady,
   } = ctx;
 
+  function pickStarkSubline() {
+    const h = new Date().getHours();
+    if (h < 5) return 'All systems online — burning the midnight oil again.';
+    if (h < 12) return 'Good morning — all systems calibrated & standing by.';
+    if (h < 18) return 'All systems online — workspace ready at your command.';
+    return 'Evening protocol active — all systems at full power.';
+  }
+
+  function buildCompassTicks() {
+    let out = '';
+    for (let i = 0; i < 72; i++) {
+      const deg = i * 5;
+      const major = i % 18 === 0;
+      const mid = !major && i % 6 === 0;
+      const y1 = major ? 6 : (mid ? 9 : 12);
+      const y2 = 17;
+      const stroke = major ? '#f8fafc' : (mid ? '#38bdf8' : 'rgba(56,189,248,0.34)');
+      const sw = major ? 1.8 : (mid ? 1.2 : 0.8);
+      out += `<line x1="126" y1="${y1}" x2="126" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" transform="rotate(${deg} 126 126)"/>`;
+    }
+    return out;
+  }
+
   function mountBootSequence(isReplay = false) {
     const st = getState();
     if (!isReplay && !st.bootIntro) {
@@ -25,11 +48,15 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
     const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
     const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
-    const accent = (uiTheme && uiTheme.primary) || '#60a5fa';
+    const themeAcc = (uiTheme && uiTheme.primary) || '#38bdf8';
+    const holoCyan = '#38bdf8';
+    const holoIce = '#bae6fd';
+    const holoAmber = '#fbbf24';
     const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
     const operatorName = String(st.bootOperator || 'MINH').trim().toUpperCase().slice(0, 20) || 'MINH';
     const safeOp = typeof escapeHtml === 'function' ? escapeHtml(operatorName) : operatorName.replace(/[<>&"']/g, '');
+    const starkSub = pickStarkSubline();
     const sfxEnabled = st.bootSfx !== false;
 
     const bootStyle = document.createElement('style');
@@ -39,7 +66,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: fixed;
         inset: 0;
         z-index: 2147483000;
-        background: radial-gradient(circle at 50% 44%, #0b101b 0%, #04060b 58%, #020306 100%);
+        background: radial-gradient(ellipse 66% 56% at 50% 45%, #07192d 0%, #030814 56%, #010308 100%);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -49,121 +76,210 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         overflow: hidden;
         user-select: none;
         opacity: 1;
-        transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
       }
       #agy-boot-overlay.done {
         opacity: 0;
-        transform: scale(1.018);
+        transform: scale(1.028);
         pointer-events: none;
       }
-      #agy-boot-overlay .agy-ef-starfield {
+      #agy-boot-overlay .agy-j-starfield {
         position: absolute;
         inset: -8px;
         z-index: 0;
         background: url("${starfieldUrl}") center center / cover no-repeat;
-        filter: brightness(0.45) contrast(1.12);
+        filter: brightness(0.36) contrast(1.18) saturate(1.15);
         opacity: 0;
-        animation: agyEfBgIn 0.7s ease forwards;
+        animation: agyJBgIn 0.7s ease forwards;
         pointer-events: none;
       }
-      @keyframes agyEfBgIn { to { opacity: 0.36; } }
-      #agy-boot-overlay .agy-ef-vignette {
+      @keyframes agyJBgIn { to { opacity: 0.30; } }
+      #agy-boot-overlay .agy-j-grid {
         position: absolute;
         inset: 0;
         z-index: 1;
-        background: radial-gradient(circle at 50% 46%, rgba(4, 6, 11, 0.22) 18%, rgba(2, 3, 6, 0.86) 100%);
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.08) 0%, transparent 52%),
+          repeating-radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.045) 0 1px, transparent 1px 86px),
+          linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(56, 189, 248, 0.045) 50%, transparent calc(50% + 0.5px)),
+          linear-gradient(0deg, transparent calc(45% - 0.5px), rgba(56, 189, 248, 0.045) 45%, transparent calc(45% + 0.5px));
+      }
+      #agy-boot-overlay .agy-j-vignette {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background: radial-gradient(circle at 50% 45%, rgba(2, 6, 14, 0.08) 22%, rgba(1, 3, 8, 0.88) 100%);
         pointer-events: none;
       }
-      #agy-boot-overlay .agy-ef-scanline {
+      #agy-boot-overlay .agy-j-scan {
         position: absolute;
         left: 0;
         right: 0;
-        height: 44px;
+        height: 48px;
         z-index: 3;
         pointer-events: none;
         opacity: 0;
-        background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.09), transparent);
+        background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.14) 50%, transparent);
       }
-      #agy-boot-overlay .agy-ef-scanline.sweep {
-        animation: agyEfScan 1.05s ease-out forwards;
+      #agy-boot-overlay .agy-j-scan.sweep {
+        animation: agyJScan 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
-      @keyframes agyEfScan {
+      @keyframes agyJScan {
         0% { top: 4%; opacity: 0; }
-        24% { opacity: 0.9; }
+        22% { opacity: 0.95; }
         100% { top: 96%; opacity: 0; }
       }
-      #agy-boot-overlay .agy-ef-corner {
+      #agy-boot-overlay .agy-j-corner {
         position: absolute;
-        width: 18px;
-        height: 18px;
+        width: 22px;
+        height: 22px;
         z-index: 4;
-        border-color: ${accent};
+        border-color: rgba(56, 189, 248, 0.65);
         border-style: solid;
         opacity: 0;
-        animation: agyEfCornerIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.06s forwards;
+        animation: agyJCornerIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
         pointer-events: none;
       }
-      @keyframes agyEfCornerIn {
-        from { opacity: 0; transform: scale(1.25); }
-        to { opacity: 0.72; transform: scale(1); }
+      @keyframes agyJCornerIn {
+        from { opacity: 0; transform: scale(1.22); }
+        to { opacity: 0.85; transform: scale(1); }
       }
-      #agy-boot-overlay .agy-ef-tl { top: 18px; left: 20px; border-width: 1.5px 0 0 1.5px; }
-      #agy-boot-overlay .agy-ef-tr { top: 18px; right: 20px; border-width: 1.5px 1.5px 0 0; }
-      #agy-boot-overlay .agy-ef-bl { bottom: 18px; left: 20px; border-width: 0 0 1.5px 1.5px; }
-      #agy-boot-overlay .agy-ef-br { bottom: 18px; right: 20px; border-width: 0 1.5px 1.5px 0; }
+      #agy-boot-overlay .agy-j-tl { top: 18px; left: 20px; border-width: 1.5px 0 0 1.5px; }
+      #agy-boot-overlay .agy-j-tr { top: 18px; right: 20px; border-width: 1.5px 1.5px 0 0; }
+      #agy-boot-overlay .agy-j-bl { bottom: 18px; left: 20px; border-width: 0 0 1.5px 1.5px; }
+      #agy-boot-overlay .agy-j-br { bottom: 18px; right: 20px; border-width: 0 1.5px 1.5px 0; }
 
-      #agy-boot-overlay .agy-ef-header,
-      #agy-boot-overlay .agy-ef-footer {
+      #agy-boot-overlay .agy-j-header,
+      #agy-boot-overlay .agy-j-footer {
         position: relative;
         z-index: 5;
         display: flex;
         justify-content: space-between;
         align-items: center;
         padding: 4px 12px;
-        font-size: 10.5px;
-        letter-spacing: 0.16em;
+        font-size: 10px;
+        letter-spacing: 0.18em;
         color: #71717a;
       }
-      #agy-boot-overlay .agy-ef-brand {
+      #agy-boot-overlay .agy-j-brand {
         display: flex;
         flex-direction: column;
-        gap: 3px;
+        gap: 4px;
       }
-      #agy-boot-overlay .agy-ef-brand strong {
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 13.5px;
-        font-weight: 700;
-        letter-spacing: 0.2em;
+      #agy-boot-overlay .agy-j-brand-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      #agy-boot-overlay .agy-j-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: ${holoCyan};
+        box-shadow: 0 0 10px ${holoCyan};
+        animation: agyJDotPulse 1.4s ease-in-out infinite;
+      }
+      #agy-boot-overlay.verified .agy-j-dot {
+        background: ${holoAmber};
+        box-shadow: 0 0 12px ${holoAmber};
+      }
+      @keyframes agyJDotPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+      #agy-boot-overlay .agy-j-brand strong {
+        font-family: 'SF Pro Display', 'Avenir Next', -apple-system, sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: 0.34em;
         color: #f8fafc;
       }
-      #agy-boot-overlay .agy-ef-rev {
+      #agy-boot-overlay .agy-j-rev {
         display: flex;
         align-items: center;
         gap: 8px;
         font-size: 9.5px;
-        color: #52525b;
+        color: rgba(148, 163, 184, 0.72);
       }
-      #agy-boot-overlay .agy-ef-rev .acc {
-        color: ${accent};
+      #agy-boot-overlay .agy-j-rev .acc {
+        color: ${holoCyan};
       }
-      #agy-boot-overlay .agy-ef-skip {
+      #agy-boot-overlay .agy-j-skip {
         cursor: pointer;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 6px;
-        color: #a1a1aa;
-        padding: 4px 10px;
+        background: rgba(56, 189, 248, 0.06);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 999px;
+        color: #bae6fd;
+        padding: 5px 12px;
         font-family: inherit;
-        font-size: 10px;
-        letter-spacing: 0.16em;
-        transition: color 0.15s ease, border-color 0.15s ease;
+        font-size: 9.5px;
+        letter-spacing: 0.18em;
+        transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
       }
-      #agy-boot-overlay .agy-ef-skip:hover {
+      #agy-boot-overlay .agy-j-skip:hover {
         color: #ffffff;
-        border-color: ${accent};
+        border-color: ${holoCyan};
+        background: rgba(56, 189, 248, 0.16);
       }
 
-      #agy-boot-overlay .agy-ef-center {
+      #agy-boot-overlay .agy-j-wing {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-54%);
+        z-index: 4;
+        width: 210px;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        font-size: 9.5px;
+        letter-spacing: 0.16em;
+        color: rgba(148, 163, 184, 0.72);
+      }
+      #agy-boot-overlay .agy-j-wing-l {
+        left: 34px;
+        border-left: 1.5px solid rgba(56, 189, 248, 0.32);
+        padding-left: 12px;
+        text-align: left;
+      }
+      #agy-boot-overlay .agy-j-wing-r {
+        right: 34px;
+        border-right: 1.5px solid rgba(56, 189, 248, 0.32);
+        padding-right: 12px;
+        text-align: right;
+      }
+      #agy-boot-overlay .agy-j-wing-title {
+        font-size: 9px;
+        letter-spacing: 0.22em;
+        color: ${holoCyan};
+        opacity: 0.88;
+        margin-bottom: 2px;
+      }
+      #agy-boot-overlay .agy-j-kv {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        line-height: 1.5;
+      }
+      #agy-boot-overlay .agy-j-kv b {
+        font-weight: 500;
+        color: #e0f2fe;
+      }
+      #agy-boot-overlay .agy-j-kv b.ok {
+        color: #7dd3fc;
+      }
+      #agy-boot-overlay .agy-j-kv b.amber {
+        color: ${holoAmber};
+      }
+      #agy-boot-overlay .agy-j-hex {
+        font-size: 9px;
+        line-height: 1.8;
+        color: rgba(186, 230, 253, 0.34);
+        letter-spacing: 0.15em;
+      }
+      @media (max-width: 840px) {
+        #agy-boot-overlay .agy-j-wing { display: none; }
+      }
+
+      #agy-boot-overlay .agy-j-center {
         position: relative;
         z-index: 5;
         flex: 1;
@@ -173,37 +289,100 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         justify-content: center;
         text-align: center;
       }
-      #agy-boot-overlay .agy-ef-rings {
+      #agy-boot-overlay .agy-j-core {
         position: relative;
-        width: 196px;
-        height: 196px;
+        width: 248px;
+        height: 248px;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-bottom: 22px;
+        margin-bottom: 26px;
       }
-      #agy-boot-overlay .agy-ef-ring-cw {
+      #agy-boot-overlay .agy-j-aura {
+        position: absolute;
+        inset: -18px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.20) 0%, rgba(14, 165, 233, 0.07) 44%, transparent 72%);
+        transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+        pointer-events: none;
+      }
+      #agy-boot-overlay.verified .agy-j-aura {
+        transform: scale(1.18);
+        opacity: 1;
+      }
+      #agy-boot-overlay .agy-j-wave {
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(125, 211, 252, 0.85);
+        opacity: 0;
+        transform: scale(0.55);
+        pointer-events: none;
+      }
+      #agy-boot-overlay.verified .agy-j-wave {
+        animation: agyJWave 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      @keyframes agyJWave {
+        0% { opacity: 0.85; transform: scale(0.58); }
+        100% { opacity: 0; transform: scale(1.88); }
+      }
+      #agy-boot-overlay .agy-j-radar {
+        position: absolute;
+        inset: 22px;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.22) 0deg, rgba(56, 189, 248, 0.04) 55deg, transparent 85deg, transparent 360deg);
+        -webkit-mask-image: radial-gradient(circle, transparent 52%, #000 54%, #000 100%);
+        mask-image: radial-gradient(circle, transparent 52%, #000 54%, #000 100%);
+        animation: agyJSpinCW 3.4s linear infinite;
+        transition: opacity 0.45s ease;
+        pointer-events: none;
+      }
+      #agy-boot-overlay.verified .agy-j-radar {
+        opacity: 0.28;
+      }
+      #agy-boot-overlay .agy-j-ring-1 {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        animation: agyEfSpinCW 5.2s linear infinite;
+        animation: agyJSpinCW 22s linear infinite;
       }
-      #agy-boot-overlay .agy-ef-ring-ccw {
+      #agy-boot-overlay .agy-j-ring-2 {
         position: absolute;
-        inset: 16px;
-        width: calc(100% - 32px);
-        height: calc(100% - 32px);
-        animation: agyEfSpinCCW 6.4s linear infinite;
+        inset: 18px;
+        width: calc(100% - 36px);
+        height: calc(100% - 36px);
+        animation: agyJSpinCCW 10.5s linear infinite;
       }
-      #agy-boot-overlay .agy-ef-rings.locked .agy-ef-ring-cw circle {
-        stroke: #f8fafc;
-        transition: stroke 0.35s ease;
+      #agy-boot-overlay .agy-j-ring-3 {
+        position: absolute;
+        inset: 42px;
+        width: calc(100% - 84px);
+        height: calc(100% - 84px);
+        animation: agyJSpinCW 7.2s linear infinite;
+        transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       }
-      @keyframes agyEfSpinCW { to { transform: rotate(360deg); } }
-      @keyframes agyEfSpinCCW { to { transform: rotate(-360deg); } }
+      #agy-boot-overlay.verified .agy-j-ring-2 path,
+      #agy-boot-overlay.verified .agy-j-ring-2 circle.arc {
+        stroke: #e0f2fe;
+        transition: stroke 0.4s ease;
+      }
+      #agy-boot-overlay .agy-j-brackets {
+        position: absolute;
+        inset: 48px;
+        pointer-events: none;
+        transform: scale(1.1);
+        opacity: 0.55;
+        transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+      }
+      #agy-boot-overlay.verified .agy-j-brackets {
+        transform: scale(1);
+        opacity: 1;
+      }
+      @keyframes agyJSpinCW { to { transform: rotate(360deg); } }
+      @keyframes agyJSpinCCW { to { transform: rotate(-360deg); } }
 
-      #agy-boot-overlay .agy-ef-icon-box {
+      #agy-boot-overlay .agy-j-icon-box {
         position: relative;
         width: 82px;
         height: 82px;
@@ -211,27 +390,27 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         align-items: center;
         justify-content: center;
       }
-      #agy-boot-overlay .agy-ef-outline {
+      #agy-boot-overlay .agy-j-outline {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        transition: opacity 0.42s ease;
+        transition: opacity 0.45s ease;
       }
-      #agy-boot-overlay .agy-ef-outline.fade { opacity: 0.16; }
-      #agy-boot-overlay .agy-ef-path {
+      #agy-boot-overlay .agy-j-outline.fade { opacity: 0.22; }
+      #agy-boot-overlay .agy-j-path {
         fill: none;
-        stroke: url(#agyEfGrad);
+        stroke: url(#agyJarvisGrad);
         stroke-width: 4;
         stroke-linecap: round;
         stroke-linejoin: round;
-        filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.25));
+        filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
       }
-      #agy-boot-overlay .agy-ef-path.trace {
-        animation: agyEfTrace 1.02s cubic-bezier(0.28, 0.08, 0.22, 1) forwards;
+      #agy-boot-overlay .agy-j-path.trace {
+        animation: agyJTrace 0.96s cubic-bezier(0.28, 0.08, 0.22, 1) forwards;
       }
-      @keyframes agyEfTrace { to { stroke-dashoffset: 0; } }
-      #agy-boot-overlay .agy-ef-fill {
+      @keyframes agyJTrace { to { stroke-dashoffset: 0; } }
+      #agy-boot-overlay .agy-j-fill {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -239,140 +418,262 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         object-fit: contain;
         clip-path: inset(88% 0 0 0);
         opacity: 0;
-        transition: clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+        filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.42));
+        transition: clip-path 0.78s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
       }
-      #agy-boot-overlay .agy-ef-fill.filled {
+      #agy-boot-overlay .agy-j-fill.filled {
         clip-path: inset(12% 0 0 0);
-        opacity: 0.96;
+        opacity: 0.98;
       }
 
-      #agy-boot-overlay .agy-ef-status {
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 16px;
+      #agy-boot-overlay .agy-j-stage-text {
+        min-height: 92px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      #agy-boot-overlay .agy-j-verify-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        transition: opacity 0.26s ease, transform 0.26s ease;
+      }
+      #agy-boot-overlay.verified .agy-j-verify-wrap {
+        display: none;
+      }
+      #agy-boot-overlay .agy-j-vtitle {
+        font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace;
+        font-size: 13.5px;
         font-weight: 500;
+        letter-spacing: 0.28em;
+        color: #e0f2fe;
+        text-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+      }
+      #agy-boot-overlay .agy-j-vsub {
+        font-size: 10px;
         letter-spacing: 0.24em;
-        color: #f1f5f9;
-        margin-bottom: 8px;
-        transition: opacity 0.22s ease;
+        color: ${holoCyan};
+        opacity: 0.88;
       }
-      #agy-boot-overlay .agy-ef-sub {
-        font-size: 10.5px;
-        letter-spacing: 0.22em;
-        color: ${accent};
-        opacity: 0.92;
+      #agy-boot-overlay .agy-j-vbar {
+        width: 180px;
+        height: 1.5px;
+        margin-top: 4px;
+        background: rgba(56, 189, 248, 0.16);
+        overflow: hidden;
+        border-radius: 999px;
       }
-      #agy-boot-overlay .agy-ef-hex {
-        position: absolute;
-        right: 34px;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 4;
+      #agy-boot-overlay .agy-j-vbar i {
+        display: block;
+        width: 44%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, ${holoCyan}, #ffffff, transparent);
+        animation: agyJScanBar 0.95s ease-in-out infinite alternate;
+      }
+      @keyframes agyJScanBar { from { transform: translateX(-20%); } to { transform: translateX(160%); } }
+
+      #agy-boot-overlay .agy-j-welcome-wrap {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+      }
+      #agy-boot-overlay.verified .agy-j-welcome-wrap {
+        display: flex;
+        animation: agyJWelcomeIn 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes agyJWelcomeIn {
+        from { opacity: 0; transform: translateY(10px) scale(0.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      #agy-boot-overlay .agy-j-hero {
+        font-family: 'SF Pro Display', 'Avenir Next', -apple-system, 'Helvetica Neue', sans-serif;
+        font-size: clamp(29px, 3.2vw, 42px);
+        font-weight: 200;
+        letter-spacing: 0.045em;
+        line-height: 1.15;
+        background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 58%, #7dd3fc 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        color: #f8fafc;
+        filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.38));
+      }
+      #agy-boot-overlay .agy-j-herosub {
+        font-family: 'Avenir Next', 'SF Pro Display', -apple-system, sans-serif;
+        font-size: 14px;
+        font-weight: 300;
+        letter-spacing: 0.055em;
+        color: rgba(224, 242, 254, 0.88);
+        text-shadow: 0 1px 12px rgba(0, 0, 0, 0.72);
+      }
+      #agy-boot-overlay .agy-j-stamp {
+        margin-top: 4px;
+        padding: 3px 11px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.09);
+        border: 1px solid rgba(56, 189, 248, 0.26);
         font-size: 9.5px;
-        line-height: 1.85;
-        color: rgba(255, 255, 255, 0.22);
-        letter-spacing: 0.16em;
-        text-align: right;
-        pointer-events: none;
+        letter-spacing: 0.22em;
+        color: ${holoIce};
       }
-      #agy-boot-overlay .agy-ef-eq {
+      #agy-boot-overlay .agy-j-stamp b {
+        color: ${holoAmber};
+        font-weight: 600;
+      }
+
+      #agy-boot-overlay .agy-j-eq {
         display: inline-flex;
         align-items: flex-end;
-        gap: 2px;
-        height: 10px;
-        margin-right: 9px;
+        gap: 2.5px;
+        height: 11px;
+        margin-right: 10px;
       }
-      #agy-boot-overlay .agy-ef-eq span {
+      #agy-boot-overlay .agy-j-eq span {
         width: 2px;
-        background: ${accent};
-        animation: agyEfEq 0.85s ease-in-out infinite alternate;
+        border-radius: 999px;
+        background: ${holoCyan};
+        animation: agyJEq 0.75s ease-in-out infinite alternate;
       }
-      #agy-boot-overlay .agy-ef-eq span:nth-child(2) { animation-delay: 0.2s; }
-      #agy-boot-overlay .agy-ef-eq span:nth-child(3) { animation-delay: 0.4s; }
-      @keyframes agyEfEq { from { height: 3px; opacity: 0.45; } to { height: 10px; opacity: 1; } }
+      #agy-boot-overlay .agy-j-eq span:nth-child(2) { animation-delay: 0.16s; }
+      #agy-boot-overlay .agy-j-eq span:nth-child(3) { animation-delay: 0.32s; }
+      #agy-boot-overlay .agy-j-eq span:nth-child(4) { animation-delay: 0.48s; }
+      @keyframes agyJEq { from { height: 3px; opacity: 0.42; } to { height: 11px; opacity: 1; } }
 
-      #agy-boot-overlay .agy-ef-track {
+      #agy-boot-overlay .agy-j-track {
         position: absolute;
         left: 50%;
         transform: translateX(-50%);
         bottom: 6px;
-        width: 34vw;
-        max-width: 420px;
+        width: 36vw;
+        max-width: 440px;
         height: 2px;
-        background: rgba(255, 255, 255, 0.1);
+        background: rgba(56, 189, 248, 0.14);
+        border-radius: 999px;
         overflow: hidden;
       }
-      #agy-boot-overlay .agy-ef-bar {
+      #agy-boot-overlay .agy-j-bar {
         width: 100%;
         height: 100%;
-        background: linear-gradient(90deg, ${accent}, #f8fafc);
+        background: linear-gradient(90deg, ${themeAcc}, ${holoCyan} 60%, #ffffff);
+        box-shadow: 0 0 10px ${holoCyan};
         transform-origin: left;
         transform: scaleX(0);
-        animation: agyEfBar 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        animation: agyJBar 2.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
-      @keyframes agyEfBar { to { transform: scaleX(1); } }
+      @keyframes agyJBar { to { transform: scaleX(1); } }
     `;
     (document.head || document.documentElement).appendChild(bootStyle);
 
     const overlay = document.createElement('section');
     overlay.id = 'agy-boot-overlay';
-    overlay.setAttribute('aria-label', 'Antigravity Boot Sequence');
+    overlay.setAttribute('aria-label', 'J.A.R.V.I.S. Antigravity Boot Sequence');
     overlay.innerHTML = `
-      <div class="agy-ef-starfield"></div>
-      <div class="agy-ef-vignette"></div>
-      <div class="agy-ef-scanline" id="agy-ef-scan"></div>
-      <div class="agy-ef-corner agy-ef-tl"></div>
-      <div class="agy-ef-corner agy-ef-tr"></div>
-      <div class="agy-ef-corner agy-ef-bl"></div>
-      <div class="agy-ef-corner agy-ef-br"></div>
+      <div class="agy-j-starfield"></div>
+      <div class="agy-j-grid"></div>
+      <div class="agy-j-vignette"></div>
+      <div class="agy-j-scan" id="agy-j-scan"></div>
+      <div class="agy-j-corner agy-j-tl"></div>
+      <div class="agy-j-corner agy-j-tr"></div>
+      <div class="agy-j-corner agy-j-bl"></div>
+      <div class="agy-j-corner agy-j-br"></div>
 
-      <header class="agy-ef-header">
-        <div class="agy-ef-brand">
-          <strong>ANTIGRAVITY</strong>
-          <div class="agy-ef-rev">
-            <span>DARK STUDIO</span>
+      <header class="agy-j-header">
+        <div class="agy-j-brand">
+          <div class="agy-j-brand-row">
+            <span class="agy-j-dot"></span>
+            <strong>J.A.R.V.I.S.</strong>
+          </div>
+          <div class="agy-j-rev">
+            <span>MARK LXXXV · ANTIGRAVITY HUD</span>
             <span>•</span>
-            <span class="acc" id="agy-ef-clock">AUTO-AUTH 00:00</span>
+            <span class="acc" id="agy-j-clock">SYS.INIT 00.00s</span>
           </div>
         </div>
-        <button class="agy-ef-skip" id="agy-boot-skip" type="button">ESC · SKIP ▸</button>
+        <button class="agy-j-skip" id="agy-boot-skip" type="button">ESC · SKIP ▸</button>
       </header>
 
-      <div class="agy-ef-center">
-        <div class="agy-ef-rings" id="agy-ef-rings">
-          <svg class="agy-ef-ring-cw" viewBox="0 0 200 200">
-            <circle cx="100" cy="100" r="92" fill="none" stroke="${accent}" stroke-opacity="0.62" stroke-width="2" stroke-dasharray="190 65 95 75" stroke-linecap="round" />
-            <circle cx="100" cy="8" r="3" fill="#f8fafc" />
+      <aside class="agy-j-wing agy-j-wing-l">
+        <div class="agy-j-wing-title">BIOMETRIC MATRIX</div>
+        <div class="agy-j-kv"><span>OPERATOR</span><b>${safeOp}</b></div>
+        <div class="agy-j-kv"><span>IDENTITY</span><b id="agy-j-id-stat" class="amber">VERIFYING</b></div>
+        <div class="agy-j-kv"><span>NEURAL LINK</span><b id="agy-j-link-stat">SYNCING</b></div>
+        <div class="agy-j-kv"><span>COMPOSITOR</span><b class="ok">120HZ · 0-BLUR</b></div>
+      </aside>
+
+      <aside class="agy-j-wing agy-j-wing-r">
+        <div class="agy-j-wing-title">CORE TELEMETRY</div>
+        <div class="agy-j-kv"><span>AUTH SYNC</span><b id="agy-j-pct" class="ok">04%</b></div>
+        <div class="agy-j-kv"><span>ARC OUTPUT</span><b>98.6%</b></div>
+        <div class="agy-j-hex" id="agy-j-hex"></div>
+      </aside>
+
+      <div class="agy-j-center">
+        <div class="agy-j-core">
+          <div class="agy-j-aura"></div>
+          <div class="agy-j-wave"></div>
+          <div class="agy-j-radar"></div>
+
+          <svg class="agy-j-ring-1" viewBox="0 0 252 252">
+            <circle cx="126" cy="126" r="122" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1" stroke-dasharray="140 24 88 24" />
+            ${buildCompassTicks()}
+            <circle cx="126" cy="4" r="2.2" fill="${holoAmber}" />
+            <circle cx="248" cy="126" r="2" fill="${holoCyan}" />
           </svg>
-          <svg class="agy-ef-ring-ccw" viewBox="0 0 168 168">
-            <circle cx="84" cy="84" r="78" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-dasharray="5 9" />
+
+          <svg class="agy-j-ring-2" viewBox="0 0 212 212">
+            <circle class="arc" cx="106" cy="106" r="98" fill="none" stroke="${holoCyan}" stroke-opacity="0.78" stroke-width="2.4" stroke-dasharray="146 58 92 64 118 136" stroke-linecap="round" />
+            <circle cx="106" cy="106" r="88" fill="none" stroke="rgba(186,230,253,0.22)" stroke-width="1" stroke-dasharray="44 18 12 18" />
+            <circle cx="106" cy="8" r="3" fill="#f8fafc" />
+            <circle cx="106" cy="204" r="2.2" fill="${holoCyan}" />
           </svg>
-          <div class="agy-ef-icon-box">
-            <svg class="agy-ef-outline" id="agy-ef-outline-svg" viewBox="0 0 256 256">
+
+          <svg class="agy-j-ring-3" viewBox="0 0 164 164">
+            <circle cx="82" cy="82" r="76" fill="none" stroke="rgba(125,211,252,0.40)" stroke-width="1.2" stroke-dasharray="3 7" />
+            <circle cx="82" cy="82" r="64" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="1" stroke-dasharray="28 52" />
+          </svg>
+
+          <svg class="agy-j-brackets" viewBox="0 0 152 152">
+            <path d="M18 38 V18 H38 M114 18 H134 V38 M134 114 V134 H114 M38 134 H18 V114" fill="none" stroke="${holoIce}" stroke-width="1.5" stroke-linecap="round" opacity="0.82" />
+          </svg>
+
+          <div class="agy-j-icon-box">
+            <svg class="agy-j-outline" id="agy-j-outline-svg" viewBox="0 0 256 256">
               <defs>
-                <linearGradient id="agyEfGrad" x1="10%" y1="90%" x2="90%" y2="10%">
-                  <stop offset="0%" stop-color="${accent}" />
-                  <stop offset="55%" stop-color="#f8fafc" />
-                  <stop offset="100%" stop-color="${accent}" />
+                <linearGradient id="agyJarvisGrad" x1="10%" y1="90%" x2="90%" y2="10%">
+                  <stop offset="0%" stop-color="${holoCyan}" />
+                  <stop offset="52%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="${holoIce}" />
                 </linearGradient>
               </defs>
-              <path id="agy-ef-path" class="agy-ef-path" d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z" />
+              <path id="agy-j-path" class="agy-j-path" d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z" />
             </svg>
-            <img id="agy-ef-fill" class="agy-ef-fill" src="${iconColorUrl}" alt="Antigravity" />
+            <img id="agy-j-fill" class="agy-j-fill" src="${iconColorUrl}" alt="Antigravity" />
           </div>
         </div>
-        <div class="agy-ef-status" id="agy-ef-status">VERIFYING OPERATOR · ${safeOp}</div>
-        <div class="agy-ef-sub" id="agy-ef-sub">CDP LOOPBACK · ZERO-BLUR COMPOSITOR</div>
+
+        <div class="agy-j-stage-text">
+          <div class="agy-j-verify-wrap">
+            <div class="agy-j-vtitle">VERIFYING IDENTITY · ${safeOp}</div>
+            <div class="agy-j-vsub">J.A.R.V.I.S. BIOMETRIC &amp; NEURAL HANDSHAKE</div>
+            <div class="agy-j-vbar"><i></i></div>
+          </div>
+          <div class="agy-j-welcome-wrap">
+            <div class="agy-j-hero">Welcome back, Sir.</div>
+            <div class="agy-j-herosub">${escapeHtml(starkSub)}</div>
+            <div class="agy-j-stamp"><b>✓</b> OPERATOR ${safeOp} VERIFIED · CLEARANCE ALPHA</div>
+          </div>
+        </div>
       </div>
 
-      <div class="agy-ef-hex" id="agy-ef-hex"></div>
-
-      <footer class="agy-ef-footer">
+      <footer class="agy-j-footer">
         <div style="display:flex;align-items:center">
-          <div class="agy-ef-eq"><span></span><span></span><span></span></div>
-          <span id="agy-ef-step">[ 01 / 02 ] SYNCING WORKSPACE</span>
+          <div class="agy-j-eq"><span></span><span></span><span></span><span></span></div>
+          <span id="agy-j-step">[ 01 / 02 ] BIOMETRIC VERIFICATION</span>
         </div>
-        <span id="agy-ef-foot-right">OP :: ${safeOp}</span>
-        <div class="agy-ef-track"><div class="agy-ef-bar"></div></div>
+        <span>OP :: ${safeOp}</span>
+        <div class="agy-j-track"><div class="agy-j-bar"></div></div>
       </footer>
     `;
     (document.body || document.documentElement).appendChild(overlay);
@@ -380,16 +681,16 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const pre = document.getElementById('agy-boot-precurtain');
     if (pre) pre.remove();
 
-    const scanEl = document.getElementById('agy-ef-scan');
-    const ringsEl = document.getElementById('agy-ef-rings');
-    const outlineSvg = document.getElementById('agy-ef-outline-svg');
-    const pathEl = document.getElementById('agy-ef-path');
-    const fillEl = document.getElementById('agy-ef-fill');
-    const statusEl = document.getElementById('agy-ef-status');
-    const subEl = document.getElementById('agy-ef-sub');
-    const stepEl = document.getElementById('agy-ef-step');
-    const hexEl = document.getElementById('agy-ef-hex');
-    const clockEl = document.getElementById('agy-ef-clock');
+    const scanEl = document.getElementById('agy-j-scan');
+    const outlineSvg = document.getElementById('agy-j-outline-svg');
+    const pathEl = document.getElementById('agy-j-path');
+    const fillEl = document.getElementById('agy-j-fill');
+    const stepEl = document.getElementById('agy-j-step');
+    const hexEl = document.getElementById('agy-j-hex');
+    const clockEl = document.getElementById('agy-j-clock');
+    const pctEl = document.getElementById('agy-j-pct');
+    const idStatEl = document.getElementById('agy-j-id-stat');
+    const linkStatEl = document.getElementById('agy-j-link-stat');
 
     const totalLen = Math.ceil((pathEl && typeof pathEl.getTotalLength === 'function' ? pathEl.getTotalLength() : 673) || 673);
     if (pathEl) {
@@ -400,7 +701,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
 
     let bootActx = null;
-    function playWhisperTone(freqStart, freqEnd, durSec = 0.065, vol = 0.015, wave = 'sine') {
+    function playHoloTone(freqStart, freqEnd, durSec = 0.08, vol = 0.014, wave = 'sine', delaySec = 0) {
       if (!sfxEnabled) return;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -409,7 +710,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         if (bootActx.state === 'suspended') {
           bootActx.resume().catch(() => {});
         }
-        const now = bootActx.currentTime;
+        const now = bootActx.currentTime + delaySec;
         const osc = bootActx.createOscillator();
         const g = bootActx.createGain();
         osc.type = wave;
@@ -417,13 +718,13 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         if (freqEnd && freqEnd !== freqStart) {
           osc.frequency.exponentialRampToValueAtTime(freqEnd, now + durSec);
         }
-        g.gain.setValueAtTime(0.0005, now);
-        g.gain.linearRampToValueAtTime(vol, now + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0005, now + durSec);
+        g.gain.setValueAtTime(0.0004, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0004, now + durSec);
         osc.connect(g);
         g.connect(bootActx.destination);
         osc.start(now);
-        osc.stop(now + durSec + 0.01);
+        osc.stop(now + durSec + 0.015);
       } catch (e) {}
     }
 
@@ -444,23 +745,28 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const genHex = () => {
       if (!hexEl) return;
       const lines = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 4; i++) {
         const v = Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, '0');
-        lines.push(`0x${v} :: OK`);
+        lines.push(`0x${v} · NOMINAL`);
       }
       hexEl.innerHTML = lines.join('<br>');
     };
     genHex();
-    window.__AGY_BOOT_HEX__ = setInterval(genHex, 125);
+    window.__AGY_BOOT_HEX__ = setInterval(genHex, 130);
 
     const startMs = performance.now();
     window.__AGY_BOOT_CLOCK__ = setInterval(() => {
-      if (!clockEl) return;
       const ms = Math.floor(performance.now() - startMs);
-      const sec = String(Math.floor(ms / 1000)).padStart(2, '0');
-      const frac = String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
-      clockEl.textContent = `AUTO-AUTH ${sec}.${frac}s`;
-    }, 60);
+      if (clockEl) {
+        const sec = String(Math.floor(ms / 1000)).padStart(2, '0');
+        const frac = String(Math.floor((ms % 1000) / 10)).padStart(2, '0');
+        clockEl.textContent = `SYS.INIT ${sec}.${frac}s`;
+      }
+      if (pctEl) {
+        const p = Math.min(100, Math.round((ms / 1320) * 100));
+        pctEl.textContent = `${String(p).padStart(2, '0')}%`;
+      }
+    }, 55);
 
     let finished = false;
     function finishBoot(instant = false) {
@@ -480,35 +786,44 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         closeActx();
         overlay.remove();
         bootStyle.remove();
-      }, 520));
+      }, 540));
     }
 
     triggerScan();
-    playWhisperTone(520, 640, 0.055, 0.014, 'triangle');
+    playHoloTone(420, 660, 0.085, 0.013, 'triangle', 0);
 
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       if (fillEl) fillEl.classList.add('filled');
-      playWhisperTone(660, 740, 0.055, 0.013, 'sine');
-    }, 620));
+      playHoloTone(620, 780, 0.07, 0.011, 'sine', 0);
+    }, 600));
 
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       if (outlineSvg) outlineSvg.classList.add('fade');
-      if (ringsEl) ringsEl.classList.add('locked');
-      if (statusEl) statusEl.textContent = `WELCOME BACK · ${operatorName}`;
-      if (subEl) subEl.textContent = 'CLEARANCE GRANTED · SESSION LIVE';
-      if (stepEl) stepEl.textContent = '[ 02 / 02 ] READY';
+      overlay.classList.add('verified');
+      if (idStatEl) {
+        idStatEl.textContent = 'CONFIRMED ✓';
+        idStatEl.className = 'ok';
+      }
+      if (linkStatEl) {
+        linkStatEl.textContent = '99.94% LOCK';
+        linkStatEl.className = 'ok';
+      }
+      if (pctEl) pctEl.textContent = '100%';
+      if (stepEl) stepEl.textContent = '[ 02 / 02 ] ALL SYSTEMS ONLINE';
       triggerScan();
-      playWhisperTone(740, 960, 0.09, 0.016, 'sine');
-    }, 1350));
+      playHoloTone(523.25, 523.25, 0.14, 0.012, 'sine', 0);
+      playHoloTone(783.99, 783.99, 0.16, 0.011, 'sine', 0.035);
+      playHoloTone(1046.5, 1046.5, 0.22, 0.010, 'sine', 0.07);
+    }, 1320));
 
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       finishBoot(false);
-    }, 2480));
+    }, 3020));
 
     const skipBtn = document.getElementById('agy-boot-skip');
     if (skipBtn) {
       skipBtn.addEventListener('click', () => {
-        playWhisperTone(480, 360, 0.04, 0.014, 'triangle');
+        playHoloTone(520, 360, 0.045, 0.012, 'triangle', 0);
         finishBoot(true);
       });
     }

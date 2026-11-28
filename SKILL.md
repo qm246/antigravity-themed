@@ -11,7 +11,7 @@ Creates and applies custom glassmorphic themes (wallpapers, cohesive palettes, c
 
 - `themes/themes.json` — Base theme presets (`Midnight Obsidian`, `WLOP Cosmic`) with colors, wallpaper paths, SVG ornaments, and glass alpha defaults.
 - `themes/assets/` — Default raster wallpapers (`.webp`/`.png`/`.jpg`), SVG ornaments, Boot Starfield & offline Mali WOFF2 fonts.
-- `engine/` — Modular Lazy-HTTP runtime: `core.js` (0 `:has()`, 0 live blur, 0 universal `*`), `studio.js` (4-tab Studio Pro & Side-Dock), `reader.js` (Obsidian Craft, Code/Table Pro, Finder, Soundscape, Pomodoro, Micro-HUD), `palette.js` (`⌃⌥K`), `boot.js` (Endfield Tactical Boot), `reveal.js` (Sketch-Bloom Reveal).
+- `engine/` — Modular Lazy-HTTP runtime: `core.js` (0 `:has()`, 0 live blur, 0 universal `*`), `studio.js` (4-tab Studio Pro & Side-Dock), `reader.js` (Obsidian Craft, Code/Table Pro, Finder, Soundscape, Pomodoro, Micro-HUD, 5 Greeting Fonts), `palette.js` (`⌃⌥K`), `boot.js` (J.A.R.V.I.S. Holographic Boot HUD), `reveal.js` (Sketch-Bloom Reveal).
 - `src/` — Pure-Rust CLI (`agy-theme`) & single-instance (`flock`) daemon (`agy-theme-daemon`) with authenticated Local HTTP Media Server (`127.0.0.1:47821`, `X-Agy-Token` + `Origin` lock, streaming `Range 206`, MD5 dedup, `/save_poster`, `/sys_power`).
 - `agy-theme.bat`, `scripts/install-win.ps1`, `scripts/install-unix.sh`, `scripts/optimize-video.sh`, `scripts/backup-theme.sh` — Cross-platform installers, video optimizer & backup utilities.
 - `references/theme-schema.md` — Exact `themes.json` schema, contrast rules, and Antigravity selector notes.

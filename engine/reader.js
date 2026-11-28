@@ -93,18 +93,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return { accent: uiTh.primary || '#94a3b8', isLight: Boolean(uiTh.isLight) };
   }
 
-  function ensureStyles(accent, craftOn, isLight) {
+  function ensureStyles(accent, craftOn, isLight, greetingFont = 'stark') {
     let el = document.getElementById(STYLE_ID);
     if (!el) {
       el = document.createElement('style');
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v10:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const gf = greetingFont || 'stark';
+    const styleKey = `v11:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}:${gf}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
     const accentRgb = hexToRgb(accent);
+    const greetingStyleMap = {
+      stark: `font-family:'SF Pro Display','Avenir Next',-apple-system,'Helvetica Neue',sans-serif!important;font-size:clamp(25px,2.45vw,34px)!important;line-height:1.36!important;font-weight:200!important;letter-spacing:0.018em!important;${isLight ? 'color:#0f172a!important;text-shadow:0 1px 2px rgba(255,255,255,0.55)!important;' : `background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 64%,#bae6fd 100%)!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;color:#f8fafc!important;filter:drop-shadow(0 2px 14px rgba(0,0,0,0.88)) drop-shadow(0 0 18px rgba(${accentRgb},0.28))!important;text-shadow:none!important;`}`,
+      editorial: `font-family:'New York','Baskerville','Iowan Old Style',Georgia,serif!important;font-size:clamp(25px,2.4vw,34px)!important;line-height:1.38!important;font-weight:400!important;font-style:italic!important;letter-spacing:0.006em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : `0 2px 18px rgba(0,0,0,0.86),0 0 18px rgba(${accentRgb},0.24)`}!important;`,
+      geometric: `font-family:'Avenir Next','Futura','Helvetica Neue',sans-serif!important;font-size:clamp(23px,2.25vw,31px)!important;line-height:1.40!important;font-weight:300!important;letter-spacing:0.045em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : `0 2px 16px rgba(0,0,0,0.88),0 0 14px rgba(${accentRgb},0.22)`}!important;`,
+      hud_mono: `font-family:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,monospace!important;font-size:clamp(18px,1.75vw,24px)!important;line-height:1.48!important;font-weight:400!important;letter-spacing:0.085em!important;color:${isLight ? '#0f172a' : '#e0f2fe'}!important;text-shadow:${isLight ? 'none' : '0 2px 14px rgba(0,0,0,0.9),0 0 16px rgba(56,189,248,0.34)'}!important;`,
+      handwriting: `font-family:'AgyTawaMali','Mali','Segoe Print',cursive!important;font-size:clamp(22px,2.15vw,29px)!important;line-height:1.44!important;font-weight:500!important;letter-spacing:0.01em!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : '0 2px 15px rgba(0,0,0,0.85),0 1px 4px rgba(0,0,0,0.65)'}!important;`
+    };
+    const greetingAfterCss = greetingStyleMap[gf] || greetingStyleMap.stark;
     const AR = '.agy-shell [data-testid="agent-response"]';
     const SP = '.agy-shell [data-side-panel-body="true"]';
     const DOC = `:is(${AR},${SP})`;
@@ -448,7 +457,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       ${DOC} :is(th,td){max-width:none!important;white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;padding:8px 12px!important;}
       ${DOC} :is(td,th) .inline-pill-wrap{min-width:0!important;}
       .agy-shell [data-agy-greeting]{font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;}
-      .agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);font-family:'AgyTawaMali','Mali','Segoe Print','Comic Sans MS',cursive!important;font-size:clamp(22px,2.15vw,29px)!important;line-height:1.44!important;font-weight:500!important;color:${isLight ? '#0f172a' : '#f8fafc'}!important;text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.55)' : '0 2px 15px rgba(0,0,0,0.85),0 1px 4px rgba(0,0,0,0.65)'}!important;display:block!important;text-align:center!important;letter-spacing:0.01em!important;max-width:820px;margin:0 auto;white-space:normal!important;}
+      .agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);${greetingAfterCss}display:block!important;text-align:center!important;max-width:860px;margin:0 auto;white-space:normal!important;}
       #agy-live-bg-layer::after {
         content: "";
         position: absolute;
@@ -2374,6 +2383,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function syncEmptyGreeting(stOverride) {
     const st = stOverride || getState();
+    const { accent, isLight } = getActiveAccent();
+    ensureStyles(accent, Boolean(st.uiCraft), isLight, st.greetingFont || 'stark');
     const hasCustom = Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean);
     if (!st.tawaGreeting || !hasCustom) {
       if (window.__AGY_GREETING_ACTIVE__) {
@@ -2385,7 +2396,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       }
       return;
     }
-    ensureGreetingFonts();
+    if ((st.greetingFont || 'stark') === 'handwriting') {
+      ensureGreetingFonts();
+    }
     const shell = findActiveShell();
     if (!shell) return;
     const root = shell.querySelector('[data-main-content-body="true"]') || shell;
@@ -2918,7 +2931,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     bindV10Interactions();
     const craftOn = Boolean(st.uiCraft);
     const { accent, isLight } = getActiveAccent();
-    ensureStyles(accent, craftOn, isLight);
+    ensureStyles(accent, craftOn, isLight, st.greetingFont || 'stark');
     syncMicroHud(shell, Boolean(st.microHud));
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn && !st.ambientClock) {
       removeConvMap();

@@ -1151,8 +1151,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
-                <div class="agy-st-sec-title">Boot Intro (Endfield Tactical), Avatars &amp; Câu chào</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Màn khởi động 0-click không giọng nói, ảnh đại diện và câu chào trang trống.</div>
+                <div class="agy-st-sec-title">Boot Intro (J.A.R.V.I.S. HUD), Avatars &amp; Câu chào</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Màn khởi động J.A.R.V.I.S. 0-click (xác thực Operator → Welcome back, Sir.), ảnh đại diện &amp; font lời chào.</div>
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
                 <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
@@ -1166,6 +1166,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Operator: <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" /></label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} /> Vẽ nét nền</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} /> Câu chào</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Font lời chào:
+                <select id="agy-greeting-font" style="padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; cursor: pointer;">
+                  <option value="stark" ${(st.greetingFont || 'stark') === 'stark' ? 'selected' : ''}>Stark Display (SF Pro Light)</option>
+                  <option value="editorial" ${st.greetingFont === 'editorial' ? 'selected' : ''}>Editorial Serif (New York)</option>
+                  <option value="geometric" ${st.greetingFont === 'geometric' ? 'selected' : ''}>Geometric (Avenir Next)</option>
+                  <option value="hud_mono" ${st.greetingFont === 'hud_mono' ? 'selected' : ''}>J.A.R.V.I.S. (SF Mono)</option>
+                  <option value="handwriting" ${st.greetingFont === 'handwriting' ? 'selected' : ''}>Viết tay (Mali)</option>
+                </select>
+              </label>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
@@ -1921,6 +1930,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ tawaGreeting: e.target.checked });
       });
     }
+    const greetingFontSel = container.querySelector('#agy-greeting-font');
+    if (greetingFontSel) {
+      greetingFontSel.addEventListener('change', (e) => {
+        applyTheme({ greetingFont: e.target.value });
+      });
+    }
     function closeHostModalsForPreview() {
       const bd = document.getElementById('agy-custom-theme-modal-backdrop');
       if (bd) bd.style.display = 'none';
@@ -2257,7 +2272,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
