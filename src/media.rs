@@ -1222,6 +1222,15 @@ fn handle_connection(
         }
     }
 
+    if method == "GET" && pathname == "/sys_power" {
+        return send_json(
+            &mut stream,
+            "200 OK",
+            &json!({ "ok": true, "lowPower": crate::sys::is_low_power_mode() }),
+            &cors,
+        );
+    }
+
     if method == "GET" && pathname == "/user_media_list" {
         let mut val = scan_user_media(paths, md5_cache);
         if let Some(obj) = val.as_object_mut() {
@@ -1275,7 +1284,7 @@ fn handle_connection(
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {

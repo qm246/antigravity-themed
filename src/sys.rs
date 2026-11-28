@@ -240,6 +240,43 @@ pub fn trim_working_set() {
 #[cfg(not(windows))]
 pub fn trim_working_set() {}
 
+#[cfg(target_os = "macos")]
+pub fn is_low_power_mode() -> bool {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
+    let lock = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, val)) = *guard {
+            if at.elapsed() < Duration::from_secs(10) {
+                return val;
+            }
+        }
+    }
+    let val = Command::new("/usr/bin/pmset")
+        .arg("-g")
+        .output()
+        .ok()
+        .map(|out| {
+            let text = String::from_utf8_lossy(&out.stdout);
+            text.lines().any(|line| {
+                let mut parts = line.split_whitespace();
+                parts.next() == Some("lowpowermode") && parts.next() == Some("1")
+            })
+        })
+        .unwrap_or(false);
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), val));
+    }
+    val
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_low_power_mode() -> bool {
+    false
+}
+
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {

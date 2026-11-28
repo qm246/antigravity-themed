@@ -587,6 +587,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-stealth-toggle" type="checkbox" ${st.stealthTrigger ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Nút ✨ Stealth
               </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thu mờ thanh bên và tăng +15% độ tối để tập trung đọc/code (⌃⌥Z)">
+                <input id="agy-zen-toggle" type="checkbox" ${st.zenMode ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Zen Reader (⌃⌥Z)
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Pha mờ nhẹ ở 0.4s cuối video để che điểm giật khi lặp lại về 0:00">
+                <input id="agy-smoothloop-toggle" type="checkbox" ${st.smoothLoop ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Smooth Loop
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thêm nút Wrap &amp; Thu gọn/Mở rộng trên khối code dài">
+                <input id="agy-codetools-toggle" type="checkbox" ${st.codeTools ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Code Fold/Wrap
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thanh chấm điều hướng nhảy nhanh giữa các câu hỏi ở mép phải (hiện khi ≥ 3 tin nhắn)">
+                <input id="agy-convmap-toggle" type="checkbox" ${st.convMap ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Chat Map
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
@@ -742,6 +758,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="font-size: 11px; color: #71717a; display: flex; flex-wrap: wrap; gap: 10px;">
               <span>Phím tắt:</span>
               <code>⌃⌥K</code><span>Quick Palette</span>
+              <code>⌃⌥Z</code><span>Zen Reader</span>
               <code>⌘⇧B</code><span>Focus</span>
               <code>⌃⌥P</code><span>Pause/Play</span>
               <code>⌃⌥]</code><span>Next Video</span>
@@ -1022,6 +1039,30 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (stealthToggle) {
       stealthToggle.addEventListener('change', (e) => {
         applyTheme({ stealthTrigger: e.target.checked });
+      });
+    }
+    const zenToggle = container.querySelector('#agy-zen-toggle');
+    if (zenToggle) {
+      zenToggle.addEventListener('change', (e) => {
+        applyTheme({ zenMode: e.target.checked });
+      });
+    }
+    const smoothLoopToggle = container.querySelector('#agy-smoothloop-toggle');
+    if (smoothLoopToggle) {
+      smoothLoopToggle.addEventListener('change', (e) => {
+        applyTheme({ smoothLoop: e.target.checked });
+      });
+    }
+    const codeToolsToggle = container.querySelector('#agy-codetools-toggle');
+    if (codeToolsToggle) {
+      codeToolsToggle.addEventListener('change', (e) => {
+        applyTheme({ codeTools: e.target.checked });
+      });
+    }
+    const convMapToggle = container.querySelector('#agy-convmap-toggle');
+    if (convMapToggle) {
+      convMapToggle.addEventListener('change', (e) => {
+        applyTheme({ convMap: e.target.checked });
       });
     }
 
@@ -1626,7 +1667,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1696,7 +1737,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         thinkingGlow: true,
         nightDim: false,
         stealthTrigger: true,
-        autoOptUpload: true
+        autoOptUpload: true,
+        zenMode: false,
+        smoothLoop: false,
+        codeTools: true,
+        convMap: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

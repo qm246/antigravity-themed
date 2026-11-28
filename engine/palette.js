@@ -88,6 +88,28 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
 
     items.push(
       {
+        icon: '◎',
+        title: cur.zenMode ? 'Tắt Zen Reader Mode (Hiện lại Sidebar)' : 'Bật Zen Reader Mode (Mờ Sidebar + Tối sâu)',
+        meta: '⌃⌥Z',
+        kw: 'zen reader tap trung sidebar doc',
+        run: () => {
+          const next = !cur.zenMode;
+          applyTheme({ zenMode: next });
+          showQuickToast(next ? 'Zen Reader: BẬT (⌃⌥Z)' : 'Zen Reader: TẮT');
+        }
+      },
+      {
+        icon: '∞',
+        title: cur.smoothLoop ? 'Tắt Smooth Loop Seam' : 'Bật Smooth Loop Seam (Làm mượt điểm lặp video)',
+        meta: cur.smoothLoop ? 'Đang bật' : 'Đang tắt',
+        kw: 'loop smooth lap video muot',
+        run: () => {
+          const next = !cur.smoothLoop;
+          applyTheme({ smoothLoop: next });
+          showQuickToast(next ? 'Smooth Loop Seam: BẬT' : 'Smooth Loop Seam: TẮT');
+        }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',
