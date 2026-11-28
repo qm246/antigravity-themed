@@ -1063,6 +1063,7 @@
     const pausedEffective = Boolean(st.videoPaused || isVideoBatteryBlocked(st) || isVideoWindowBlocked(st));
     if (videoEl) {
       videoEl.muted = true;
+      videoEl.autoplay = false;
       videoEl.preload = 'metadata';
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
