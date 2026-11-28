@@ -295,16 +295,17 @@ fn media_server_full_http_contract() {
     assert!(hdr_eng.contains("application/javascript"));
     assert!(body_eng.starts_with(b"window.__AGY_LAZY_STUDIO__"));
 
-    // 7. OPTIONS /upload -> 204 with CORS
+    // 7. OPTIONS /upload -> 204 with allowlisted CORS (no wildcard)
     let (st_opt, hdr_opt, _) = http_raw(
         port,
         format!(
-            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:53265\r\nConnection: close\r\n\r\n"
         )
         .as_bytes(),
     );
     assert_eq!(st_opt, 204);
-    assert!(hdr_opt.contains("Access-Control-Allow-Origin: *"));
+    assert!(hdr_opt.contains("Access-Control-Allow-Origin: https://127.0.0.1:53265"));
+    assert!(!hdr_opt.contains("Access-Control-Allow-Origin: *"));
 
     // 8. POST /upload (Content-Length) + duplicate check
     let vid_payload = b"INTEGRATION_VIDEO_PAYLOAD_ABCDEF";
@@ -396,6 +397,103 @@ fn media_server_full_http_contract() {
         cfg_after.get("savedVideos").and_then(Value::as_array).unwrap().len(),
         0
     );
+
+    srv.stop();
+}
+
+#[test]
+fn media_server_enforces_cors_allowlist_and_auth_token() {
+    let tmp = TempDirGuard::new("agy_int_media_sec");
+    let assets_dir = tmp.path().join("themes").join("assets");
+    let user_media_dir = tmp.path().join("themes").join("user_media");
+    fs::create_dir_all(&assets_dir).expect("create assets dir");
+    fs::create_dir_all(&user_media_dir).expect("create user_media dir");
+    fs::write(assets_dir.join("demo.mp4"), b"0123456789").expect("write demo.mp4");
+
+    let paths = Arc::new(AppPaths::discover(Some(tmp.path())));
+    let cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+    let token = "deadbeef0123456789abcdef01234567".to_string();
+    let mut srv = MediaServer::start_with_token(
+        Arc::clone(&paths),
+        Arc::clone(&cache),
+        0,
+        Some(token.clone()),
+    )
+    .expect("start hardened MediaServer");
+    let port = srv.port();
+
+    // Evil origin rejected on OPTIONS and never receives ACAO
+    let (st_evil_opt, hdr_evil_opt, _) = http_raw(
+        port,
+        format!(
+            "OPTIONS /upload HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_evil_opt, 403);
+    assert!(!hdr_evil_opt.contains("Access-Control-Allow-Origin"));
+
+    // Spoofed prefix origin rejected
+    let (st_spoof, _, _) = http_raw(
+        port,
+        format!(
+            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1.evil.example\r\nX-Agy-Token: {token}\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_spoof, 403);
+
+    // Evil origin on static asset does NOT get CORS header
+    let (st_asset, hdr_asset, _) = http_raw(
+        port,
+        format!(
+            "GET /assets/demo.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://evil.example\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_asset, 200);
+    assert!(!hdr_asset.contains("Access-Control-Allow-Origin"));
+
+    // Allowed origin on static asset DOES get reflected CORS header
+    let (st_asset_ok, hdr_asset_ok, _) = http_raw(
+        port,
+        format!(
+            "GET /assets/demo.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: vscode-file://vscode-app\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_asset_ok, 200);
+    assert!(hdr_asset_ok.contains("Access-Control-Allow-Origin: vscode-file://vscode-app"));
+
+    // Missing or wrong token on /upload, /delete_media, /user_media_list -> 403
+    let (st_notok, _, _) = http_raw(
+        port,
+        format!(
+            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:53265\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_notok, 403);
+
+    let (st_badtok, _, _) = http_raw(
+        port,
+        format!(
+            "POST /upload?name=evil.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:53265\r\nX-Agy-Token: wrong\r\nContent-Length: 4\r\nConnection: close\r\n\r\nTEST"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_badtok, 403);
+
+    // Valid allowed origin + valid token succeeds
+    let (st_ok, hdr_ok, _) = http_raw(
+        port,
+        format!(
+            "GET /user_media_list HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: https://127.0.0.1:53265\r\nX-Agy-Token: {token}\r\nConnection: close\r\n\r\n"
+        )
+        .as_bytes(),
+    );
+    assert_eq!(st_ok, 200);
+    assert!(hdr_ok.contains("Access-Control-Allow-Origin: https://127.0.0.1:53265"));
 
     srv.stop();
 }

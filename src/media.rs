@@ -24,14 +24,95 @@ const STREAM_CHUNK: usize = 64 * 1024;
 
 pub type Md5Cache = Arc<Mutex<HashMap<String, (u64, u64, String)>>>;
 
+pub fn generate_auth_token() -> String {
+    let mut bytes = [0u8; 16];
+    let mut filled = false;
+    #[cfg(unix)]
+    {
+        if let Ok(mut f) = File::open("/dev/urandom") {
+            if f.read_exact(&mut bytes).is_ok() {
+                filled = true;
+            }
+        }
+    }
+    if !filled {
+        let mut s = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos() as u64
+            ^ ((std::process::id() as u64).rotate_left(21))
+            ^ ((&bytes as *const _ as usize) as u64);
+        for chunk in bytes.chunks_exact_mut(8) {
+            s ^= s >> 12;
+            s ^= s << 25;
+            s ^= s >> 27;
+            s = s.wrapping_mul(0x2545_F491_4F6C_DD1D);
+            chunk.copy_from_slice(&s.to_be_bytes());
+        }
+    }
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(32);
+    for b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub fn is_allowed_origin(origin: &str, media_port: u16) -> bool {
+    if origin.is_empty() || origin.bytes().any(|b| b <= 0x20 || b == 0x7f) {
+        return false;
+    }
+    if origin == "vscode-file://vscode-app"
+        || origin == format!("http://127.0.0.1:{media_port}")
+        || origin == format!("http://localhost:{media_port}")
+    {
+        return true;
+    }
+    for prefix in ["https://127.0.0.1", "https://localhost"] {
+        if let Some(rest) = origin.strip_prefix(prefix) {
+            if rest.is_empty() {
+                return true;
+            }
+            if let Some(port_str) = rest.strip_prefix(':') {
+                return !port_str.is_empty()
+                    && port_str.len() <= 5
+                    && port_str.bytes().all(|b| b.is_ascii_digit());
+            }
+        }
+    }
+    false
+}
+
 pub struct MediaServer {
     port: u16,
+    auth_token: Option<String>,
     shutdown: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl MediaServer {
     pub fn start(paths: Arc<AppPaths>, md5_cache: Md5Cache, preferred_port: u16) -> Result<Self> {
+        Self::start_with_token(paths, md5_cache, preferred_port, None)
+    }
+
+    pub fn start_with_token(
+        paths: Arc<AppPaths>,
+        md5_cache: Md5Cache,
+        preferred_port: u16,
+        auth_token: Option<String>,
+    ) -> Result<Self> {
         let listener = if preferred_port != 0 {
             TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], preferred_port)))
                 .or_else(|_| TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))))?
@@ -42,6 +123,7 @@ impl MediaServer {
 
         let shutdown = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&shutdown);
+        let token_arc = Arc::new(auth_token.clone());
         let handle = thread::Builder::new()
             .name("agy-media-http".into())
             .stack_size(256 * 1024)
@@ -54,11 +136,12 @@ impl MediaServer {
                             }
                             let p = Arc::clone(&paths);
                             let c = Arc::clone(&md5_cache);
+                            let t = Arc::clone(&token_arc);
                             let _ = thread::Builder::new()
                                 .name("agy-media-req".into())
                                 .stack_size(256 * 1024)
                                 .spawn(move || {
-                                    let _ = handle_connection(stream, &p, &c);
+                                    let _ = handle_connection(stream, &p, &c, port, t.as_deref());
                                 });
                         }
                         Err(_) => {
@@ -73,6 +156,7 @@ impl MediaServer {
 
         Ok(Self {
             port,
+            auth_token,
             shutdown,
             handle: Some(handle),
         })
@@ -80,6 +164,10 @@ impl MediaServer {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    pub fn token(&self) -> Option<&str> {
+        self.auth_token.as_deref()
     }
 
     pub fn stop(&mut self) {
@@ -349,15 +437,21 @@ pub fn scan_user_media(paths: &AppPaths, md5_cache: &Md5Cache) -> Value {
     })
 }
 
-fn cors_headers() -> &'static str {
-    "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Range\r\nConnection: close\r\n"
+fn cors_headers(origin: Option<&str>, media_port: u16) -> String {
+    if let Some(o) = origin {
+        if is_allowed_origin(o, media_port) {
+            return format!(
+                "Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Range, X-Agy-Token\r\nConnection: close\r\n"
+            );
+        }
+    }
+    "Vary: Origin\r\nConnection: close\r\n".to_string()
 }
 
-fn send_json(stream: &mut TcpStream, status: &str, value: &Value) -> Result<()> {
+fn send_json(stream: &mut TcpStream, status: &str, value: &Value, cors: &str) -> Result<()> {
     let body = serde_json::to_vec(value)?;
     let hdr = format!(
-        "HTTP/1.1 {status}\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
-        cors_headers(),
+        "HTTP/1.1 {status}\r\n{cors}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         body.len()
     );
     stream.write_all(hdr.as_bytes())?;
@@ -365,10 +459,9 @@ fn send_json(stream: &mut TcpStream, status: &str, value: &Value) -> Result<()> 
     Ok(())
 }
 
-fn send_text(stream: &mut TcpStream, status: &str, body: &str) -> Result<()> {
+fn send_text(stream: &mut TcpStream, status: &str, body: &str, cors: &str) -> Result<()> {
     let hdr = format!(
-        "HTTP/1.1 {status}\r\n{}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\r\n",
-        cors_headers(),
+        "HTTP/1.1 {status}\r\n{cors}Content-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n\r\n",
         body.len()
     );
     stream.write_all(hdr.as_bytes())?;
@@ -537,6 +630,7 @@ fn handle_upload(
     is_chunked: bool,
     paths: &AppPaths,
     md5_cache: &Md5Cache,
+    cors: &str,
 ) -> Result<()> {
     if !is_chunked {
         if let Some(len) = content_length {
@@ -545,6 +639,7 @@ fn handle_upload(
                     stream,
                     "413 Payload Too Large",
                     &json!({ "error": "File too large (max 100MB)" }),
+                    cors,
                 );
             }
         }
@@ -633,7 +728,7 @@ fn handle_upload(
         } else {
             "400 Bad Request"
         };
-        return send_json(stream, status, &json!({ "error": err_msg }));
+        return send_json(stream, status, &json!({ "error": err_msg }), cors);
     }
 
     let upload_md5 = hasher.finalize_hex();
@@ -666,7 +761,7 @@ fn handle_upload(
                             "kind": get_media_kind(&existing_name).unwrap_or("image"),
                         });
                         trim_working_set();
-                        return send_json(stream, "200 OK", &resp);
+                        return send_json(stream, "200 OK", &resp, cors);
                     }
                 }
             }
@@ -690,7 +785,7 @@ fn handle_upload(
         "name": strip_media_timestamp(&final_name),
         "kind": get_media_kind(&final_name).unwrap_or("image"),
     });
-    send_json(stream, "200 OK", &resp)
+    send_json(stream, "200 OK", &resp, cors)
 }
 
 fn handle_delete_media(
@@ -701,6 +796,7 @@ fn handle_delete_media(
     is_chunked: bool,
     paths: &AppPaths,
     md5_cache: &Md5Cache,
+    cors: &str,
 ) -> Result<()> {
     let mut reader = BodyReader {
         stream,
@@ -709,7 +805,7 @@ fn handle_delete_media(
     };
     let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
         Ok(b) => b,
-        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "error": msg })),
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "error": msg }), cors),
     };
 
     let mut target_input = parse_query_param(query, "name").unwrap_or_default();
@@ -731,6 +827,7 @@ fn handle_delete_media(
             stream,
             "400 Bad Request",
             &json!({ "error": "Invalid media target" }),
+            cors,
         );
     }
 
@@ -804,6 +901,7 @@ fn handle_delete_media(
         stream,
         "200 OK",
         &json!({ "ok": true, "deleted": deleted_files, "media": media }),
+        cors,
     )
 }
 
@@ -812,6 +910,7 @@ fn serve_file(
     file_path: &Path,
     range_hdr: Option<&str>,
     head_only: bool,
+    cors: &str,
 ) -> Result<()> {
     let mut file = File::open(file_path)?;
     let size = file.metadata()?.len();
@@ -850,8 +949,7 @@ fn serve_file(
 
             let Some((start, end)) = parsed else {
                 let hdr = format!(
-                    "HTTP/1.1 416 Range Not Satisfiable\r\n{}Content-Range: bytes */{size}\r\nContent-Length: 0\r\n\r\n",
-                    cors_headers()
+                    "HTTP/1.1 416 Range Not Satisfiable\r\n{cors}Content-Range: bytes */{size}\r\nContent-Length: 0\r\n\r\n"
                 );
                 stream.write_all(hdr.as_bytes())?;
                 return Ok(());
@@ -859,8 +957,7 @@ fn serve_file(
 
             let len = end - start + 1;
             let hdr = format!(
-                "HTTP/1.1 206 Partial Content\r\n{}Content-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n",
-                cors_headers()
+                "HTTP/1.1 206 Partial Content\r\n{cors}Content-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n"
             );
             stream.write_all(hdr.as_bytes())?;
             if !head_only {
@@ -872,8 +969,7 @@ fn serve_file(
     }
 
     let hdr = format!(
-        "HTTP/1.1 200 OK\r\n{}Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n",
-        cors_headers()
+        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
@@ -897,7 +993,13 @@ fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64
     Ok(())
 }
 
-fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cache) -> Result<()> {
+fn handle_connection(
+    mut stream: TcpStream,
+    paths: &AppPaths,
+    md5_cache: &Md5Cache,
+    media_port: u16,
+    auth_token: Option<&str>,
+) -> Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(15)))?;
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let _ = stream.set_nodelay(true);
@@ -914,7 +1016,8 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
             break pos;
         }
         if raw.len() > 32 * 1024 {
-            return send_text(&mut stream, "431 Request Header Fields Too Large", "Headers too large");
+            let cors = cors_headers(None, media_port);
+            return send_text(&mut stream, "431 Request Header Fields Too Large", "Headers too large", &cors);
         }
     };
 
@@ -930,6 +1033,8 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
     let mut content_length: Option<u64> = None;
     let mut is_chunked = false;
     let mut range_hdr: Option<String> = None;
+    let mut origin_hdr: Option<String> = None;
+    let mut token_hdr: Option<String> = None;
 
     for line in lines {
         if let Some((k, v)) = line.split_once(':') {
@@ -943,12 +1048,23 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
                 is_chunked = true;
             } else if key.eq_ignore_ascii_case("range") {
                 range_hdr = Some(val.to_string());
+            } else if key.eq_ignore_ascii_case("origin") {
+                origin_hdr = Some(val.to_string());
+            } else if key.eq_ignore_ascii_case("x-agy-token") {
+                token_hdr = Some(val.to_string());
             }
         }
     }
 
+    let cors = cors_headers(origin_hdr.as_deref(), media_port);
+
     if method == "OPTIONS" {
-        let hdr = format!("HTTP/1.1 204 No Content\r\n{}Content-Length: 0\r\n\r\n", cors_headers());
+        if let Some(ref origin) = origin_hdr {
+            if !is_allowed_origin(origin, media_port) {
+                return send_text(&mut stream, "403 Forbidden", "Forbidden origin", &cors);
+            }
+        }
+        let hdr = format!("HTTP/1.1 204 No Content\r\n{cors}Content-Length: 0\r\n\r\n");
         stream.write_all(hdr.as_bytes())?;
         return Ok(());
     }
@@ -956,12 +1072,41 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
     let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
     let pathname = percent_decode(raw_path, false);
 
+    let is_protected = (method == "GET" && pathname == "/user_media_list")
+        || (method == "POST" && (pathname == "/upload" || pathname == "/delete_media"));
+    if is_protected {
+        if let Some(ref origin) = origin_hdr {
+            if !is_allowed_origin(origin, media_port) {
+                return send_json(
+                    &mut stream,
+                    "403 Forbidden",
+                    &json!({ "error": "Forbidden origin" }),
+                    &cors,
+                );
+            }
+        }
+        if let Some(expected) = auth_token {
+            let authorized = token_hdr
+                .as_deref()
+                .map(|got| ct_eq(got.as_bytes(), expected.as_bytes()))
+                .unwrap_or(false);
+            if !authorized {
+                return send_json(
+                    &mut stream,
+                    "403 Forbidden",
+                    &json!({ "error": "Unauthorized" }),
+                    &cors,
+                );
+            }
+        }
+    }
+
     if method == "GET" && pathname == "/user_media_list" {
         let mut val = scan_user_media(paths, md5_cache);
         if let Some(obj) = val.as_object_mut() {
             obj.insert("ok".into(), Value::Bool(true));
         }
-        return send_json(&mut stream, "200 OK", &val);
+        return send_json(&mut stream, "200 OK", &val, &cors);
     }
 
     if method == "POST" && pathname == "/upload" {
@@ -973,6 +1118,7 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
             is_chunked,
             paths,
             md5_cache,
+            &cors,
         );
     }
 
@@ -985,6 +1131,7 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
             is_chunked,
             paths,
             md5_cache,
+            &cors,
         );
     }
 
@@ -1006,11 +1153,11 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         };
 
         if let Some(file_path) = resolved {
-            return serve_file(&mut stream, &file_path, range_hdr.as_deref(), head_only);
+            return serve_file(&mut stream, &file_path, range_hdr.as_deref(), head_only, &cors);
         }
     }
 
-    send_text(&mut stream, "404 Not Found", "Not found")
+    send_text(&mut stream, "404 Not Found", "Not found", &cors)
 }
 
 #[cfg(test)]

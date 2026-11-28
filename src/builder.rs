@@ -35,6 +35,11 @@ pub fn compact_js(src: &str) -> String {
             || trimmed.starts_with("// ")
             || trimmed.starts_with("//=")
             || trimmed.starts_with("//-")
+            || (trimmed.starts_with("/*")
+                && trimmed.ends_with("*/")
+                && !trimmed.contains("__THEMES_PLACEHOLDER__")
+                && !trimmed.contains("__BOOT_ASSETS_PLACEHOLDER__")
+                && !trimmed.contains("__BUILD_VER_PLACEHOLDER__"))
         {
             continue;
         }

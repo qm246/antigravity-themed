@@ -483,12 +483,37 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     );
     fs::write(&plist_path, plist)?;
 
-    let _ = Command::new("launchctl")
-        .args(["unload", &plist_path.to_string_lossy()])
-        .output();
-    let _ = Command::new("launchctl")
-        .args(["load", "-w", &plist_path.to_string_lossy()])
-        .output();
+    let uid = Command::new("id")
+        .arg("-u")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let loaded = if let Some(ref uid_str) = uid {
+        let domain = format!("gui/{uid_str}");
+        let target = format!("{domain}/{SERVICE_LABEL}");
+        let _ = Command::new("launchctl")
+            .args(["bootout", &target])
+            .output();
+        Command::new("launchctl")
+            .args(["bootstrap", &domain, &plist_path.to_string_lossy()])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    } else {
+        false
+    };
+
+    if !loaded {
+        let _ = Command::new("launchctl")
+            .args(["unload", &plist_path.to_string_lossy()])
+            .output();
+        let _ = Command::new("launchctl")
+            .args(["load", "-w", &plist_path.to_string_lossy()])
+            .output();
+    }
     println!("[install] LaunchAgent installed: {}", plist_path.display());
     Ok(())
 }
@@ -566,6 +591,19 @@ fn remove_autostart(paths: &AppPaths) {
             .join("Library/LaunchAgents")
             .join(format!("{SERVICE_LABEL}.plist"));
         if plist.is_file() {
+            if let Some(uid_str) = std::process::Command::new("id")
+                .arg("-u")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8(o.stdout).ok())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
+                let target = format!("gui/{uid_str}/{SERVICE_LABEL}");
+                let _ = std::process::Command::new("launchctl")
+                    .args(["bootout", &target])
+                    .output();
+            }
             let _ = std::process::Command::new("launchctl")
                 .args(["unload", &plist.to_string_lossy()])
                 .output();
