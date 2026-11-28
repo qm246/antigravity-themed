@@ -321,25 +321,23 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function syncHidePromo(shell, enabled) {
     document.querySelectorAll('[data-agy-promo="1"]').forEach((el) => {
       if (!enabled) {
-        el.style.display = '';
+        el.style.removeProperty('display');
         delete el.dataset.agyPromo;
       }
     });
     if (!enabled || !document.body) return;
-    const nodes = document.body.querySelectorAll('button, a, [role="button"], [role="menuitem"]');
+    document.querySelectorAll('[data-testid="model-selector-plan-footer"],[data-testid="model-selector-upgrade-for-access"]').forEach((el) => {
+      el.dataset.agyPromo = '1';
+      el.style.setProperty('display', 'none', 'important');
+    });
+    const nodes = document.body.querySelectorAll('[role="menuitem"],button,a,[role="button"]');
     for (let i = 0; i < nodes.length; i++) {
-      const b = nodes[i];
-      if (b.closest('[data-testid="agent-response"], [data-testid="user-message"], #agy-custom-theme-modal-backdrop')) continue;
-      if ((b.textContent || '').trim() !== 'Upgrade') continue;
-      let row = b.parentElement;
-      for (let d = 0; d < 5 && row && row !== document.body; d++) {
-        const txt = (row.textContent || '').replace(/\s+/g, ' ').trim();
-        if (/Google\s+AI\s+(Pro|Ultra|Free).*Upgrade/i.test(txt) && !/View\s+Usage/i.test(txt) && txt.length < 72) {
-          row.dataset.agyPromo = '1';
-          row.style.display = 'none';
-          break;
-        }
-        row = row.parentElement;
+      const el = nodes[i];
+      if (el.closest('[data-testid="agent-response"],[data-testid="user-message"],#agy-custom-theme-modal-backdrop')) continue;
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/Google\s+AI\s+(Pro|Ultra|Free).*Upgrade/i.test(txt) && !/View\s+Usage/i.test(txt) && txt.length < 80) {
+        el.dataset.agyPromo = '1';
+        el.style.setProperty('display', 'none', 'important');
       }
     }
   }

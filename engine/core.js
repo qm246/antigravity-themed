@@ -1451,6 +1451,7 @@
       bgLayers = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainGlow} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
     }
 
+    const BH = 'body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"]';
     const wpCss = effectiveWpEnabled ? `
       .agy-shell {
         background-image: ${bgLayers} !important;
@@ -1463,7 +1464,6 @@
         position: relative;
         z-index: 1;
       }
-      /* Keep transparent scrollers on GPU composited-scrolling layers */
       .agy-shell .overflow-y-auto {
         will-change: scroll-position;
       }
@@ -1481,9 +1481,8 @@
         background-color: transparent !important;
         background-image: none !important;
       }
-      /* Browser split-pane hole cutout: keep wallpaper & L-glass visible outside [data-browser-hole] without covering live BrowserView */
       ${isVideoMode ? '' : `
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"]::after {
+      ${BH}::after {
         content: "";
         position: absolute;
         inset: 0;
@@ -1497,20 +1496,20 @@
         will-change: transform;
       }
       `}
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] .browser-hole-opaque:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-pane-id]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-tiling-pane]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-main-content-header]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
+      ${BH} > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
+      ${BH} .browser-hole-opaque:not([data-has-browser-hole="true"]),
+      ${BH} [data-pane-id]:not([data-has-browser-hole="true"]),
+      ${BH} [data-tiling-pane]:not([data-has-browser-hole="true"]),
+      ${BH} [data-main-content-header]:not([data-has-browser-hole="true"]),
+      ${BH} [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
         background: transparent !important;
         background-color: transparent !important;
         background-image: none !important;
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
+      ${BH} :is([data-main-content-body], [data-side-panel-body]):not([data-has-browser-hole="true"]) {
         box-shadow: none !important;
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [data-split-sash] {
+      ${BH} [data-split-sash] {
         background: rgba(56, 189, 248, 0.14) !important;
         background-image: none !important;
       }
@@ -1779,7 +1778,6 @@
       ? `${AR} p{margin-bottom:0.45em!important;}`
       : (st.msgSpacing === 'relaxed' ? `${AR} p{margin-bottom:0.85em!important;}${AR} :is(h2,h3){margin-top:1.15em!important;}` : '');
     const aiCardCss = effectiveAiCardBg ? `
-      /* Translucent reading card for AI responses (zero live backdrop-filter for max 120fps scroll) */
       ${AR} {
         background: ${effectiveAiCardBg} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
@@ -1879,12 +1877,10 @@
         padding-right: 0 !important;
         padding-bottom: 2px !important;
         box-sizing: border-box !important;
-        /* Keep standard scrollbar-width: auto so Chromium does not disable ::-webkit-scrollbar */
         scrollbar-width: auto !important;
         scrollbar-color: auto !important;
       }
       ${AR} .md-table-frame {
-        /* .md-table-frame sits INSIDE .md-table-scroll; forcing width:100% + overflow:hidden hid overflow from .md-table-scroll */
         width: fit-content !important;
         min-width: 100% !important;
         max-width: none !important;
@@ -1960,7 +1956,6 @@
     syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
 
     const sidePanelCss = effectiveWpEnabled ? `
-      /* Frosted pre-baked glass + dark/light reading scrim for right-side Artifact / Text / Diff split panels */
       body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not([data-agy-has-hole="1"]) {
         background: ${effectiveAiCardBg || `rgba(${overlayRgb}, ${aiAlpha.toFixed(2)})`} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
@@ -1980,7 +1975,6 @@
     ` : '';
 
     const headerCss = mainTheme.headerBg ? `
-      /* Frosted top titlebar & seamless L-shaped unified glass (zero live backdrop-filter) */
       ${useUnifiedGlass ? `
       .agy-shell {
         position: relative !important;
@@ -2058,8 +2052,7 @@
     const BTB = '.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"]';
     styleEl.textContent = `
       ${wpCss}
-
-      /* Translucent themed sidebar (unified via ::before when unifiedGlass is active) */
+      ${st.hidePromo ? '[data-testid="model-selector-plan-footer"],[data-testid="model-selector-upgrade-for-access"]{display:none!important;}' : ''}
       ${sidebarOuterCss}
       .agy-shell .bg-sidebar .bg-sidebar,
       .agy-shell [data-sidebar="true"] .bg-sidebar,
@@ -2068,7 +2061,6 @@
         background: transparent !important;
         backdrop-filter: none !important;
       }
-      /* Preserve virtual list positioning; hide sticky headers only while scrolled */
       .agy-shell .bg-sidebar .agy-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
         opacity: 0 !important;
         pointer-events: none !important;
@@ -2083,15 +2075,11 @@
       ${sidePanelCss}
       ${avatarCss}
       ${headerCss}
-
-      /* "+ New Conversation" button glow */
       .agy-button-custom.border.border-border {
         background: ${btnBg} !important;
         border-color: ${mainTheme.borderColor} !important;
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
       }
-
-      /* User Chat Bubble Double-Border Frame & Ornament */
       .agy-user-bubble-frame {
         background: ${bubbleTheme.accentBar ? `linear-gradient(90deg, ${darkAccentHex} 0%, ${darkAccentHex} 3px, rgba(255, 255, 255, 0.10) 3px, rgba(255, 255, 255, 0.08) 100%)` : bubbleTheme.frameBg} !important;
         border-radius: ${bubbleTheme.fixedRadius || (bubbleTheme.isScroll ? '6px' : `${uiRad}px`)} !important;
@@ -2132,7 +2120,6 @@
         color: ${bubbleTheme.textColor} !important;
       }
 
-      /* Double-Border Input Composer */
       .surface-composer {
         background: ${inputOuterBorder} !important;
         border-radius: ${Math.min(20, uiRad + 2)}px !important;

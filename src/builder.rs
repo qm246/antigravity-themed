@@ -73,21 +73,6 @@ pub fn compact_js(src: &str) -> String {
                 i += 2;
                 continue;
             }
-            if ch == '/' && i + 1 < n && chars[i + 1].1 == '*' {
-                let prev_ch = out.chars().last().unwrap_or('\0');
-                if prev_ch != '"' && prev_ch != '\'' {
-                    if let Some(end_rel) = src[byte_idx + 2..].find("*/") {
-                        let end_byte = byte_idx + 2 + end_rel + 2;
-                        let blk = &src[byte_idx..end_byte];
-                        if !blk.contains("_PLACEHOLDER__") {
-                            while i < n && chars[i].0 < end_byte {
-                                i += 1;
-                            }
-                            continue;
-                        }
-                    }
-                }
-            }
             if matches!(ch, ' ' | '\t' | '\r' | '\n') {
                 let was_interp = just_closed_interp;
                 just_closed_interp = false;
@@ -102,6 +87,12 @@ pub fn compact_js(src: &str) -> String {
                 let nxt = if i < n { chars[i].1 } else { '\0' };
                 let tail = if i < n { &src[chars[i].0..] } else { "" };
                 let is_imp = tail.starts_with("!important");
+                // Guard HTML entities (&amp; &lt; &gt; &nbsp; &#...;) so we never drop space after them
+                let is_html_entity = prev == ';'
+                    && out
+                        .rsplit_once('&')
+                        .map(|(_, ent)| ent.len() <= 8 && ent.ends_with(';') && ent[..ent.len() - 1].chars().all(|c| c.is_ascii_alphanumeric() || c == '#'))
+                        .unwrap_or(false);
                 const CSS_AFTER_COLON: &[&str] = &[
                     "none", "auto", "transparent", "solid", "block", "flex", "inline", "grid",
                     "fixed", "relative", "absolute", "hidden", "visible", "pointer", "center",
@@ -126,7 +117,7 @@ pub fn compact_js(src: &str) -> String {
                         && (nxt.is_ascii_digit()
                             || matches!(nxt, '.' | '-' | '#' | '$')
                             || CSS_AFTER_COLON.iter().any(|kw| tail.starts_with(kw))));
-                let drop_prev = matches!(prev, '{' | ';') || (prev == '}' && !was_interp);
+                let drop_prev = prev == '{' || (prev == ';' && !is_html_entity) || (prev == '}' && !was_interp);
                 if is_imp
                     || is_css_val_sep
                     || drop_prev
@@ -639,5 +630,15 @@ mod tests {
         let err = resolve_asset_value(&Value::String("assets/does_not_exist.png".into()), &paths.themes_dir)
             .unwrap_err();
         assert!(err.to_string().contains("Theme asset not found"));
+    }
+
+    #[test]
+    fn compacts_templates_without_eating_mime_or_entities() {
+        let sample = "const html = `<div>Dark Video Studio &amp; Quick Controls</div><input accept=\"image/*,video/*\"><textarea placeholder=\"/* css */\"></textarea>`;\nconst css = `${AR} pre { color: #fff !important; }`;";
+        let out = compact_js(sample);
+        assert!(out.contains("Studio &amp; Quick Controls"), "lost space after &amp;: {out}");
+        assert!(out.contains("accept=\"image/*,video/*\""), "ate HTML after image/*: {out}");
+        assert!(out.contains("<textarea placeholder=\"/* css */\"></textarea>"), "lost textarea: {out}");
+        assert!(out.contains("${AR} pre{"), "lost space after interpolation: {out}");
     }
 }
