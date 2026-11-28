@@ -42,6 +42,7 @@ pub fn compact_js(src: &str) -> String {
     let n = chars.len();
     let mut out = String::with_capacity(src.len());
     let mut tpl_brace_stack: Vec<usize> = Vec::new();
+    let mut just_closed_interp = false;
     let mut i = 0;
 
     while i < n {
@@ -50,18 +51,21 @@ pub fn compact_js(src: &str) -> String {
         // Inside template literal raw text (outside ${...})
         if tpl_brace_stack.last().copied() == Some(0) {
             if ch == '\\' && i + 1 < n {
+                just_closed_interp = false;
                 out.push(ch);
                 out.push(chars[i + 1].1);
                 i += 2;
                 continue;
             }
             if ch == '`' {
+                just_closed_interp = false;
                 tpl_brace_stack.pop();
                 out.push('`');
                 i += 1;
                 continue;
             }
             if ch == '$' && i + 1 < n && chars[i + 1].1 == '{' {
+                just_closed_interp = false;
                 if let Some(top) = tpl_brace_stack.last_mut() {
                     *top = 1;
                 }
@@ -85,6 +89,8 @@ pub fn compact_js(src: &str) -> String {
                 }
             }
             if matches!(ch, ' ' | '\t' | '\r' | '\n') {
+                let was_interp = just_closed_interp;
+                just_closed_interp = false;
                 let mut had_nl = false;
                 while i < n && matches!(chars[i].1, ' ' | '\t' | '\r' | '\n') {
                     if matches!(chars[i].1, '\r' | '\n') {
@@ -120,9 +126,10 @@ pub fn compact_js(src: &str) -> String {
                         && (nxt.is_ascii_digit()
                             || matches!(nxt, '.' | '-' | '#' | '$')
                             || CSS_AFTER_COLON.iter().any(|kw| tail.starts_with(kw))));
+                let drop_prev = matches!(prev, '{' | ';') || (prev == '}' && !was_interp);
                 if is_imp
                     || is_css_val_sep
-                    || matches!(prev, '{' | '}' | ';')
+                    || drop_prev
                     || matches!(nxt, '{' | '}' | ';')
                 {
                     continue;
@@ -133,6 +140,7 @@ pub fn compact_js(src: &str) -> String {
                 out.push(' ');
                 continue;
             }
+            just_closed_interp = false;
             out.push(ch);
             i += 1;
             continue;
@@ -252,6 +260,9 @@ pub fn compact_js(src: &str) -> String {
             if let Some(top) = tpl_brace_stack.last_mut() {
                 if *top > 0 {
                     *top -= 1;
+                    if *top == 0 {
+                        just_closed_interp = true;
+                    }
                 }
             }
             out.push('}');

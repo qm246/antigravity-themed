@@ -27,22 +27,33 @@
     if (!base) {
       return Promise.reject(new Error(`Media server base unavailable for lazy module: ${name}`));
     }
-    const promise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = `${base}/engine/${name}.js?v=${encodeURIComponent(BUILD_VER)}`;
-      s.async = true;
-      s.onload = () => {
-        s.remove();
+    const url = `${base}/engine/${name}.js?v=${encodeURIComponent(BUILD_VER)}`;
+    const promise = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.text();
+      })
+      .then((code) => {
+        (new Function(code))();
         mods[name] = true;
-        resolve(window[globalKey]);
-      };
-      s.onerror = () => {
-        s.remove();
-        delete mods[name];
-        reject(new Error(`Failed to load lazy module: ${name}`));
-      };
-      (document.head || document.documentElement).appendChild(s);
-    });
+        return window[globalKey];
+      })
+      .catch(() => new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        s.onload = () => {
+          s.remove();
+          mods[name] = true;
+          resolve(window[globalKey]);
+        };
+        s.onerror = () => {
+          s.remove();
+          delete mods[name];
+          reject(new Error(`Failed to load lazy module: ${name}`));
+        };
+        (document.head || document.documentElement).appendChild(s);
+      }));
     mods[name] = promise;
     return promise;
   }

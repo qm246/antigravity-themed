@@ -319,23 +319,22 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function syncHidePromo(shell, enabled) {
-    shell.querySelectorAll('[data-agy-promo="1"]').forEach((el) => {
+    document.querySelectorAll('[data-agy-promo="1"]').forEach((el) => {
       if (!enabled) {
         el.style.display = '';
         delete el.dataset.agyPromo;
       }
     });
-    if (!enabled) return;
-    const sb = shell.querySelector('.bg-sidebar');
-    if (!sb) return;
-    const btns = sb.querySelectorAll('button, a');
-    for (let i = 0; i < btns.length; i++) {
-      const b = btns[i];
+    if (!enabled || !document.body) return;
+    const nodes = document.body.querySelectorAll('button, a, [role="button"], [role="menuitem"]');
+    for (let i = 0; i < nodes.length; i++) {
+      const b = nodes[i];
+      if (b.closest('[data-testid="agent-response"], [data-testid="user-message"], #agy-custom-theme-modal-backdrop')) continue;
       if ((b.textContent || '').trim() !== 'Upgrade') continue;
       let row = b.parentElement;
-      for (let d = 0; d < 4 && row && row !== sb; d++) {
+      for (let d = 0; d < 5 && row && row !== document.body; d++) {
         const txt = (row.textContent || '').replace(/\s+/g, ' ').trim();
-        if (/Google\s+AI\s+(Pro|Ultra|Free).*Upgrade/i.test(txt) && !/View\s+Usage/i.test(txt) && txt.length < 64) {
+        if (/Google\s+AI\s+(Pro|Ultra|Free).*Upgrade/i.test(txt) && !/View\s+Usage/i.test(txt) && txt.length < 72) {
           row.dataset.agyPromo = '1';
           row.style.display = 'none';
           break;
