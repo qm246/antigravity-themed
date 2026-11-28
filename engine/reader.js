@@ -318,12 +318,41 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     });
   }
 
+  function syncHidePromo(shell, enabled) {
+    shell.querySelectorAll('[data-agy-promo="1"]').forEach((el) => {
+      if (!enabled) {
+        el.style.display = '';
+        delete el.dataset.agyPromo;
+      }
+    });
+    if (!enabled) return;
+    const sb = shell.querySelector('.bg-sidebar');
+    if (!sb) return;
+    const btns = sb.querySelectorAll('button, a');
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if ((b.textContent || '').trim() !== 'Upgrade') continue;
+      let row = b.parentElement;
+      for (let d = 0; d < 4 && row && row !== sb; d++) {
+        const txt = (row.textContent || '').replace(/\s+/g, ' ').trim();
+        if (/Google\s+AI\s+(Pro|Ultra|Free).*Upgrade/i.test(txt) && !/View\s+Usage/i.test(txt) && txt.length < 64) {
+          row.dataset.agyPromo = '1';
+          row.style.display = 'none';
+          break;
+        }
+        row = row.parentElement;
+      }
+    }
+  }
+
   function syncAll() {
     const shell = findActiveShell();
     const st = getState();
-    if (!shell || (!st.codeTools && !st.convMap)) {
+    if (!shell) return;
+    syncHidePromo(shell, Boolean(st.hidePromo));
+    if (!st.codeTools && !st.convMap) {
       removeConvMap();
-      if (shell) syncCodeBlocks(shell, false);
+      syncCodeBlocks(shell, false);
       return;
     }
     const baseTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
@@ -338,7 +367,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const stEl = document.getElementById(STYLE_ID);
     if (stEl) stEl.remove();
     const shell = findActiveShell();
-    if (shell) syncCodeBlocks(shell, false);
+    if (shell) {
+      syncCodeBlocks(shell, false);
+      syncHidePromo(shell, false);
+    }
   }
 
   window.__AGY_READER_SYNC__ = syncAll;

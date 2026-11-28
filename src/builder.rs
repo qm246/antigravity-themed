@@ -94,11 +94,32 @@ pub fn compact_js(src: &str) -> String {
                 }
                 let prev = out.chars().last().unwrap_or('\0');
                 let nxt = if i < n { chars[i].1 } else { '\0' };
-                let is_imp = i < n && src[chars[i].0..].starts_with("!important");
+                let tail = if i < n { &src[chars[i].0..] } else { "" };
+                let is_imp = tail.starts_with("!important");
+                const CSS_AFTER_COLON: &[&str] = &[
+                    "none", "auto", "transparent", "solid", "block", "flex", "inline", "grid",
+                    "fixed", "relative", "absolute", "hidden", "visible", "pointer", "center",
+                    "cover", "contain", "no-repeat", "rgba(", "rgb(", "linear-", "radial-",
+                    "var(", "calc(", "inset", "bold", "normal", "uppercase", "ellipsis",
+                    "nowrap", "pre", "border-box", "scale(", "translate", "scroll", "smooth",
+                    "opacity", "background", "color", "border", "box-shadow", "transform",
+                    "all", "both", "ease", "polygon(", "url(", "evenodd", "repeat", "column",
+                    "row", "space-between", "stretch", "start", "end", "left", "right", "top",
+                    "bottom", "italic", "underline", "break-word", "anywhere",
+                ];
+                const CSS_AFTER_COMMA: &[&str] = &[
+                    "rgba(", "rgb(", "linear-", "radial-", "transparent", "var(", "calc(",
+                    "opacity", "background", "color", "border", "box-shadow", "transform",
+                    "inset", "none", "auto", "url(",
+                ];
                 let is_css_val_sep = (prev == ','
-                    && (nxt.is_ascii_digit() || matches!(nxt, '.' | '-' | '#' | '$' | '[')))
+                    && (nxt.is_ascii_digit()
+                        || matches!(nxt, '.' | '-' | '#' | '$' | '[')
+                        || CSS_AFTER_COMMA.iter().any(|kw| tail.starts_with(kw))))
                     || (prev == ':'
-                        && (nxt.is_ascii_digit() || matches!(nxt, '.' | '-' | '#' | '$')));
+                        && (nxt.is_ascii_digit()
+                            || matches!(nxt, '.' | '-' | '#' | '$')
+                            || CSS_AFTER_COLON.iter().any(|kw| tail.starts_with(kw))));
                 if is_imp
                     || is_css_val_sep
                     || matches!(prev, '{' | '}' | ';')

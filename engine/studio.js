@@ -603,6 +603,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-convmap-toggle" type="checkbox" ${st.convMap ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Chat Map
               </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ẩn dòng quảng cáo Google AI Pro / Upgrade dưới cùng thanh bên">
+                <input id="agy-hidepromo-toggle" type="checkbox" ${st.hidePromo ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Ẩn nút Upgrade
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
@@ -642,8 +646,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
                 Cỡ chữ
-                <input id="agy-font-scale-slider" type="range" min="85" max="125" step="5" value="${st.fontScale}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <input id="agy-font-scale-slider" type="range" min="85" max="125" step="5" value="${st.fontScale}" style="width: 66px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
                 <strong id="agy-font-scale-val" style="min-width: 34px; color: #e4e4e7;">${st.fontScale}%</strong>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+                Giãn dòng
+                <input id="agy-lh-slider" type="range" min="145" max="180" step="5" value="${st.lineHeight}" style="width: 64px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <strong id="agy-lh-val" style="min-width: 30px; color: #e4e4e7;">${(st.lineHeight / 100).toFixed(2)}</strong>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+                Độ thoáng:
+                <select id="agy-spacing-select" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
+                  <option value="compact" ${st.msgSpacing === 'compact' ? 'selected' : ''}>Gọn</option>
+                  <option value="normal" ${st.msgSpacing === 'normal' ? 'selected' : ''}>Chuẩn</option>
+                  <option value="relaxed" ${st.msgSpacing === 'relaxed' ? 'selected' : ''}>Thoáng</option>
+                </select>
               </label>
             </div>
           </div>
@@ -1063,6 +1080,27 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (convMapToggle) {
       convMapToggle.addEventListener('change', (e) => {
         applyTheme({ convMap: e.target.checked });
+      });
+    }
+    const hidePromoToggle = container.querySelector('#agy-hidepromo-toggle');
+    if (hidePromoToggle) {
+      hidePromoToggle.addEventListener('change', (e) => {
+        applyTheme({ hidePromo: e.target.checked });
+      });
+    }
+    const lhSlider = container.querySelector('#agy-lh-slider');
+    const lhVal = container.querySelector('#agy-lh-val');
+    if (lhSlider) {
+      lhSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (lhVal) lhVal.textContent = (v / 100).toFixed(2);
+        applyTheme({ lineHeight: v }, { debounceSave: true });
+      });
+    }
+    const spacingSel = container.querySelector('#agy-spacing-select');
+    if (spacingSel) {
+      spacingSel.addEventListener('change', (e) => {
+        applyTheme({ msgSpacing: e.target.value });
       });
     }
 
@@ -1667,7 +1705,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1741,7 +1779,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         zenMode: false,
         smoothLoop: false,
         codeTools: true,
-        convMap: true
+        convMap: true,
+        lineHeight: 160,
+        msgSpacing: 'normal',
+        hidePromo: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

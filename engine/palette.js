@@ -89,13 +89,44 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     items.push(
       {
         icon: '◎',
-        title: cur.zenMode ? 'Tắt Zen Reader Mode (Hiện lại Sidebar)' : 'Bật Zen Reader Mode (Mờ Sidebar + Tối sâu)',
+        title: cur.zenMode ? 'Tắt Zen Reader Mode (Hiện lại Sidebar & Header)' : 'Bật Zen Reader Mode (Mờ Sidebar + Header + Tối sâu)',
         meta: '⌃⌥Z',
-        kw: 'zen reader tap trung sidebar doc',
+        kw: 'zen reader tap trung sidebar header doc',
         run: () => {
           const next = !cur.zenMode;
           applyTheme({ zenMode: next });
           showQuickToast(next ? 'Zen Reader: BẬT (⌃⌥Z)' : 'Zen Reader: TẮT');
+        }
+      },
+      {
+        icon: '⊘',
+        title: cur.hidePromo ? 'Hiện lại dòng Google AI Pro / Upgrade' : 'Ẩn dòng Google AI Pro / Upgrade ở Sidebar',
+        meta: cur.hidePromo ? 'Đang ẩn' : 'Đang hiện',
+        kw: 'upgrade promo ai pro an footer sidebar',
+        run: () => {
+          const next = !cur.hidePromo;
+          applyTheme({ hidePromo: next });
+          showQuickToast(next ? 'Đã ẩn dòng Google AI Pro / Upgrade' : 'Đã hiện lại dòng Upgrade');
+        }
+      },
+      {
+        icon: '≡',
+        title: 'Độ thoáng đọc: Thoáng (Relaxed · Giãn dòng 1.70)',
+        meta: cur.msgSpacing === 'relaxed' ? 'Đang dùng' : 'Notion-like',
+        kw: 'typography thoang relaxed gian dong spacing',
+        run: () => {
+          applyTheme({ msgSpacing: 'relaxed', lineHeight: 170 });
+          showQuickToast('Độ thoáng đọc: Thoáng (1.70)');
+        }
+      },
+      {
+        icon: '≡',
+        title: 'Độ thoáng đọc: Chuẩn (Normal · Giãn dòng 1.60)',
+        meta: cur.msgSpacing === 'normal' ? 'Đang dùng' : 'Mặc định',
+        kw: 'typography chuan normal gian dong spacing',
+        run: () => {
+          applyTheme({ msgSpacing: 'normal', lineHeight: 160 });
+          showQuickToast('Độ thoáng đọc: Chuẩn (1.60)');
         }
       },
       {
