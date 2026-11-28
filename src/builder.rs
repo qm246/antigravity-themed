@@ -102,7 +102,9 @@ pub fn compact_js(src: &str) -> String {
                     "opacity", "background", "color", "border", "box-shadow", "transform",
                     "all", "both", "ease", "polygon(", "url(", "evenodd", "repeat", "column",
                     "row", "space-between", "stretch", "start", "end", "left", "right", "top",
-                    "bottom", "italic", "underline", "break-word", "anywhere",
+                    "bottom", "italic", "underline", "break-word", "anywhere", "inherit",
+                    "currentColor", "clamp(", "attr(", "fit-content", "rotate(", "contrast(",
+                    "saturate(", "infinite", "system-ui", "monospace", "sans-serif", "cursive",
                 ];
                 const CSS_AFTER_COMMA: &[&str] = &[
                     "rgba(", "rgb(", "linear-", "radial-", "transparent", "var(", "calc(",
@@ -280,7 +282,10 @@ pub fn compact_js(src: &str) -> String {
                 i += 1;
             }
             let prev = out.chars().last().unwrap_or('\0');
-            if !matches!(prev, '\0' | '\n' | ';' | '{' | ',' | '(' | '[') {
+            if !matches!(
+                prev,
+                '\0' | '\n' | ';' | '{' | ',' | '(' | '[' | ':' | '?' | '=' | '&' | '|' | '.' | '!' | '~' | '<' | '>' | '*' | '%' | '^'
+            ) {
                 out.push('\n');
             }
             continue;

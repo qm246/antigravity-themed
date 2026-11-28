@@ -72,6 +72,29 @@ pub const INSPECT_EXPR: &str = r#"(() => {
 pub const REMOVE_THEME_EXPR: &str =
     "window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__ && window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__();";
 
+pub const SELECTOR_AUDIT_EXPR: &str = r#"(() => {
+    const checks = {
+        shell: '.agy-shell',
+        sidebar: '.bg-sidebar',
+        sidebarNav: '[data-testid="sidebar-navigation-items"]',
+        newChatBtn: '[data-testid="new-conversation-button"]',
+        modelSelector: '[data-testid="model-selector-trigger"]',
+        composer: '.surface-composer',
+        titlebar: '[class*="@container/titlebar"]',
+        mainBody: '[data-main-content-body="true"]',
+    };
+    const missing = [];
+    let matched = 0;
+    const total = Object.keys(checks).length;
+    for (const [name, sel] of Object.entries(checks)) {
+        if (document.querySelector(sel)) matched++;
+        else missing.push(`${name} (${sel})`);
+    }
+    const styleText = document.getElementById('antigravity-custom-theme-active')?.textContent || '';
+    const hidePromoRule = styleText.includes('model-selector-plan-footer');
+    return { matched, total, missing, hidePromoRule };
+})()"#;
+
 /// Zero-dependency HTTP/1.1 GET for local CDP endpoints (`http://127.0.0.1:<port>/json`).
 pub fn fetch_targets(port: u16, timeout: Duration) -> Result<Vec<CdpTarget>> {
     let addr: SocketAddr = ([127, 0, 0, 1], port).into();
@@ -362,6 +385,25 @@ pub fn cleanup_open_pages() -> Result<usize> {
         }
     }
     Ok(cleared)
+}
+
+pub fn audit_selectors() -> Result<Option<(u16, Value)>> {
+    let Some(info) = read_port_info() else {
+        return Ok(None);
+    };
+    let targets = fetch_targets(info.port, Duration::from_millis(2000))?;
+    let pages = filter_antigravity_pages(targets);
+    let Some(page) = pages.first() else {
+        return Ok(None);
+    };
+    let val = evaluate_once(
+        &page.web_socket_debugger_url,
+        SELECTOR_AUDIT_EXPR,
+        true,
+        false,
+        Duration::from_secs(3),
+    )?;
+    Ok(Some((info.port, val)))
 }
 
 #[cfg(test)]

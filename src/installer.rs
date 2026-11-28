@@ -1,5 +1,5 @@
 use crate::builder::{build_payload, BuildOptions};
-use crate::cdp::{cleanup_open_pages, fetch_targets, filter_antigravity_pages};
+use crate::cdp::{audit_selectors, cleanup_open_pages, fetch_targets, filter_antigravity_pages};
 use crate::paths::{read_port_info, resolve_daemon_exe, resolve_port_file, AppPaths};
 use crate::sys::{is_pid_alive, process_memory_stats, spawn_detached, terminate_pid};
 use crate::Result;
@@ -305,7 +305,7 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
         }
     }
 
-    // 4. CDP status
+    // 4. CDP status & live UI selector drift check
     match read_port_info() {
         Some(info) => {
             let pages = fetch_targets(info.port, Duration::from_millis(1200))
@@ -313,6 +313,30 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
                 .map(|v| v.len())
                 .unwrap_or(0);
             println!("[OK] Antigravity CDP: port {} active ({} page(s))", info.port, pages);
+            if pages > 0 {
+                if let Ok(Some((_, audit))) = audit_selectors() {
+                    let matched = audit.get("matched").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let total = audit.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let missing: Vec<&str> = audit
+                        .get("missing")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| arr.iter().filter_map(|x| x.as_str()).collect())
+                        .unwrap_or_default();
+                    let promo_css = audit.get("hidePromoRule").and_then(|v| v.as_bool()).unwrap_or(false);
+                    if missing.is_empty() && total > 0 {
+                        println!(
+                            "[OK] UI Selectors: {matched}/{total} core Antigravity anchors matched (0 drift{})",
+                            if promo_css { ", AI Pro promo CSS hidden" } else { "" }
+                        );
+                    } else {
+                        healthy = false;
+                        println!(
+                            "[WARN] UI Selector drift ({matched}/{total}): missing {}",
+                            missing.join(", ")
+                        );
+                    }
+                }
+            }
         }
         None => {
             println!("[INFO] Antigravity CDP: not active (launch via Antigravity Themed.app)");
