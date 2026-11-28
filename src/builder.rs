@@ -23,29 +23,241 @@ const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
 const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js"];
 
-/// Strips indentation, blank lines, and pure `//` comment lines to cut parse/payload size safely.
+fn is_js_ident(ch: char) -> bool {
+    ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
+}
+
+fn ends_with_js_keyword(out: &str, kw: &str) -> bool {
+    let trimmed = out.trim_end_matches(|c| c == ' ' || c == '\t');
+    let Some(prefix) = trimmed.strip_suffix(kw) else {
+        return false;
+    };
+    !prefix.chars().last().map(is_js_ident).unwrap_or(false)
+}
+
+/// Safe UTF-8 JS & template-literal compactor: strips comments & redundant whitespace while preserving
+/// strings, regexes, ASI boundaries, placeholders, and HTML/CSS semantics.
 pub fn compact_js(src: &str) -> String {
+    let chars: Vec<(usize, char)> = src.char_indices().collect();
+    let n = chars.len();
     let mut out = String::with_capacity(src.len());
-    for line in src.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
+    let mut tpl_brace_stack: Vec<usize> = Vec::new();
+    let mut i = 0;
+
+    while i < n {
+        let (byte_idx, ch) = chars[i];
+
+        // Inside template literal raw text (outside ${...})
+        if tpl_brace_stack.last().copied() == Some(0) {
+            if ch == '\\' && i + 1 < n {
+                out.push(ch);
+                out.push(chars[i + 1].1);
+                i += 2;
+                continue;
+            }
+            if ch == '`' {
+                tpl_brace_stack.pop();
+                out.push('`');
+                i += 1;
+                continue;
+            }
+            if ch == '$' && i + 1 < n && chars[i + 1].1 == '{' {
+                if let Some(top) = tpl_brace_stack.last_mut() {
+                    *top = 1;
+                }
+                out.push_str("${");
+                i += 2;
+                continue;
+            }
+            if ch == '/' && i + 1 < n && chars[i + 1].1 == '*' {
+                let prev_ch = out.chars().last().unwrap_or('\0');
+                if prev_ch != '"' && prev_ch != '\'' {
+                    if let Some(end_rel) = src[byte_idx + 2..].find("*/") {
+                        let end_byte = byte_idx + 2 + end_rel + 2;
+                        let blk = &src[byte_idx..end_byte];
+                        if !blk.contains("_PLACEHOLDER__") {
+                            while i < n && chars[i].0 < end_byte {
+                                i += 1;
+                            }
+                            continue;
+                        }
+                    }
+                }
+            }
+            if matches!(ch, ' ' | '\t' | '\r' | '\n') {
+                let mut had_nl = false;
+                while i < n && matches!(chars[i].1, ' ' | '\t' | '\r' | '\n') {
+                    if matches!(chars[i].1, '\r' | '\n') {
+                        had_nl = true;
+                    }
+                    i += 1;
+                }
+                let prev = out.chars().last().unwrap_or('\0');
+                let nxt = if i < n { chars[i].1 } else { '\0' };
+                let is_imp = i < n && src[chars[i].0..].starts_with("!important");
+                if is_imp || matches!(prev, '{' | '}' | ';') || matches!(nxt, '{' | '}' | ';') {
+                    continue;
+                }
+                if had_nl && (prev == '`' || nxt == '`') {
+                    continue;
+                }
+                out.push(' ');
+                continue;
+            }
+            out.push(ch);
+            i += 1;
             continue;
         }
-        if trimmed == "//"
-            || trimmed.starts_with("// ")
-            || trimmed.starts_with("//=")
-            || trimmed.starts_with("//-")
-            || (trimmed.starts_with("/*")
-                && trimmed.ends_with("*/")
-                && !trimmed.contains("__THEMES_PLACEHOLDER__")
-                && !trimmed.contains("__BOOT_ASSETS_PLACEHOLDER__")
-                && !trimmed.contains("__BUILD_VER_PLACEHOLDER__"))
-        {
+
+        // Normal JS code (or inside ${...} expression)
+        if ch == '"' || ch == '\'' {
+            let q = ch;
+            out.push(ch);
+            i += 1;
+            while i < n {
+                let c = chars[i].1;
+                out.push(c);
+                if c == '\\' && i + 1 < n {
+                    i += 1;
+                    out.push(chars[i].1);
+                } else if c == q {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
             continue;
         }
-        out.push_str(trimmed);
-        out.push('\n');
+        if ch == '`' {
+            tpl_brace_stack.push(0);
+            out.push('`');
+            i += 1;
+            continue;
+        }
+        if ch == '/' && i + 1 < n && chars[i + 1].1 == '/' {
+            while i < n && chars[i].1 != '\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if ch == '/' && i + 1 < n && chars[i + 1].1 == '*' {
+            if let Some(end_rel) = src[byte_idx + 2..].find("*/") {
+                let end_byte = byte_idx + 2 + end_rel + 2;
+                let blk = &src[byte_idx..end_byte];
+                if blk.contains("_PLACEHOLDER__") {
+                    out.push_str(blk);
+                }
+                while i < n && chars[i].0 < end_byte {
+                    i += 1;
+                }
+                continue;
+            }
+        }
+        if ch == '/' {
+            let prev_ch = out
+                .trim_end_matches(|c| c == ' ' || c == '\t')
+                .chars()
+                .last()
+                .unwrap_or('\0');
+            let is_rx = matches!(
+                prev_ch,
+                '\0' | '('
+                    | '['
+                    | '{'
+                    | ','
+                    | ';'
+                    | ':'
+                    | '='
+                    | '!'
+                    | '&'
+                    | '|'
+                    | '?'
+                    | '+'
+                    | '-'
+                    | '*'
+                    | '%'
+                    | '^'
+                    | '~'
+                    | '<'
+                    | '>'
+                    | '\n'
+            ) || ["return", "case", "typeof", "in", "of", "throw", "else", "do"]
+                .iter()
+                .any(|kw| ends_with_js_keyword(&out, kw));
+            if is_rx {
+                out.push('/');
+                i += 1;
+                let mut in_cc = false;
+                while i < n {
+                    let c = chars[i].1;
+                    out.push(c);
+                    if c == '\\' && i + 1 < n {
+                        i += 1;
+                        out.push(chars[i].1);
+                    } else if c == '[' {
+                        in_cc = true;
+                    } else if c == ']' {
+                        in_cc = false;
+                    } else if c == '/' && !in_cc {
+                        i += 1;
+                        break;
+                    } else if c == '\n' {
+                        break;
+                    }
+                    i += 1;
+                }
+                continue;
+            }
+        }
+        if ch == '{' {
+            if let Some(top) = tpl_brace_stack.last_mut() {
+                if *top > 0 {
+                    *top += 1;
+                }
+            }
+            out.push('{');
+            i += 1;
+            continue;
+        }
+        if ch == '}' {
+            if let Some(top) = tpl_brace_stack.last_mut() {
+                if *top > 0 {
+                    *top -= 1;
+                }
+            }
+            out.push('}');
+            i += 1;
+            continue;
+        }
+        if ch == ' ' || ch == '\t' {
+            while i < n && (chars[i].1 == ' ' || chars[i].1 == '\t') {
+                i += 1;
+            }
+            let prev = out.chars().last().unwrap_or('\0');
+            let nxt = if i < n { chars[i].1 } else { '\0' };
+            let need_space = (is_js_ident(prev) && (is_js_ident(nxt) || nxt == '/'))
+                || (prev == '+' && nxt == '+')
+                || (prev == '-' && nxt == '-')
+                || (prev == '/' && nxt == '/');
+            if need_space {
+                out.push(' ');
+            }
+            continue;
+        }
+        if ch == '\r' || ch == '\n' {
+            while i < n && matches!(chars[i].1, ' ' | '\t' | '\r' | '\n') {
+                i += 1;
+            }
+            let prev = out.chars().last().unwrap_or('\0');
+            if !matches!(prev, '\0' | '\n' | ';' | '{' | ',' | '(' | '[') {
+                out.push('\n');
+            }
+            continue;
+        }
+        out.push(ch);
+        i += 1;
     }
+
     out
 }
 

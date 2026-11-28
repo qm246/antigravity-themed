@@ -481,8 +481,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
                 Zoom
-                <input id="agy-zoom-slider" type="range" min="100" max="130" value="${st.bgZoom}" style="width: 84px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <input id="agy-zoom-slider" type="range" min="100" max="130" value="${st.bgZoom}" style="width: 74px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
                 <strong id="agy-zoom-val" style="min-width: 34px; color: #e4e4e7;">${st.bgZoom}%</strong>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+                Tương phản
+                <input id="agy-vcon-slider" type="range" min="80" max="130" value="${st.videoContrast}" style="width: 68px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <strong id="agy-vcon-val" style="min-width: 34px; color: #e4e4e7;">${st.videoContrast}%</strong>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+                Bão hòa
+                <input id="agy-vsat-slider" type="range" min="50" max="130" value="${st.videoSaturate}" style="width: 68px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <strong id="agy-vsat-val" style="min-width: 34px; color: #e4e4e7;">${st.videoSaturate}%</strong>
               </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -559,6 +569,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 ${[20, 30, 40, 50].map((v) => `<option value="${v}" ${st.batteryThreshold === v ? 'selected' : ''}>${v}%</option>`).join('')}
               </select>
               <span style="font-size: 11px; color: #94a3b8;">${escapeHtml(batBadgeText)}</span>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự tạm dừng video sau 1.5s khi bạn chuyển sang ứng dụng khác (Burp, VS Code...)">
+                <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Tạm dừng khi mất focus
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
@@ -677,10 +691,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
-              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                   <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Boot Intro + Voice
+                  Boot Intro (Endfield)
+                </label>
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #a1a1aa; cursor: pointer;" title="Âm click synth cực nhỏ khi chạy Endfield Tactical (không có giọng nói)">
+                  <input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                  Âm click nhỏ
+                </label>
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #a1a1aa;">
+                  Operator:
+                  <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" />
                 </label>
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                   <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
@@ -706,6 +728,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   Replay Vẽ Nền
                 </button>
               </div>
+            </div>
+            <div style="font-size: 11px; color: #71717a; display: flex; flex-wrap: wrap; gap: 10px;">
+              <span>Phím tắt:</span>
+              <code>⌘⇧B</code><span>Focus</span>
+              <code>⌃⌥P</code><span>Pause/Play</span>
+              <code>⌃⌥]</code><span>Next Video</span>
+              <code>⌃⌥↑/↓</code><span>Dim ±5%</span>
             </div>
 
             <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
@@ -834,6 +863,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const vconSlider = container.querySelector('#agy-vcon-slider');
+    const vconVal = container.querySelector('#agy-vcon-val');
+    if (vconSlider) {
+      vconSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (vconVal) vconVal.textContent = v + '%';
+        applyTheme({ videoContrast: v }, { debounceSave: true });
+      });
+    }
+
+    const vsatSlider = container.querySelector('#agy-vsat-slider');
+    const vsatVal = container.querySelector('#agy-vsat-val');
+    if (vsatSlider) {
+      vsatSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (vsatVal) vsatVal.textContent = v + '%';
+        applyTheme({ videoSaturate: v }, { debounceSave: true });
+      });
+    }
+
     container.querySelectorAll('.agy-focal-dot').forEach((dot) => {
       dot.addEventListener('click', () => {
         const pos = dot.dataset.pos || 'center center';
@@ -949,6 +998,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (Number.isFinite(v)) applyTheme({ batteryThreshold: v });
         renderThemePanels(container);
+      });
+    }
+
+    const pauseBlurToggle = container.querySelector('#agy-pause-blur-toggle');
+    if (pauseBlurToggle) {
+      pauseBlurToggle.addEventListener('change', (e) => {
+        applyTheme({ pauseOnBlur: e.target.checked });
       });
     }
 
@@ -1189,6 +1245,20 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (bootToggle) {
       bootToggle.addEventListener('change', (e) => {
         applyTheme({ bootIntro: e.target.checked });
+      });
+    }
+    const bootSfxToggle = container.querySelector('#agy-boot-sfx-toggle');
+    if (bootSfxToggle) {
+      bootSfxToggle.addEventListener('change', (e) => {
+        applyTheme({ bootSfx: e.target.checked });
+      });
+    }
+    const bootOpInput = container.querySelector('#agy-boot-op-input');
+    if (bootOpInput) {
+      bootOpInput.addEventListener('change', (e) => {
+        const op = String(e.target.value || '').trim().toUpperCase().slice(0, 20) || 'MINH';
+        e.target.value = op;
+        applyTheme({ bootOperator: op });
       });
     }
     const sketchToggle = container.querySelector('#agy-sketch-toggle');
@@ -1524,7 +1594,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1585,7 +1655,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         playlistShuffle: false,
         chatWidth: 'default',
         fontScale: 100,
-        customCss: ''
+        customCss: '',
+        bootOperator: 'MINH',
+        bootSfx: true,
+        pauseOnBlur: true,
+        videoContrast: 100,
+        videoSaturate: 100
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

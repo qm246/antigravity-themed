@@ -3,7 +3,10 @@ use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget}
 use crate::config::{append_log, read_config, save_config_merge};
 use crate::media::{generate_auth_token, scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
-use crate::sys::{is_pid_alive, register_shutdown_flag, trim_working_set};
+use crate::sys::{
+    is_pid_alive, register_shutdown_flag, register_wake_flag, sleep_interruptible,
+    trim_working_set,
+};
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
 use serde_json::{json, Value};
@@ -19,6 +22,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 const DEFAULT_MEDIA_PORT: u16 = 47821;
 static SHUTDOWN: AtomicBool = AtomicBool::new(false);
+static WAKE_BURST: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone)]
 pub struct DaemonOptions {
@@ -457,7 +461,9 @@ fn close_all_sessions(sessions: &SessionMap) {
 
 pub fn run(opts: DaemonOptions) -> Result<()> {
     SHUTDOWN.store(false, Ordering::SeqCst);
+    WAKE_BURST.store(false, Ordering::SeqCst);
     register_shutdown_flag(&SHUTDOWN);
+    register_wake_flag(&WAKE_BURST);
 
     let Some(_pid_guard) = acquire_pid_lock(&opts.paths, opts.echo_stdout)? else {
         return Ok(());
@@ -501,10 +507,23 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         file_stamp(&engine_dir.join("reveal.js")),
     ];
     let mut last_scan = Instant::now() - Duration::from_secs(10);
+    let mut sprint_until: Option<Instant> = None;
+    let mut sprint_attached = false;
 
     trim_working_set();
 
     while !SHUTDOWN.load(Ordering::Relaxed) {
+        if WAKE_BURST.swap(false, Ordering::SeqCst) {
+            sprint_until = Some(Instant::now() + Duration::from_secs(8));
+            sprint_attached = false;
+            last_scan = Instant::now() - Duration::from_secs(10);
+        }
+        let in_sprint = sprint_until.map(|t| Instant::now() < t).unwrap_or(false);
+        if !in_sprint {
+            sprint_until = None;
+            sprint_attached = false;
+        }
+
         if opts.watch_themes {
             let cur_themes = file_stamp(&paths.themes_json);
             let cur_engine = file_stamp(&paths.engine_js);
@@ -562,17 +581,31 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             }
         }
 
-        if last_scan.elapsed() >= Duration::from_millis(1500) {
+        let scan_interval_ms = if in_sprint { 35 } else { 1500 };
+        if last_scan.elapsed() >= Duration::from_millis(scan_interval_ms) {
             last_scan = Instant::now();
             if let Some(info) = read_port_info() {
-                if last_port.is_some() && last_port != Some(info.port) {
+                let port_changed = last_port != Some(info.port);
+                if last_port.is_some() && port_changed {
                     close_all_sessions(&sessions);
                 }
                 last_port = Some(info.port);
 
-                if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
+                let fetch_timeout = if in_sprint {
+                    Duration::from_millis(400)
+                } else {
+                    Duration::from_millis(1800)
+                };
+                if let Ok(targets) = fetch_targets(info.port, fetch_timeout) {
                     let pages = filter_antigravity_pages(targets);
                     let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
+
+                    if pages.is_empty() && (port_changed || sessions.lock().unwrap().is_empty()) {
+                        if sprint_until.is_none() {
+                            sprint_until = Some(Instant::now() + Duration::from_secs(5));
+                            sprint_attached = false;
+                        }
+                    }
 
                     {
                         let mut map = sessions.lock().unwrap();
@@ -588,6 +621,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                         }
                     }
 
+                    let had_pages = !pages.is_empty();
                     for page in pages {
                         spawn_session(
                             page,
@@ -600,6 +634,16 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                             opts.echo_stdout,
                         );
                     }
+                    if in_sprint && had_pages && !sprint_attached {
+                        sprint_attached = true;
+                        let cap = Instant::now() + Duration::from_millis(1200);
+                        if sprint_until.map(|t| t > cap).unwrap_or(false) {
+                            sprint_until = Some(cap);
+                        }
+                    }
+                } else if port_changed && sprint_until.is_none() {
+                    sprint_until = Some(Instant::now() + Duration::from_secs(5));
+                    sprint_attached = false;
                 }
             } else if last_port.is_some() {
                 close_all_sessions(&sessions);
@@ -608,8 +652,15 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             }
         }
 
-        let sleep_ms = if opts.watch_themes { 250 } else { 1000 };
-        thread::sleep(Duration::from_millis(sleep_ms));
+        let still_sprint = sprint_until.map(|t| Instant::now() < t).unwrap_or(false);
+        let sleep_ms = if still_sprint {
+            35
+        } else if opts.watch_themes {
+            250
+        } else {
+            1000
+        };
+        sleep_interruptible(Duration::from_millis(sleep_ms));
     }
 
     append_log(&paths.log_file, "Shutting down Rust daemon.", opts.echo_stdout);

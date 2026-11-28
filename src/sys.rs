@@ -11,6 +11,63 @@ pub struct MemoryStats {
 }
 
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
+static WAKE_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
+
+pub fn register_wake_flag(flag: &'static AtomicBool) {
+    let _ = WAKE_FLAG.set(flag);
+
+    #[cfg(unix)]
+    unsafe {
+        extern "C" {
+            fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
+        }
+        extern "C" fn wake_handler(_sig: i32) {
+            if let Some(f) = WAKE_FLAG.get() {
+                f.store(true, Ordering::SeqCst);
+            }
+        }
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))]
+        const SIGUSR1: i32 = 30;
+        #[cfg(not(any(
+            target_os = "macos",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        )))]
+        const SIGUSR1: i32 = 10;
+        signal(SIGUSR1, wake_handler);
+    }
+}
+
+/// Sleeps for up to `dur`, returning early on Unix if a signal (e.g. SIGUSR1) arrives.
+#[cfg(unix)]
+pub fn sleep_interruptible(dur: std::time::Duration) {
+    #[repr(C)]
+    struct Timespec {
+        tv_sec: isize,
+        tv_nsec: isize,
+    }
+    extern "C" {
+        fn nanosleep(req: *const Timespec, rem: *mut Timespec) -> i32;
+    }
+    let ts = Timespec {
+        tv_sec: dur.as_secs() as isize,
+        tv_nsec: dur.subsec_nanos() as isize,
+    };
+    unsafe {
+        let _ = nanosleep(&ts, std::ptr::null_mut());
+    }
+}
+
+#[cfg(not(unix))]
+pub fn sleep_interruptible(dur: std::time::Duration) {
+    std::thread::sleep(dur);
+}
 
 pub fn register_shutdown_flag(flag: &'static AtomicBool) {
     let _ = SHUTDOWN_FLAG.set(flag);
