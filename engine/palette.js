@@ -30,6 +30,8 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   const PALETTES = [
     ['obsidian_ash', 'Obsidian Ash', 'Đen than & viền bạc mảnh tối giản'],
     ['gothic_mist', 'Gothic Mist', 'Sương mù lạnh & ánh trăng xám thép'],
+    ['storm_indigo', 'Storm Indigo', 'Bão đêm chàm lạnh — hợp Night Sky / mưa'],
+    ['amber_dusk', 'Amber Dusk', 'Hoàng hôn trầm cổ điển — dịu mắt đọc đêm'],
     ['crimson_noir', 'Crimson Noir', 'Đen tuyền pha nhấn đỏ ruby trầm'],
     ['abyssal_pitch', 'Abyssal Pitch', 'Siêu tối OLED đen sâu, giảm chói'],
     ['emerald_term', 'Emerald Terminal', 'Than tối kèm nhấn xanh terminal dịu'],
@@ -39,18 +41,28 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
 
   const COMBOS = [
     {
-      label: 'Combo: Stealth Obsidian',
-      hint: 'Obsidian Ash · Dim 62%',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Obsidian Stealth', inputStyle: 'pitch_stealth', dimming: 62, vignette: 40, aiCardOpacity: 84, glowIntensity: 15, videoSpeed: 0.75, uiRadius: 10 }
+      label: 'Combo: Frosted Obsidian',
+      hint: 'Obsidian Ash · Specular Rim · Dim 60%',
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 60, vignette: 44, aiCardOpacity: 84, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
-      label: 'Combo: Mist Pines / Castle',
-      hint: 'Gothic Mist · Dim 58%',
+      label: 'Combo: Storm Night Sky',
+      hint: 'Storm Indigo · Midnight Ink · Dim 56%',
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 56, vignette: 46, aiCardOpacity: 84, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
+    },
+    {
+      label: 'Combo: Mist Pines',
+      hint: 'Gothic Mist · Smoked Glass · Dim 58%',
       cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 58, vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
     },
     {
+      label: 'Combo: Amber Study Night',
+      hint: 'Amber Dusk · Frosted Obsidian · Dim 62%',
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 62, vignette: 50, aiCardOpacity: 86, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
+    },
+    {
       label: 'Combo: Tactical Crimson',
-      hint: 'Crimson Noir · Dim 64%',
+      hint: 'Crimson Noir · Tactical · Dim 64%',
       cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 64, vignette: 48, aiCardOpacity: 85, glowIntensity: 25, videoSpeed: 0.85, uiRadius: 8 }
     },
     {

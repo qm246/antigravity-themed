@@ -34,24 +34,29 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
   const PALETTE_META = {
     'auto': { label: 'Theo Preset gốc', desc: 'Giữ màu sidebar & viền của preset nền hiện tại', swatch: '#64748b' },
-    'obsidian_ash': { label: 'Obsidian Ash', desc: 'Đen than & viền bạc mảnh tối giản', swatch: '#94a3b8' },
-    'gothic_mist': { label: 'Gothic Mist', desc: 'Sương mù lạnh & ánh trăng xám thép (hợp lâu đài/mưa)', swatch: '#64748b' },
-    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền pha nhấn đỏ ruby tối kiểu Gothic', swatch: '#b91c1c' },
-    'abyssal_pitch': { label: 'Abyssal Pitch', desc: 'Siêu tối gần OLED đen sâu, giảm chói tối đa', swatch: '#3f3f46' },
-    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối kèm nhấn xanh terminal dịu mắt', swatch: '#10b981' },
+    'obsidian_ash': { label: 'Obsidian Ash', desc: 'Đen than & viền bạc mảnh tối giản', swatch: '#cbd5e1' },
+    'gothic_mist': { label: 'Gothic Mist', desc: 'Sương mù lạnh & ánh trăng xám thép (hợp rừng thông/mưa)', swatch: '#94a3b8' },
+    'storm_indigo': { label: 'Storm Indigo', desc: 'Bão đêm chàm lạnh sâu — cực hợp Night Sky 4K & mưa đêm', swatch: '#818cf8' },
+    'amber_dusk': { label: 'Amber Dusk', desc: 'Hoàng hôn trầm cổ điển — ấm mắt khi đọc code khuya', swatch: '#d4a373' },
+    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền pha nhấn đỏ ruby tối kiểu Gothic / Red Team', swatch: '#dc2626' },
+    'abyssal_pitch': { label: 'Abyssal Pitch', desc: 'Siêu tối gần OLED đen sâu, giảm chói tối đa', swatch: '#52525b' },
+    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối kèm nhấn xanh terminal dịu mắt', swatch: '#34d399' },
     'adaptive': { label: 'Auto-Video Accent', desc: 'Tự lấy tông màu trầm hài hòa từ khung hình video', swatch: '#94a3b8' },
     'custom': { label: 'Màu tự chọn', desc: 'Phối màu nhấn tùy chỉnh từ Color Picker', swatch: '#94a3b8' }
   };
 
   const BUBBLE_DESC = {
     'Obsidian Stealth': 'Đen lì tối giản • 0 glow, viền hairline bạc mảnh',
-    'Gothic Fog': 'Sương mù lạnh & viền thép xám • Hợp video Gothic/Mưa',
+    'Gothic Fog': 'Sương mù lạnh & viền thép xám • Hợp video Rừng thông / Mưa',
     'Crimson Noir': 'Đen tuyền pha ánh đỏ ruby kín đáo • Gothic / Red Team',
     'Smoked Glass': 'Kính khói bán trong suốt xuyên sương mù • Bóng chữ sắc nét',
-    'Tactical Terminal': 'Bo góc sắc 6px + thanh nhấn trái đồng bộ bảng màu Dark'
+    'Tactical Terminal': 'Bo góc sắc 6px + thanh nhấn trái đồng bộ bảng màu Dark',
+    'Frosted Obsidian': 'Kính tối cao cấp có vạch phản xạ đỉnh 1px sáng sắc nét',
+    'Midnight Ink': 'Mực đêm sâu pha viền chàm dịu • Siêu hợp Night Sky 4K'
   };
 
   const INPUT_META = {
+    'obsidian_glass': { label: 'Obsidian Specular Rim', desc: 'Kính tối đồng bộ Obsidian Craft với vạch sáng phản xạ đỉnh 1px & focus glow' },
     'pitch_stealth': { label: 'Pitch Stealth (Focus Reveal)', desc: 'Chìm tối hoàn toàn vào đáy màn hình, chỉ sáng viền dịu khi gõ' },
     'smoked_float': { label: 'Smoked Float (Kính khói nổi)', desc: 'Kính tối xuyên video với bóng đổ chiều sâu 3D, 0 live blur' },
     'gothic_slate': { label: 'Gothic Slate Double Border', desc: 'Viền kép kim loại xám thép / bạc xỉn sang trọng, không sticker' },
@@ -92,9 +97,24 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
   const BUILTIN_COMBOS = [
     {
+      id: 'frosted_obsidian',
+      label: '✧ Frosted Obsidian',
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', vignette: 44, aiCardOpacity: 84, glowIntensity: 18, videoSpeed: 0.75, dimming: 60, uiRadius: 10, zebraTables: true }
+    },
+    {
+      id: 'storm_night',
+      label: '🌌 Storm Night Sky',
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', vignette: 46, aiCardOpacity: 84, glowIntensity: 24, videoSpeed: 0.85, dimming: 56, uiRadius: 10, zebraTables: true }
+    },
+    {
       id: 'dark_video_pro',
-      label: '⚡ Gothic Video Pro',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Gothic Fog', inputStyle: 'pitch_stealth', vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, dimming: 58, uiRadius: 11, zebraTables: true }
+      label: '⚡ Mist Pines Pro',
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, dimming: 58, uiRadius: 11, zebraTables: true }
+    },
+    {
+      id: 'amber_study',
+      label: '🕯 Amber Study Night',
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', vignette: 50, aiCardOpacity: 86, glowIntensity: 16, videoSpeed: 0.75, dimming: 62, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'crimson_redteam',
@@ -254,21 +274,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             100% { opacity: 1; transform: scale(1) translateY(0); }
           }
           #agy-custom-theme-modal-dialog {
+            --agy-st-accent: #94a3b8;
             animation: agyStudioPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 30px 84px rgba(0, 0, 0, 0.92) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 84px rgba(0, 0, 0, 0.92) !important;
           }
-          #agy-theme-modal-body::-webkit-scrollbar { width: 6px; }
-          #agy-theme-modal-body::-webkit-scrollbar-track { background: transparent; }
-          #agy-theme-modal-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
-          #agy-theme-modal-body::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.30); }
+          #agy-theme-modal-body::-webkit-scrollbar,
+          #agy-theme-scroll-container::-webkit-scrollbar { width: 6px; }
+          #agy-theme-modal-body::-webkit-scrollbar-track,
+          #agy-theme-scroll-container::-webkit-scrollbar-track { background: transparent; }
+          #agy-theme-modal-body::-webkit-scrollbar-thumb,
+          #agy-theme-scroll-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+          #agy-theme-modal-body::-webkit-scrollbar-thumb:hover,
+          #agy-theme-scroll-container::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.30); }
           #agy-custom-theme-modal-dialog input[type="checkbox"] {
             -webkit-appearance: none;
             appearance: none;
             position: relative;
-            width: 28px;
-            height: 16px;
+            width: 30px;
+            height: 17px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.13);
+            background: rgba(255, 255, 255, 0.12);
             border: 1px solid rgba(255, 255, 255, 0.16);
             cursor: pointer;
             flex-shrink: 0;
@@ -277,8 +302,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           #agy-custom-theme-modal-dialog input[type="checkbox"]::after {
             content: "";
             position: absolute;
-            top: 1.5px;
-            left: 1.5px;
+            top: 2px;
+            left: 2px;
             width: 11px;
             height: 11px;
             border-radius: 50%;
@@ -287,12 +312,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
           }
           #agy-custom-theme-modal-dialog input[type="checkbox"]:checked {
-            background: rgba(148, 163, 184, 0.42);
-            border-color: rgba(248, 250, 252, 0.42);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            background: var(--agy-st-accent);
+            border-color: rgba(255, 255, 255, 0.38);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
           }
           #agy-custom-theme-modal-dialog input[type="checkbox"]:checked::after {
-            transform: translateX(12px);
+            transform: translateX(13px);
             background: #ffffff;
           }
           #agy-custom-theme-modal-dialog input[type="range"] {
@@ -311,13 +336,96 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             height: 13px;
             border-radius: 50%;
             background: #f8fafc;
-            border: 1.5px solid rgba(15, 23, 42, 0.55);
+            border: 1.5px solid var(--agy-st-accent);
             box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.22);
             transition: transform 0.14s ease, box-shadow 0.14s ease;
           }
           #agy-custom-theme-modal-dialog input[type="range"]::-webkit-slider-thumb:hover {
-            transform: scale(1.16);
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.78), 0 0 0 3px rgba(255, 255, 255, 0.14);
+            transform: scale(1.18);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.78), 0 0 0 3px rgba(255, 255, 255, 0.16);
+          }
+          .agy-st-tabs {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 8px 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(6, 9, 15, 0.84);
+            flex-shrink: 0;
+          }
+          .agy-st-tab {
+            padding: 6px 13px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+          }
+          .agy-st-tab:hover {
+            color: #f1f5f9;
+            background: rgba(255, 255, 255, 0.05);
+          }
+          .agy-st-tab.active {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.10);
+            border-color: rgba(255, 255, 255, 0.16);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 var(--agy-st-accent);
+          }
+          .agy-st-card {
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            background: rgba(10, 13, 21, 0.78);
+            border-radius: 13px;
+            padding: 15px 18px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            margin-bottom: 16px;
+          }
+          .agy-st-sec-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #f8fafc;
+            letter-spacing: -0.01em;
+            margin-bottom: 2px;
+          }
+          .agy-st-sec-sub {
+            font-size: 11.5px;
+            color: #94a3b8;
+            margin-bottom: 12px;
+          }
+          .agy-st-tile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 8px;
+          }
+          .agy-st-tile {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            cursor: pointer;
+            transition: border-color 0.15s ease, background 0.15s ease;
+          }
+          .agy-st-tile:hover {
+            border-color: rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.06);
+          }
+          .agy-st-kbd {
+            display: inline-block;
+            padding: 1.5px 6px;
+            border-radius: 5px;
+            font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+            font-size: 11px;
+            color: #f8fafc;
+            background: rgba(15, 20, 32, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-bottom-width: 2px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
           }
           #agy-custom-theme-modal-dialog .agy-bubble-card,
           #agy-custom-theme-modal-dialog .agy-input-card,
@@ -335,15 +443,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             filter: brightness(1.12);
           }
         </style>
-        <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif;">
-          <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(22, 16, 14, 0.85);">
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Custom Theme Studio</span>
-              <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
+        <div id="agy-custom-theme-modal-dialog" style="background: rgba(8, 11, 18, 0.97); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; width: 100%; max-width: 920px; height: 87vh; max-height: 870px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92); font-family: system-ui, -apple-system, sans-serif;">
+          <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 15px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(11, 15, 24, 0.92);">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+              <span style="font-size: 16px; font-weight: 600; color: #f8fafc; letter-spacing: -0.2px;">Custom Theme Studio</span>
+              <span id="agy-custom-theme-badge" style="font-size: 11px; padding: 2px 9px; border-radius: 9999px; background: rgba(148, 163, 184, 0.16); color: #cbd5e1; font-weight: 500; border: 1px solid rgba(148, 163, 184, 0.28);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
+              <span id="agy-studio-active-pill" style="font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 310px;"></span>
             </div>
-            <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
           </div>
-          <div id="agy-theme-modal-body" style="flex: 1; overflow-y: auto; height: 100%;"></div>
+          <div id="agy-theme-modal-body" style="flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0;"></div>
         </div>
       `;
 
@@ -415,6 +524,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     function composerPreviewStyle(key, activeBubbleTh) {
+      if (key === 'obsidian_glass') {
+        return { outerBg: `linear-gradient(180deg, rgba(255,255,255,0.32) 0%, ${mainTheme.borderColor || 'rgba(148,163,184,0.22)'} 18%, rgba(255,255,255,0.06) 100%)`, outerPad: '1.5px', innerBg: 'linear-gradient(165deg, rgba(10,14,23,0.88), rgba(5,7,13,0.95))', shadow: '0 10px 26px rgba(0,0,0,0.78)', showSticker: false };
+      }
       if (key === 'pitch_stealth') {
         return { outerBg: 'rgba(255,255,255,0.10)', outerPad: '1px', innerBg: 'linear-gradient(160deg, rgba(7,9,14,0.92), rgba(4,6,10,0.96))', shadow: '0 4px 14px rgba(0,0,0,0.65)', showSticker: false };
       }
@@ -477,131 +589,176 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       : '🔋 Tự bảo vệ pin khi rút sạc';
     const curCustomHex = /^#[0-9a-fA-F]{6}$/.test(st.customAccentHex || '') ? st.customAccentHex : (mainTheme.primary || '#94a3b8');
     const savedProfileList = Array.isArray(st.savedProfiles) ? st.savedProfiles : [];
+    const activeTab = window.__AGY_STUDIO_TAB__ || 'media';
+    const dlgEl = document.getElementById('agy-custom-theme-modal-dialog');
+    if (dlgEl) dlgEl.style.setProperty('--agy-st-accent', mainTheme.primary || '#94a3b8');
+    const pillStatusEl = document.getElementById('agy-studio-active-pill');
+    if (pillStatusEl) {
+      const palLbl = (PALETTE_META[st.uiPalette] && PALETTE_META[st.uiPalette].label) || st.uiPalette;
+      const vidItem = getMediaLibrary('video').find((v) => isSameMediaUrl(v.url, st.customVideo));
+      const mediaLbl = st.wpMode === 'video' ? (vidItem ? vidItem.name : (st.customVideo ? deriveMediaName(st.customVideo, 'Video') : st.themeName)) : st.themeName;
+      pillStatusEl.textContent = `· ${palLbl} · ${mediaLbl}`;
+    }
+    const curBubbleObj = getBubbleObj(st.bubbleName);
+    const curCompPv = composerPreviewStyle(st.inputStyle, curBubbleObj);
+    const previewOuterBg = curBubbleObj.accentBar
+      ? `linear-gradient(90deg, ${mainTheme.primary} 0%, ${mainTheme.primary} 3px, rgba(255,255,255,0.10) 3px, rgba(255,255,255,0.08) 100%)`
+      : curBubbleObj.frameBg;
+    const previewRad = curBubbleObj.fixedRadius || `${st.uiRadius || 10}px`;
 
     container.innerHTML = `
-      <div id="agy-theme-scroll-container" style="padding: 20px 28px 48px 28px; max-width: 880px; margin: 0 auto; overflow-y: auto; height: 100%; color: #f4f4f5;">
-        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${cardIdleBg}; border-radius: 12px; padding: 15px 18px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <div>
-              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Dark Video Studio &amp; Quick Controls</div>
-              <div style="font-size: 12px; color: #a1a1aa;">Tinh chỉnh nền động, khung hình, độ tối đọc code, bảng màu Dark và bảo vệ pin (0 live blur · 120fps).</div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-              <button id="agy-focus-mode-btn" type="button" title="Ẩn/hiện nhanh nền sang đen trơn (Phím tắt: Cmd+Shift+B)" style="padding: 5px 10px; border-radius: 8px; background: ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.16)'}; color: ${st.focusMode ? '#090b10' : '#e4e4e7'}; font-size: 12px; font-weight: ${st.focusMode ? '600' : '500'}; cursor: pointer; white-space: nowrap;">
-                ${st.focusMode ? '● Focus Mode: ON' : 'Focus Mode (⌘⇧B)'}
-              </button>
-              <button id="agy-reset-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Reset
-              </button>
-            </div>
-          </div>
+      <div id="agy-studio-tabs" class="agy-st-tabs">
+        <button type="button" class="agy-st-tab${activeTab === 'media' ? ' active' : ''}" data-tab="media">🎬 Nền &amp; Video</button>
+        <button type="button" class="agy-st-tab${activeTab === 'style' ? ' active' : ''}" data-tab="style">🎨 Màu &amp; Khung</button>
+        <button type="button" class="agy-st-tab${activeTab === 'ux' ? ' active' : ''}" data-tab="ux">✨ Trải nghiệm</button>
+        <button type="button" class="agy-st-tab${activeTab === 'adv' ? ' active' : ''}" data-tab="adv">⌘ Nâng cao</button>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 6px;">
+          <button id="agy-focus-mode-btn" type="button" title="Ẩn/hiện nhanh nền sang đen trơn (⌘⇧B)" style="padding: 4.5px 10px; border-radius: 8px; background: ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.15)'}; color: ${st.focusMode ? '#090b10' : '#e4e4e7'}; font-size: 11.5px; font-weight: ${st.focusMode ? '600' : '500'}; cursor: pointer; white-space: nowrap;">
+            ${st.focusMode ? '● Focus: ON' : 'Focus (⌘⇧B)'}
+          </button>
+          <button id="agy-reset-btn" type="button" style="padding: 4.5px 9px; border-radius: 8px; background: rgba(239, 68, 68, 0.13); border: 1px solid rgba(239, 68, 68, 0.34); color: #fca5a5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+            Reset
+          </button>
+        </div>
+      </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Backdrop
-              </label>
-              <div style="display: inline-flex; border-radius: 8px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.32);">
-                <button id="agy-mode-image" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Ảnh tĩnh</button>
-                <button id="agy-mode-video" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Video động</button>
+      <div id="agy-theme-scroll-container" style="padding: 18px 26px 40px 26px; overflow-y: auto; flex: 1; color: #f4f4f5;">
+
+        <div class="agy-tab-pane" data-pane="media" style="display: ${activeTab === 'media' ? 'block' : 'none'};">
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <div class="agy-st-sec-title">Dark Video Studio &amp; Quick Controls</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Quản lý hình nền động 4K, căn khung, màu video và tự xoay vòng thư viện (0 live blur · 120fps).</div>
               </div>
-              <label style="padding: 4.5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                + Chọn Ảnh / Video
-                <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
-              </label>
-              <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <span style="font-size: 11.5px; color: #a1a1aa;">Tốc độ:</span>
-              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.32);">
-                ${speedChoices.map((spd, idx) => {
-                  const active = Math.abs((st.videoSpeed || 1) - spd) < 0.05;
-                  return `<button type="button" class="agy-speed-btn" data-speed="${spd}" style="padding: 3.5px 8px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? 'border-left: 1px solid rgba(255,255,255,0.10);' : ''} background: ${active ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${active ? '#ffffff' : '#a1a1aa'}; font-weight: ${active ? '600' : '400'};">${spd}×</button>`;
-                }).join('')}
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #e4e4e7; cursor: pointer;">
+                  <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} />
+                  Backdrop
+                </label>
+                <div style="display: inline-flex; border-radius: 8px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.34);">
+                  <button id="agy-mode-image" type="button" style="padding: 4.5px 11px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Ảnh tĩnh</button>
+                  <button id="agy-mode-video" type="button" style="padding: 4.5px 11px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Video động</button>
+                </div>
+                <label style="padding: 4.5px 11px; border-radius: 8px; background: rgba(255, 255, 255, 0.09); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">
+                  + Chọn Ảnh / Video
+                  <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
+                </label>
+                <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
               </div>
-              <button id="agy-video-pause-btn" type="button" title="Tạm dừng / phát tiếp video nền (tiết kiệm pin)" style="padding: 4px 9px; border-radius: 7px; background: ${st.videoPaused ? 'rgba(251,191,36,0.16)' : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.videoPaused ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.14)'}; color: ${st.videoPaused ? '#fde68a' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
-                ${st.videoPaused ? '▶ Tiếp tục' : '⏸ Dừng'}
-              </button>
             </div>
-          </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px 14px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Dim nền</span><strong id="agy-dim-val" style="color: #e4e4e7;">${st.dimming}%</strong></span>
-              <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 100%; cursor: pointer; accent-color: #ffffff; height: 4px;" />
-            </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Vignette 4 góc</span><strong id="agy-vig-val" style="color: #e4e4e7;">${st.vignette}%</strong></span>
-              <input id="agy-vig-slider" type="range" min="0" max="85" value="${st.vignette}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-            </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Độ đậm AI Card</span><strong id="agy-aiop-val" style="color: #e4e4e7;">${st.aiCardOpacity}%</strong></span>
-              <input id="agy-aiop-slider" type="range" min="30" max="95" value="${st.aiCardOpacity}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-            </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Cường độ Glow</span><strong id="agy-glow-val" style="color: #e4e4e7;">${st.glowIntensity}%</strong></span>
-              <input id="agy-glow-slider" type="range" min="0" max="100" value="${st.glowIntensity}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-            </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Bo góc UI</span><strong id="agy-uirad-val" style="color: #e4e4e7;">${st.uiRadius}px</strong></span>
-              <input id="agy-uirad-slider" type="range" min="6" max="18" value="${st.uiRadius}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-            </label>
-            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #a1a1aa;">
-              <span style="display: flex; justify-content: space-between;"><span>Blur kính (ảnh tĩnh)</span><strong id="agy-blur-val" style="color: #e4e4e7;">${st.glassBlur}px</strong></span>
-              <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-            </label>
-          </div>
-
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">Căn khung 9 hướng:</span>
-                <div style="display: grid; grid-template-columns: repeat(3, 14px); gap: 3px; padding: 4px; border-radius: 7px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12);">
-                  ${FOCAL_POINTS.map(([pos, lbl]) => {
-                    const active = (st.bgPos === 'auto' && pos === 'center center') || st.bgPos === pos;
-                    return `<button type="button" class="agy-focal-dot" data-pos="${pos}" title="${lbl}" style="width: 14px; height: 14px; border-radius: 3px; border: 1px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.22)'}; background: ${active ? mainTheme.primary : 'rgba(255,255,255,0.08)'}; cursor: pointer; padding: 0;"></button>`;
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 11.5px; color: #94a3b8;">Tốc độ:</span>
+                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.34);">
+                  ${speedChoices.map((spd, idx) => {
+                    const active = Math.abs((st.videoSpeed || 1) - spd) < 0.05;
+                    return `<button type="button" class="agy-speed-btn" data-speed="${spd}" style="padding: 3.5px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? 'border-left: 1px solid rgba(255,255,255,0.10);' : ''} background: ${active ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${active ? '#ffffff' : '#a1a1aa'}; font-weight: ${active ? '600' : '400'};">${spd}×</button>`;
                   }).join('')}
                 </div>
+                <button id="agy-video-pause-btn" type="button" title="Tạm dừng / phát tiếp video nền (⌃⌥P)" style="padding: 4px 10px; border-radius: 7px; background: ${st.videoPaused ? 'rgba(251,191,36,0.16)' : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.videoPaused ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.14)'}; color: ${st.videoPaused ? '#fde68a' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
+                  ${st.videoPaused ? '▶ Tiếp tục' : '⏸ Dừng'}
+                </button>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Pha mờ nhẹ ở 0.4s cuối video để che điểm giật khi lặp về 0:00">
+                  <input id="agy-smoothloop-toggle" type="checkbox" ${st.smoothLoop ? 'checked' : ''} />
+                  Smooth Loop
+                </label>
               </div>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Zoom
-                <input id="agy-zoom-slider" type="range" min="100" max="130" value="${st.bgZoom}" style="width: 74px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <strong id="agy-zoom-val" style="min-width: 34px; color: #e4e4e7;">${st.bgZoom}%</strong>
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Tương phản
-                <input id="agy-vcon-slider" type="range" min="80" max="130" value="${st.videoContrast}" style="width: 68px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <strong id="agy-vcon-val" style="min-width: 34px; color: #e4e4e7;">${st.videoContrast}%</strong>
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Bão hòa
-                <input id="agy-vsat-slider" type="range" min="50" max="130" value="${st.videoSaturate}" style="width: 68px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <strong id="agy-vsat-val" style="min-width: 34px; color: #e4e4e7;">${st.videoSaturate}%</strong>
-              </label>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nhớ bảng màu, độ tối, Vignette &amp; tốc độ riêng cho từng video">
+                  <input id="agy-autoprofile-toggle" type="checkbox" ${st.autoMediaProfile ? 'checked' : ''} />
+                  Nhớ theo Video
+                </label>
+                <button id="agy-save-media-profile-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.08)'}; border: 1px solid ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.38)' : 'rgba(255,255,255,0.16)'}; color: ${hasCurrentMediaProfile ? '#6ee7b7' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
+                  ${hasCurrentMediaProfile ? '★ Cập nhật Profile nền' : '☆ Lưu Profile nền'}
+                </button>
+              </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nhớ bảng màu, độ tối, Vignette & tốc độ riêng cho từng ảnh/video khi bạn chuyển đổi">
-                <input id="agy-autoprofile-toggle" type="checkbox" ${st.autoMediaProfile ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Nhớ theo từng Video
-              </label>
-              <button id="agy-save-media-profile-btn" type="button" style="padding: 3.5px 9px; border-radius: 7px; background: ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.08)'}; border: 1px solid ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.38)' : 'rgba(255,255,255,0.16)'}; color: ${hasCurrentMediaProfile ? '#6ee7b7' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
-                ${hasCurrentMediaProfile ? '★ Cập nhật Profile nền này' : '☆ Lưu Profile nền này'}
-              </button>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 7px;">
+                  <span style="font-size: 11.5px; color: #94a3b8;">Khung 9 hướng:</span>
+                  <div style="display: grid; grid-template-columns: repeat(3, 14px); gap: 3px; padding: 4px; border-radius: 7px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.12);">
+                    ${FOCAL_POINTS.map(([pos, lbl]) => {
+                      const active = (st.bgPos === 'auto' && pos === 'center center') || st.bgPos === pos;
+                      return `<button type="button" class="agy-focal-dot" data-pos="${pos}" title="${lbl}" style="width: 14px; height: 14px; border-radius: 3px; border: 1px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.22)'}; background: ${active ? mainTheme.primary : 'rgba(255,255,255,0.08)'}; cursor: pointer; padding: 0;"></button>`;
+                    }).join('')}
+                  </div>
+                </div>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Zoom <input id="agy-zoom-slider" type="range" min="100" max="130" value="${st.bgZoom}" style="width: 72px;" />
+                  <strong id="agy-zoom-val" style="min-width: 34px; color: #e4e4e7;">${st.bgZoom}%</strong>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Tương phản <input id="agy-vcon-slider" type="range" min="80" max="130" value="${st.videoContrast}" style="width: 66px;" />
+                  <strong id="agy-vcon-val" style="min-width: 34px; color: #e4e4e7;">${st.videoContrast}%</strong>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Bão hòa <input id="agy-vsat-slider" type="range" min="50" max="130" value="${st.videoSaturate}" style="width: 66px;" />
+                  <strong id="agy-vsat-val" style="min-width: 34px; color: #e4e4e7;">${st.videoSaturate}%</strong>
+                </label>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
+                  <input id="agy-playlist-toggle" type="checkbox" ${st.playlistEnabled ? 'checked' : ''} />
+                  Auto-Rotate
+                </label>
+                <select id="agy-playlist-interval" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 6px; font-size: 11.5px; cursor: pointer;">
+                  ${PLAYLIST_INTERVALS.map(([m, lbl]) => `<option value="${m}" ${st.playlistIntervalMin === m ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
+                </select>
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #94a3b8; cursor: pointer;">
+                  <input id="agy-playlist-shuffle" type="checkbox" ${st.playlistShuffle ? 'checked' : ''} />
+                  Shuffle
+                </label>
+                <button id="agy-playlist-next-btn" type="button" title="Chuyển ngay sang video tiếp theo (⌃⌥])" style="padding: 3.5px 9px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11px; cursor: pointer;">⏭ Next</button>
+              </div>
             </div>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
+          <div id="agy-presets-section"></div>
+        </div>
+
+        <div class="agy-tab-pane" data-pane="style" style="display: ${activeTab === 'style' ? 'block' : 'none'};">
+          <div id="agy-studio-live-preview" class="agy-st-card" style="position: relative; overflow: hidden; background: radial-gradient(ellipse 70% 90% at 50% 0%, ${mainTheme.glow || 'rgba(148,163,184,0.18)'} 0%, rgba(5,7,12,0.96) 72%); border-color: ${mainTheme.borderColor}; padding: 14px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${mainTheme.primary};">Live Obsidian Stage Preview</span>
+              <span style="font-size: 11px; color: #94a3b8; font-family: 'SF Mono', ui-monospace, monospace;">Dim ${st.dimming}% · Vig ${st.vignette}% · Radius ${st.uiRadius}px</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 9px;">
+              <div style="display: flex; justify-content: flex-end;">
+                <div style="padding: ${curBubbleObj.accentBar ? '1px 1px 1px 3px' : '1.2px'}; border-radius: ${previewRad}; background: ${previewOuterBg}; box-shadow: 0 4px 16px rgba(0,0,0,0.5);">
+                  <div style="padding: 6px 12px; border-radius: calc(${previewRad} - 1px); background: ${curBubbleObj.bg}; border: ${curBubbleObj.innerBorder || '1px solid rgba(255,255,255,0.08)'}; color: ${curBubbleObj.textColor}; font-size: 12px;">
+                    Kiểm tra lỗ hổng SQLi trên endpoint /api/search?q=
+                  </div>
+                </div>
+              </div>
+              <div style="padding: 10px 13px; border-radius: ${st.uiRadius}px; background: ${mainTheme.aiCardBg || 'rgba(9,12,20,0.80)'}; border: 1px solid ${mainTheme.aiCardBorder || 'rgba(255,255,255,0.12)'}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.11), 0 8px 24px rgba(0,0,0,0.45);">
+                <div style="border-left: 2.5px solid ${mainTheme.primary}; padding-left: 8px; font-size: 12.5px; font-weight: 600; color: #f8fafc; margin-bottom: 5px;">Phân tích nhanh</div>
+                <div style="font-size: 11.5px; color: #cbd5e1; line-height: 1.5;">Tham số <code style="background: rgba(5,8,14,0.85); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 0.5px 5px; color: #e2e8f0; font-family: 'SF Mono', ui-monospace, monospace;">q</code> nối trực tiếp vào chuỗi truy vấn — cần dùng Prepared Statement.</div>
+              </div>
+              <div style="padding: ${curCompPv.outerPad}; border-radius: ${Math.min(18, (st.uiRadius || 10) + 2)}px; background: ${curCompPv.outerBg}; box-shadow: ${curCompPv.shadow};">
+                <div style="padding: 7px 12px; border-radius: ${Math.min(16, (st.uiRadius || 10) + 1)}px; background: ${curCompPv.innerBg}; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #94a3b8;">
+                  <span>Nhập câu hỏi, @ để đính kèm file...</span>
+                  <span style="color: ${mainTheme.primary}; font-weight: 600;">Send →</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
               <div>
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Bảng màu giao diện Dark (Sidebar · Header · AI Card · Code)</span>
+                <div class="agy-st-sec-title">Bảng màu Dark (Sidebar · Header · AI Card · Accent)</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Đổi tông màu toàn ứng dụng tức thì (7 tông tối + Auto-Video + Color Picker).</div>
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-                <label title="Tự chọn mã màu nhấn tùy ý" style="display: inline-flex; align-items: center; gap: 6px; padding: 3.5px 9px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer;">
-                  <input id="agy-accent-picker" type="color" value="${curCustomHex}" style="width: 16px; height: 16px; border: none; background: transparent; padding: 0; cursor: pointer;" />
-                  <span id="agy-accent-hex-label">${curCustomHex}</span>
+                <label title="Tự chọn mã màu nhấn tùy ý" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer;">
+                  <input id="agy-accent-picker" type="color" value="${curCustomHex}" style="width: 15px; height: 15px; border: none; background: transparent; padding: 0; cursor: pointer;" />
+                  <span id="agy-accent-hex-label" style="font-family: 'SF Mono', ui-monospace, monospace;">${curCustomHex}</span>
                 </label>
-                <button id="agy-sample-accent-btn" type="button" title="Lấy mẫu màu chủ đạo trầm từ khung hình video hiện tại" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                <button id="agy-sample-accent-btn" type="button" title="Lấy mẫu màu chủ đạo trầm từ khung hình video hiện tại" style="padding: 4.5px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
                   🎨 Lấy màu từ Video
                 </button>
               </div>
@@ -610,308 +767,284 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               ${UI_PALETTE_KEYS.map((key) => {
                 const pal = PALETTE_META[key] || { label: key, desc: '', swatch: '#94a3b8' };
                 const isSel = st.uiPalette === key;
-                const dotColor = key === 'adaptive'
-                  ? (st.adaptiveHex || '#94a3b8')
-                  : (key === 'custom' ? curCustomHex : pal.swatch);
+                const dotColor = key === 'adaptive' ? (st.adaptiveHex || '#94a3b8') : (key === 'custom' ? curCustomHex : pal.swatch);
                 return `
-                  <button type="button" class="agy-palette-chip" data-palette="${key}" title="${escapeHtml(pal.desc)}" style="display: inline-flex; align-items: center; gap: 6px; padding: 4.5px 10px; border-radius: 9999px; cursor: pointer; font-size: 11.5px; font-weight: ${isSel ? '600' : '400'}; border: ${isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.14)'}; background: ${isSel ? cardActiveBg : 'rgba(0,0,0,0.34)'}; color: ${isSel ? '#ffffff' : '#d4d4d8'};">
+                  <button type="button" class="agy-palette-chip" data-palette="${key}" title="${escapeHtml(pal.desc)}" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9999px; cursor: pointer; font-size: 11.5px; font-weight: ${isSel ? '600' : '400'}; border: ${isSel ? '1.5px solid #f8fafc' : '1px solid rgba(255,255,255,0.14)'}; background: ${isSel ? cardActiveBg : 'rgba(0,0,0,0.34)'}; color: ${isSel ? '#ffffff' : '#d4d4d8'};">
                     <span style="width: 9px; height: 9px; border-radius: 50%; background: ${dotColor}; border: 1px solid rgba(255,255,255,0.35); flex-shrink: 0;"></span>
                     <span>${escapeHtml(pal.label)}</span>
                   </button>
                 `;
               }).join('')}
             </div>
-          </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-              <span style="font-size: 12px; font-weight: 600; color: #e4e4e7;">Bộ Preset nhanh &amp; Preset cá nhân</span>
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <input id="agy-new-profile-name" type="text" placeholder="Tên preset (vd: Castle Night)..." maxlength="28" style="width: 175px; padding: 4px 8px; border-radius: 7px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11.5px;" />
-                <button id="agy-save-profile-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090b10; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">+ Lưu Preset</button>
+            <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span style="font-size: 12px; font-weight: 600; color: #e4e4e7;">Combo phối sẵn &amp; Preset cá nhân</span>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <input id="agy-new-profile-name" type="text" placeholder="Tên preset mới..." maxlength="28" style="width: 170px; padding: 4px 8px; border-radius: 7px; background: rgba(0,0,0,0.40); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11.5px;" />
+                  <button id="agy-save-profile-btn" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: ${mainTheme.primary}; color: #090b10; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">+ Lưu Preset</button>
+                </div>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                ${BUILTIN_COMBOS.map((cb) => `
+                  <button type="button" class="agy-combo-btn" data-combo="${cb.id}" style="padding: 4.5px 10px; border-radius: 8px; background: rgba(148,163,184,0.13); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 11.5px; font-weight: 500; cursor: pointer;">${escapeHtml(cb.label)}</button>
+                `).join('')}
+                ${savedProfileList.map((prof) => `
+                  <span style="display: inline-flex; align-items: center; border-radius: 8px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); overflow: hidden;">
+                    <button type="button" class="agy-user-profile-btn" data-pid="${escapeHtml(prof.id)}" style="padding: 4.5px 9px; background: transparent; border: none; color: #f1f5f9; font-size: 11.5px; cursor: pointer;">★ ${escapeHtml(prof.name)}</button>
+                    <button type="button" class="agy-user-profile-del" data-pid="${escapeHtml(prof.id)}" title="Xóa preset" style="padding: 4.5px 6px; background: transparent; border: none; border-left: 1px solid rgba(255,255,255,0.10); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
+                  </span>
+                `).join('')}
               </div>
             </div>
-            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-              ${BUILTIN_COMBOS.map((cb) => `
-                <button type="button" class="agy-combo-btn" data-combo="${cb.id}" style="padding: 4px 10px; border-radius: 8px; background: rgba(148,163,184,0.14); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 11.5px; font-weight: 500; cursor: pointer;">${escapeHtml(cb.label)}</button>
-              `).join('')}
-              ${savedProfileList.map((prof) => `
-                <span style="display: inline-flex; align-items: center; border-radius: 8px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); overflow: hidden;">
-                  <button type="button" class="agy-user-profile-btn" data-pid="${escapeHtml(prof.id)}" style="padding: 4px 9px; background: transparent; border: none; color: #f1f5f9; font-size: 11.5px; cursor: pointer;">★ ${escapeHtml(prof.name)}</button>
-                  <button type="button" class="agy-user-profile-del" data-pid="${escapeHtml(prof.id)}" title="Xóa preset" style="padding: 4px 6px; background: transparent; border: none; border-left: 1px solid rgba(255,255,255,0.10); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
-                </span>
-              `).join('')}
-            </div>
-          </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-bat-saver-toggle" type="checkbox" ${st.batterySaver ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Tự dừng video khi pin ≤
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Dim nền</span><strong id="agy-dim-val" style="color: #f8fafc;">${st.dimming}%</strong></span>
+                <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 100%;" />
               </label>
-              <select id="agy-bat-thresh" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2px 6px; font-size: 11.5px; cursor: pointer;">
-                ${[20, 30, 40, 50].map((v) => `<option value="${v}" ${st.batteryThreshold === v ? 'selected' : ''}>${v}%</option>`).join('')}
-              </select>
-              <span style="font-size: 11px; color: #94a3b8;">${escapeHtml(batBadgeText)}</span>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự tạm dừng video sau 1.5s khi bạn chuyển sang ứng dụng khác (Burp, VS Code...)">
-                <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Tạm dừng khi mất focus
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Vignette 4 góc</span><strong id="agy-vig-val" style="color: #f8fafc;">${st.vignette}%</strong></span>
+                <input id="agy-vig-slider" type="range" min="0" max="85" value="${st.vignette}" style="width: 100%;" />
               </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự động cộng +8% độ tối &amp; giảm -10% bão hòa video từ 22:00 đến 06:00">
-                <input id="agy-nightdim-toggle" type="checkbox" ${st.nightDim ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Dịu mắt đêm (22h–6h)
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Độ đậm AI Card</span><strong id="agy-aiop-val" style="color: #f8fafc;">${st.aiCardOpacity}%</strong></span>
+                <input id="agy-aiop-slider" type="range" min="30" max="95" value="${st.aiCardOpacity}" style="width: 100%;" />
               </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Viền khung nhập chat sáng thở nhẹ theo màu nhấn khi AI đang xử lý">
-                <input id="agy-thinking-toggle" type="checkbox" ${st.thinkingGlow ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Viền thở AI chạy
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Cường độ Glow</span><strong id="agy-glow-val" style="color: #f8fafc;">${st.glowIntensity}%</strong></span>
+                <input id="agy-glow-slider" type="range" min="0" max="100" value="${st.glowIntensity}" style="width: 100%;" />
               </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nén video nặng &gt; 15 MB về 1080p bằng Apple VideoToolbox khi tải lên">
-                <input id="agy-autoopt-toggle" type="checkbox" ${st.autoOptUpload ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Tự nén Video &gt;15MB
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Bo góc UI</span><strong id="agy-uirad-val" style="color: #f8fafc;">${st.uiRadius}px</strong></span>
+                <input id="agy-uirad-slider" type="range" min="6" max="18" value="${st.uiRadius}" style="width: 100%;" />
               </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Làm nút Custom theme ở thanh bên hòa màu tối, chỉ sáng màu khi rê chuột vào">
-                <input id="agy-stealth-toggle" type="checkbox" ${st.stealthTrigger ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Nút ✨ Stealth
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thu mờ thanh bên và tăng +15% độ tối để tập trung đọc/code (⌃⌥Z)">
-                <input id="agy-zen-toggle" type="checkbox" ${st.zenMode ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Zen Reader (⌃⌥Z)
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Pha mờ nhẹ ở 0.4s cuối video để che điểm giật khi lặp lại về 0:00">
-                <input id="agy-smoothloop-toggle" type="checkbox" ${st.smoothLoop ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Smooth Loop
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thêm nút Wrap &amp; Thu gọn/Mở rộng trên khối code dài">
-                <input id="agy-codetools-toggle" type="checkbox" ${st.codeTools ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Code Fold/Wrap
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Thanh chấm điều hướng nhảy nhanh giữa các câu hỏi ở mép phải (hiện khi ≥ 3 tin nhắn)">
-                <input id="agy-convmap-toggle" type="checkbox" ${st.convMap ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Chat Map
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ẩn dòng quảng cáo Google AI Pro / Upgrade trong menu chọn Model">
-                <input id="agy-hidepromo-toggle" type="checkbox" ${st.hidePromo ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Ẩn nút Upgrade
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự làm dịu nền tối và giảm nhẹ tốc độ video khi đang gõ trong ô prompt">
-                <input id="agy-autocalm-toggle" type="checkbox" ${st.autoCalm ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Auto-Calm khi gõ
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ánh sáng viền kính 1px, mép cuộn mờ mềm, chỉ tiến độ đọc &amp; nhấn tinh tế Heading">
-                <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Obsidian Craft
-              </label>
-            </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Font Code:
-                <select id="agy-code-font-select" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
-                  ${Object.entries(FONT_LABELS).map(([k, lbl]) => `<option value="${k}" ${st.codeFont === k ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
-                </select>
-              </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-zebra-toggle" type="checkbox" ${st.zebraTables ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Zebra Table
+              <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
+                <span style="display: flex; justify-content: space-between;"><span>Blur kính (ảnh tĩnh)</span><strong id="agy-blur-val" style="color: #f8fafc;">${st.glassBlur}px</strong></span>
+                <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 100%;" />
               </label>
             </div>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-playlist-toggle" type="checkbox" ${st.playlistEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Auto-Rotate Video
-              </label>
-              <select id="agy-playlist-interval" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2px 6px; font-size: 11.5px; cursor: pointer;">
-                ${PLAYLIST_INTERVALS.map(([m, lbl]) => `<option value="${m}" ${st.playlistIntervalMin === m ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
-              </select>
-              <label style="display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: #a1a1aa; cursor: pointer;">
-                <input id="agy-playlist-shuffle" type="checkbox" ${st.playlistShuffle ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Shuffle
-              </label>
-              <button id="agy-playlist-next-btn" type="button" title="Chuyển ngay sang video tiếp theo trong thư viện" style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11px; cursor: pointer;">⏭ Next</button>
+          <div style="margin-bottom: 22px;">
+            <div class="agy-st-sec-title" style="font-size: 14.5px;">User Chat Bubble</div>
+            <div class="agy-st-sec-sub">Khung tin nhắn người dùng tối màu sắc nét (${DARK_BUBBLE_KEYS.length} mẫu Dark + ${THEME_KEYS.length} mẫu Classic).</div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
+              ${DARK_BUBBLE_KEYS.map((name) => renderBubbleCard(name, DARK_BUBBLES[name])).join('')}
             </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
+              ${THEME_KEYS.map((name) => renderBubbleCard(name, THEMES[name])).join('')}
+            </div>
+          </div>
+
+          <div style="margin-bottom: 10px;">
+            <div class="agy-st-sec-title" style="font-size: 14.5px;">Composer Style</div>
+            <div class="agy-st-sec-sub">Khung nhập prompt đồng bộ Obsidian Craft (${darkInputEntries.length} mẫu Dark + ${classicInputEntries.length} mẫu Classic).</div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
+              ${darkInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
+              ${classicInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="agy-tab-pane" data-pane="ux" style="display: ${activeTab === 'ux' ? 'block' : 'none'};">
+          <div class="agy-st-card">
+            <div class="agy-st-sec-title">Đọc văn bản &amp; Hiển thị Code</div>
+            <div class="agy-st-sec-sub">Tối ưu bố cục cột chat, font monospace và độ thoáng khi đọc tài liệu dài.</div>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                 Khung đọc:
-                <select id="agy-chat-width-select" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
+                <select id="agy-chat-width-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; cursor: pointer;">
                   ${Object.entries(CHAT_WIDTH_LABELS).map(([k, lbl]) => `<option value="${k}" ${st.chatWidth === k ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
                 </select>
               </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Cỡ chữ
-                <input id="agy-font-scale-slider" type="range" min="85" max="125" step="5" value="${st.fontScale}" style="width: 66px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <strong id="agy-font-scale-val" style="min-width: 34px; color: #e4e4e7;">${st.fontScale}%</strong>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Font Code:
+                <select id="agy-code-font-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; cursor: pointer;">
+                  ${Object.entries(FONT_LABELS).map(([k, lbl]) => `<option value="${k}" ${st.codeFont === k ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
+                </select>
               </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
-                Giãn dòng
-                <input id="agy-lh-slider" type="range" min="145" max="180" step="5" value="${st.lineHeight}" style="width: 64px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <strong id="agy-lh-val" style="min-width: 30px; color: #e4e4e7;">${(st.lineHeight / 100).toFixed(2)}</strong>
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a1a1aa;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                 Độ thoáng:
-                <select id="agy-spacing-select" style="background: rgba(0,0,0,0.42); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
+                <select id="agy-spacing-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; cursor: pointer;">
                   <option value="compact" ${st.msgSpacing === 'compact' ? 'selected' : ''}>Gọn</option>
                   <option value="normal" ${st.msgSpacing === 'normal' ? 'selected' : ''}>Chuẩn</option>
                   <option value="relaxed" ${st.msgSpacing === 'relaxed' ? 'selected' : ''}>Thoáng</option>
                 </select>
               </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Cỡ chữ <input id="agy-font-scale-slider" type="range" min="85" max="125" step="5" value="${st.fontScale}" style="width: 72px;" />
+                <strong id="agy-font-scale-val" style="min-width: 34px; color: #f8fafc;">${st.fontScale}%</strong>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Giãn dòng <input id="agy-lh-slider" type="range" min="145" max="180" step="5" value="${st.lineHeight}" style="width: 72px;" />
+                <strong id="agy-lh-val" style="min-width: 30px; color: #f8fafc;">${(st.lineHeight / 100).toFixed(2)}</strong>
+              </label>
             </div>
           </div>
-        </div>
 
-        <div style="margin-bottom: 24px;">
-          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 3px;">User Chat Bubble</div>
-          <div style="font-size: 12px; color: #a1a1aa; margin-bottom: 12px;">Phối khung tin nhắn người dùng độc lập — nhóm Dark Video tắt glow chói &amp; họa tiết rườm rà.</div>
-          <div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #94a3b8; margin-bottom: 8px;">Dark Video Styles (${DARK_BUBBLE_KEYS.length})</div>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 14px;">
-            ${DARK_BUBBLE_KEYS.map((name) => renderBubbleCard(name, DARK_BUBBLES[name])).join('')}
+          <div class="agy-st-card">
+            <div class="agy-st-sec-title">Thẩm mỹ thông minh &amp; Bảo vệ Pin</div>
+            <div class="agy-st-sec-sub">Công tắc gọn 1 chạm — mọi tính năng đều chạy nhẹ 120fps.</div>
+            <div class="agy-st-tile-grid">
+              <label class="agy-st-tile" title="Ánh sáng viền kính 1px, mép cuộn mờ mềm, thanh tiến độ đọc &amp; Lightbox ảnh">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Obsidian Craft</div><div style="font-size: 10.5px; color: #94a3b8;">Viền kính, fade cuộn, thanh đọc &amp; lightbox</div></div>
+                <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Tự dịu nền tối và giảm nhẹ tốc độ video khi đang gõ prompt">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Auto-Calm khi gõ</div><div style="font-size: 10.5px; color: #94a3b8;">Hãm nhẹ video &amp; dịu tối lúc nhập prompt</div></div>
+                <input id="agy-autocalm-toggle" type="checkbox" ${st.autoCalm ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Thu mờ Sidebar &amp; Header, tăng +15% độ tối tập trung đọc (⌃⌥Z)">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Zen Reader (⌃⌥Z)</div><div style="font-size: 10.5px; color: #94a3b8;">Làm mờ thanh bên &amp; tiêu đề khi đọc</div></div>
+                <input id="agy-zen-toggle" type="checkbox" ${st.zenMode ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Nút Wrap, thu gọn code dài ≥55L, $ Copy shell &amp; Copy MD/CSV bảng">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Code &amp; Table Pro</div><div style="font-size: 10.5px; color: #94a3b8;">Wrap, $ Copy, tự gọn &amp; mở rộng 92%</div></div>
+                <input id="agy-codetools-toggle" type="checkbox" ${st.codeTools ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Thanh chấm điều hướng Scroll-Spy + ghim chuột phải ★ bên mép phải">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Mini Chat Map &amp; Pin</div><div style="font-size: 10.5px; color: #94a3b8;">Scroll-spy trực tiếp &amp; chuột phải ghim ★</div></div>
+                <input id="agy-convmap-toggle" type="checkbox" ${st.convMap ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Ẩn dòng Google AI Pro / Upgrade trong menu chọn Model">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ẩn dòng AI Pro / Upgrade</div><div style="font-size: 10.5px; color: #94a3b8;">Giữ gọn menu chọn Model (giữ View Usage)</div></div>
+                <input id="agy-hidepromo-toggle" type="checkbox" ${st.hidePromo ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Viền thở AI đang chạy</div><div style="font-size: 10.5px; color: #94a3b8;">Viền Composer phát nhịp thở nhẹ khi AI nghĩ</div></div>
+                <input id="agy-thinking-toggle" type="checkbox" ${st.thinkingGlow ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Dịu mắt đêm (22h–6h)</div><div style="font-size: 10.5px; color: #94a3b8;">Tự +8% Dim &amp; -10% bão hòa sau 22:00</div></div>
+                <input id="agy-nightdim-toggle" type="checkbox" ${st.nightDim ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Nút ✨ Stealth</div><div style="font-size: 10.5px; color: #94a3b8;">Hòa tối vào Sidebar, chỉ sáng khi hover</div></div>
+                <input id="agy-stealth-toggle" type="checkbox" ${st.stealthTrigger ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Zebra Table</div><div style="font-size: 10.5px; color: #94a3b8;">Tô xen kẽ hàng chẵn lẻ giúp soi số liệu</div></div>
+                <input id="agy-zebra-toggle" type="checkbox" ${st.zebraTables ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tạm dừng khi mất focus</div><div style="font-size: 10.5px; color: #94a3b8;">Dừng video sau 1.5s khi chuyển app khác</div></div>
+                <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự nén Video &gt;15MB</div><div style="font-size: 10.5px; color: #94a3b8;">Dùng Apple VideoToolbox khi tải lên</div></div>
+                <input id="agy-autoopt-toggle" type="checkbox" ${st.autoOptUpload ? 'checked' : ''} />
+              </label>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
+                <input id="agy-bat-saver-toggle" type="checkbox" ${st.batterySaver ? 'checked' : ''} />
+                Tự dừng video khi pin ≤
+              </label>
+              <select id="agy-bat-thresh" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
+                ${[20, 30, 40, 50].map((v) => `<option value="${v}" ${st.batteryThreshold === v ? 'selected' : ''}>${v}%</option>`).join('')}
+              </select>
+              <span style="font-size: 11px; color: #94a3b8;">${escapeHtml(batBadgeText)}</span>
+            </div>
           </div>
-          <div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #71717a; margin-bottom: 8px;">Classic Theme Bubbles (${THEME_KEYS.length})</div>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
-            ${THEME_KEYS.map((name) => renderBubbleCard(name, THEMES[name])).join('')}
-          </div>
-        </div>
 
-        <div style="margin-bottom: 24px;">
-          <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 3px;">Composer Style</div>
-          <div style="font-size: 12px; color: #a1a1aa; margin-bottom: 12px;">Tùy biến khung nhập chat tối màu, giữ nguyên phím tắt và nút đính kèm.</div>
-          <div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #94a3b8; margin-bottom: 8px;">Dark Focus Styles (${darkInputEntries.length})</div>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 14px;">
-            ${darkInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
-          </div>
-          <div style="font-size: 11.5px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #71717a; margin-bottom: 8px;">Classic Composer Styles (${classicInputEntries.length})</div>
-          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
-            ${classicInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
-          </div>
-        </div>
-
-        <div id="agy-presets-section" style="margin-bottom: 22px;"></div>
-
-        <div style="border: 1px solid rgba(255,255,255,0.12); background: ${cardIdleBg}; border-radius: 12px; padding: 12px 16px;">
-          <button id="agy-extras-toggle" type="button" style="width: 100%; display: flex; justify-content: space-between; align-items: center; background: transparent; border: none; color: #e4e4e7; font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 2px 0;">
-            <span>Tiện ích mở rộng (Avatars · Boot Endfield · Câu chào · Custom CSS · Export/Import JSON)</span>
-            <span id="agy-extras-arrow" style="color: #94a3b8; font-size: 12px;">Mở rộng ▾</span>
-          </button>
-          <div id="agy-extras-panel" style="display: none; flex-direction: column; gap: 14px; padding-top: 14px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
-                <div style="font-size: 13px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User &amp; AI Agent)</div>
-                <div style="font-size: 11.5px; color: #a1a1aa;">Ảnh đại diện cạnh khung chat (tự nén WebP).</div>
+                <div class="agy-st-sec-title">Boot Intro (Endfield Tactical), Avatars &amp; Câu chào</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Màn khởi động 0-click không giọng nói, ảnh đại diện và câu chào trang trống.</div>
               </div>
+              <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
+                <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
+                <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
+                <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} /> Boot Intro</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} /> Âm click nhỏ</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Operator: <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" /></label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} /> Vẽ nét nền</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} /> Câu chào</label>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
                 <div style="display: flex; align-items: center; gap: 7px;">
                   <div id="agy-user-av-preview" style="width: 28px; height: 28px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effUserAv ? '' : 'U'}</div>
-                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    User
-                    <input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" />
-                  </label>
+                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer;">User<input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" /></label>
                   <button id="agy-user-av-clear" type="button" style="padding: 4px 7px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11px; cursor: pointer;">Off</button>
                 </div>
                 <div style="display: flex; align-items: center; gap: 7px;">
                   <div id="agy-agent-av-preview" style="width: 28px; height: 28px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effAgentAv ? '' : 'AI'}</div>
-                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    Agent
-                    <input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" />
-                  </label>
+                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Agent<input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" /></label>
                   <button id="agy-agent-av-clear" type="button" style="padding: 4px 7px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11px; cursor: pointer;">Off</button>
                 </div>
               </div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #a1a1aa;">
-                Size
-                <input id="agy-av-size" type="range" min="22" max="52" value="${st.avatarSize}" style="width: 96px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <span id="agy-av-size-val" style="min-width: 34px;">${st.avatarSize}px</span>
-              </label>
-              <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #a1a1aa;">
-                Corner Radius
-                <input id="agy-av-rad" type="range" min="0" max="50" value="${st.avatarRadius}" style="width: 96px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <span id="agy-av-rad-val" style="min-width: 34px;">${st.avatarRadius}%</span>
-              </label>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
-              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                  <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Boot Intro (Endfield)
-                </label>
-                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #a1a1aa; cursor: pointer;" title="Âm click synth cực nhỏ khi chạy Endfield Tactical (không có giọng nói)">
-                  <input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Âm click nhỏ
-                </label>
-                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #a1a1aa;">
-                  Operator:
-                  <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" />
-                </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                  <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Vẽ nét → Loang màu
-                </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                  <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                  Câu chào Custom
-                </label>
-              </div>
-              <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-                <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                  Câu chào Custom ▾
-                </button>
-                <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                  Replay Intro
-                </button>
-                <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                  Replay Vẽ Nền
-                </button>
+              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #94a3b8;">Size <input id="agy-av-size" type="range" min="22" max="52" value="${st.avatarSize}" style="width: 82px;" /><span id="agy-av-size-val" style="min-width: 32px; color: #e4e4e7;">${st.avatarSize}px</span></label>
+                <label style="display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #94a3b8;">Radius <input id="agy-av-rad" type="range" min="0" max="50" value="${st.avatarRadius}" style="width: 82px;" /><span id="agy-av-rad-val" style="min-width: 32px; color: #e4e4e7;">${st.avatarRadius}%</span></label>
               </div>
             </div>
-            <div style="font-size: 11px; color: #71717a; display: flex; flex-wrap: wrap; gap: 10px;">
-              <span>Phím tắt:</span>
-              <code>⌃⌥K</code><span>Quick Palette</span>
-              <code>⌃⌥Z</code><span>Zen Reader</span>
-              <code>⌘⇧B</code><span>Focus</span>
-              <code>⌃⌥P</code><span>Pause/Play</span>
-              <code>⌃⌥]</code><span>Next Video</span>
-              <code>⌃⌥↑/↓</code><span>Dim ±5%</span>
-            </div>
-
-            <div id="agy-custom-vg-box" style="display: none; grid-template-columns: 1fr; gap: 14px;">
-              <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+            <div id="agy-custom-vg-box" style="display: none; grid-template-columns: 1fr; gap: 10px;">
+              <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                  <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
+                  <span style="font-size: 12px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
                   <span id="agy-greeting-msg" style="font-size: 11px; color: #93c5fd;"></span>
                 </div>
-                <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng của bạn (mỗi dòng 1 câu)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
+                <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng của bạn (mỗi dòng 1 câu)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.40); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                   <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Xóa hết</button>
                   <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Lưu câu chào</button>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
 
-            <div style="display: flex; flex-direction: column; gap: 7px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12px; font-weight: 600; color: #f4f4f5;">Custom CSS Snippet (Nâng cao)</span>
-                <span style="font-size: 11px; color: #71717a;">Tránh dùng bộ chọn nặng hoặc bộ lọc làm mờ trực tiếp để giữ 120fps</span>
-              </div>
-              <textarea id="agy-custom-css-input" rows="4" placeholder="/* Ví dụ: đổi màu liên kết hoặc tinh chỉnh riêng */\n.agy-shell a { color: #93c5fd; }" style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.42); color: #e2e8f0; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: 'SF Mono', ui-monospace, monospace; font-size: 11.5px; resize: vertical; line-height: 1.45;">${escapeHtml(st.customCss || '')}</textarea>
-              <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                <button id="agy-custom-css-clear" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Xóa CSS</button>
-                <button id="agy-custom-css-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090b10; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Áp dụng CSS</button>
-              </div>
+        <div class="agy-tab-pane" data-pane="adv" style="display: ${activeTab === 'adv' ? 'block' : 'none'};">
+          <div class="agy-st-card">
+            <div class="agy-st-sec-title">Bảng phím tắt nhanh</div>
+            <div class="agy-st-sec-sub">Tất cả phím tắt dùng tổ hợp macOS không xung đột với editor.</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; font-size: 11.5px; color: #cbd5e1;">
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Quick Palette</span><span class="agy-st-kbd">⌃⌥K</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tìm trong hội thoại</span><span class="agy-st-kbd">⌃⌥F</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Nhảy câu hỏi trước / sau</span><span class="agy-st-kbd">⌃⌥, / ⌃⌥.</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Nhảy tin nhắn đã ghim ★</span><span class="agy-st-kbd">⌃⌥G</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Zen Reader Mode</span><span class="agy-st-kbd">⌃⌥Z</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Focus Mode (Ẩn nền)</span><span class="agy-st-kbd">⌘⇧B</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tạm dừng / Phát video</span><span class="agy-st-kbd">⌃⌥P</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Đổi Video kế tiếp</span><span class="agy-st-kbd">⌃⌥]</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tăng / giảm Dim ±5%</span><span class="agy-st-kbd">⌃⌥↑ / ↓</span></div>
             </div>
+          </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
-              <span style="font-size: 12px; color: #a1a1aa;">Sao lưu hoặc chia sẻ cấu hình hiện tại (JSON):</span>
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span class="agy-st-sec-title" style="margin: 0;">Custom CSS Snippet</span>
+              <span style="font-size: 11px; color: #71717a;">Tránh dùng bộ chọn nặng hoặc bộ lọc làm mờ trực tiếp để giữ 120fps</span>
+            </div>
+            <textarea id="agy-custom-css-input" rows="5" placeholder="/* Ví dụ: tinh chỉnh riêng cho không gian làm việc */\n.agy-shell a { color: #93c5fd; }" style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.44); color: #e2e8f0; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 9px 11px; font-family: 'SF Mono', ui-monospace, monospace; font-size: 11.5px; resize: vertical; line-height: 1.5;">${escapeHtml(st.customCss || '')}</textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 8px;">
+              <button id="agy-custom-css-clear" type="button" style="padding: 4.5px 11px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Xóa CSS</button>
+              <button id="agy-custom-css-save" type="button" style="padding: 4.5px 13px; border-radius: 7px; background: ${mainTheme.primary}; color: #090b10; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Áp dụng CSS</button>
+            </div>
+          </div>
+
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <div class="agy-st-sec-title" style="margin: 0;">Sao lưu &amp; Chia sẻ cấu hình (JSON)</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Xuất hoặc nhập nhanh toàn bộ thông số theme hiện tại.</div>
+              </div>
               <div style="display: flex; gap: 8px;">
-                <button id="agy-export-btn" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Export JSON</button>
-                <button id="agy-import-toggle" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Import JSON</button>
+                <button id="agy-export-btn" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Export JSON</button>
+                <button id="agy-import-toggle" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Import JSON</button>
               </div>
             </div>
             <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px;">
-              <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here...' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+              <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here...' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.40); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
               <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px;">
                 <span id="agy-import-msg" style="font-size: 12px; color: #fca5a5;"></span>
                 <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
@@ -919,8 +1052,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
           </div>
         </div>
+
       </div>
     `;
+
+    container.querySelectorAll('.agy-st-tab').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const target = tabBtn.dataset.tab || 'media';
+        window.__AGY_STUDIO_TAB__ = target;
+        container.querySelectorAll('.agy-st-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+        container.querySelectorAll('.agy-tab-pane').forEach((p) => {
+          p.style.display = p.dataset.pane === target ? 'block' : 'none';
+        });
+        const sc = container.querySelector('#agy-theme-scroll-container');
+        if (sc) sc.scrollTop = 0;
+      });
+    });
 
     function updateInputPreviews(bName) {
       const activeTh = getBubbleObj(bName);

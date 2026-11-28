@@ -127,6 +127,8 @@
     'auto': null,
     'obsidian_ash': ['#cbd5e1', '#64748b', '6, 8, 12', '8, 10, 15'],
     'gothic_mist': ['#94a3b8', '#60a5fa', '7, 10, 16', '9, 13, 21'],
+    'storm_indigo': ['#818cf8', '#38bdf8', '5, 7, 15', '8, 11, 22'],
+    'amber_dusk': ['#d4a373', '#b45309', '11, 8, 6', '15, 11, 9'],
     'crimson_noir': ['#dc2626', '#991b1b', '10, 5, 7', '13, 7, 10'],
     'abyssal_pitch': ['#a1a1aa', '#52525b', '3, 4, 6', '5, 6, 9'],
     'emerald_term': ['#34d399', '#059669', '5, 10, 9', '7, 13, 12'],
@@ -183,11 +185,25 @@
       'linear-gradient(145deg,rgba(8,11,16,0.94),rgba(5,7,11,0.97))',
       '#e2e8f0', 'rgba(255,255,255,0.10)', '1px solid rgba(255,255,255,0.05)', 'rgba(7,10,14,0.66)',
       { accentBar: true, fixedRadius: '6px' }
+    ),
+    'Frosted Obsidian': mkDarkBubble(
+      '#e2e8f0', 'rgba(148,163,184,0.14)',
+      'linear-gradient(180deg,rgba(255,255,255,0.28) 0%,rgba(255,255,255,0.07) 18%,rgba(255,255,255,0.05) 100%)',
+      'linear-gradient(165deg,rgba(12,16,25,0.82),rgba(6,8,14,0.91))',
+      '#f8fafc', 'rgba(255,255,255,0.16)', '1px solid rgba(255,255,255,0.07)', 'rgba(9,12,20,0.56)',
+      { textShadow: '0 1px 3px rgba(0,0,0,0.85)' }
+    ),
+    'Midnight Ink': mkDarkBubble(
+      '#818cf8', 'rgba(129,140,248,0.16)',
+      'linear-gradient(135deg,rgba(129,140,248,0.28),rgba(15,23,42,0.10) 60%,rgba(56,189,248,0.22))',
+      'linear-gradient(155deg,rgba(7,9,17,0.94),rgba(4,5,11,0.98))',
+      '#f1f5f9', 'rgba(129,140,248,0.18)', '1px solid rgba(255,255,255,0.04)', 'rgba(6,8,15,0.68)'
     )
   };
   const DARK_BUBBLE_KEYS = Object.keys(DARK_BUBBLES);
 
   const INPUT_STYLES = {
+    'obsidian_glass': { isDarkPack: true },
     'pitch_stealth': { isDarkPack: true },
     'smoked_float': { isDarkPack: true },
     'gothic_slate': { isDarkPack: true },
@@ -1632,7 +1648,9 @@
     const darkAccentHex = mainTheme.primary || '#94a3b8';
     const darkAccentRgb = hexToRgbTriplet(darkAccentHex);
     const inputCardBg =
-      st.inputStyle === 'pitch_stealth'
+      st.inputStyle === 'obsidian_glass'
+        ? 'linear-gradient(165deg, rgba(10, 14, 23, 0.86) 0%, rgba(5, 7, 13, 0.94) 100%)'
+        : st.inputStyle === 'pitch_stealth'
         ? 'linear-gradient(160deg, rgba(7, 9, 14, 0.88) 0%, rgba(4, 6, 10, 0.94) 100%)'
         : st.inputStyle === 'smoked_float'
         ? 'linear-gradient(160deg, rgba(9, 12, 18, 0.62) 0%, rgba(5, 7, 12, 0.74) 100%)'
@@ -1647,7 +1665,9 @@
         : (bubbleTheme.inputCardBg || 'rgba(28, 19, 16, 0.88)');
 
     const inputOuterBorder =
-      st.inputStyle === 'pitch_stealth'
+      st.inputStyle === 'obsidian_glass'
+        ? `linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(${darkAccentRgb}, 0.18) 14%, rgba(255, 255, 255, 0.06) 100%)`
+        : st.inputStyle === 'pitch_stealth'
         ? 'rgba(255, 255, 255, 0.08)'
         : st.inputStyle === 'smoked_float'
         ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%)'
@@ -1661,7 +1681,9 @@
 
     const composerPad = st.inputStyle === 'pitch_stealth' ? '1px' : (st.inputStyle === 'accent_bar' ? '2px 1px 1px 1px' : '1.5px');
     const composerShadow =
-      st.inputStyle === 'pitch_stealth'
+      st.inputStyle === 'obsidian_glass'
+        ? `0 12px 34px rgba(0, 0, 0, 0.74), 0 0 14px ${scaleColorAlpha(mainGlow, 0.45)}`
+        : st.inputStyle === 'pitch_stealth'
         ? '0 4px 18px rgba(0, 0, 0, 0.55)'
         : st.inputStyle === 'smoked_float'
         ? `0 14px 36px rgba(0, 0, 0, 0.72), 0 0 10px ${scaleColorAlpha(mainGlow, 0.5)}`
@@ -1671,7 +1693,9 @@
         ? `0 8px 24px rgba(0, 0, 0, 0.62), 0 0 12px ${scaleColorAlpha(mainGlow, 0.55)}`
         : `0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleGlow}`;
     const composerFocusCss =
-      st.inputStyle === 'pitch_stealth'
+      st.inputStyle === 'obsidian_glass'
+        ? `.surface-composer:focus-within { background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(${darkAccentRgb}, 0.52) 20%, rgba(${darkAccentRgb}, 0.16) 100%) !important; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.82), 0 0 18px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.28)`, Math.max(0.3, glowFactor))} !important; }`
+        : st.inputStyle === 'pitch_stealth'
         ? `.surface-composer:focus-within { background: rgba(${darkAccentRgb}, 0.38) !important; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 12px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.22)`, Math.max(0.25, glowFactor))} !important; }`
         : st.inputStyle === 'accent_bar'
         ? `.surface-composer:focus-within { background: linear-gradient(180deg, ${darkAccentHex} 0%, rgba(${darkAccentRgb}, 0.24) 8%, rgba(255, 255, 255, 0.12) 100%) !important; }`
@@ -1679,7 +1703,7 @@
         ? `.surface-composer:focus-within { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 14px ${scaleColorAlpha(`rgba(${darkAccentRgb}, 0.20)`, glowFactor)} !important; }`
         : '';
     const composerInnerBorder =
-      st.inputStyle === 'smoked_float'
+      st.inputStyle === 'obsidian_glass' || st.inputStyle === 'smoked_float'
         ? '1px solid rgba(255, 255, 255, 0.09)'
         : st.inputStyle === 'pitch_stealth' || st.inputStyle === 'accent_bar'
         ? '1px solid rgba(255, 255, 255, 0.04)'
