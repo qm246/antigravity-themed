@@ -141,6 +141,17 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '◌',
+        title: cur.autoCalm ? 'Tắt Auto-Calm nền khi gõ prompt' : 'Bật Auto-Calm nền khi gõ prompt (Tự dịu & giảm tốc)',
+        meta: cur.autoCalm ? 'Đang bật' : 'Đang tắt',
+        kw: 'auto calm typing go diu nen tap trung',
+        run: () => {
+          const next = !cur.autoCalm;
+          applyTheme({ autoCalm: next });
+          showQuickToast(next ? 'Auto-Calm khi gõ: BẬT' : 'Auto-Calm khi gõ: TẮT');
+        }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',

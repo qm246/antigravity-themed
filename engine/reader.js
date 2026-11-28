@@ -6,11 +6,33 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     getState,
     findActiveShell,
     escapeHtml,
+    showQuickToast,
   } = ctx;
 
   const STYLE_ID = 'agy-reader-styles';
   const MAP_ID = 'agy-conv-map';
   const TIP_ID = 'agy-conv-map-tip';
+  const PIN_STORE_KEY = 'agy_conv_pins_v1';
+  if (window.__AGY_READER_AC__) {
+    try { window.__AGY_READER_AC__.abort(); } catch (e) {}
+    window.__AGY_READER_AC__ = null;
+  }
+  window.__AGY_READER_CALM_BOUND__ = false;
+  window.__AGY_MAP_SIG__ = '';
+  const staleStyle = document.getElementById(STYLE_ID);
+  if (staleStyle) staleStyle.remove();
+
+  const LANG_SHORT = {
+    python: 'PY', py: 'PY',
+    javascript: 'JS', js: 'JS', jsx: 'JSX',
+    typescript: 'TS', ts: 'TS', tsx: 'TSX',
+    bash: 'SH', sh: 'SH', zsh: 'ZSH', shell: 'SH', console: 'SH',
+    rust: 'RS', rs: 'RS',
+    cpp: 'C++', 'c++': 'C++', c: 'C',
+    sql: 'SQL', json: 'JSON', yaml: 'YAML', yml: 'YAML',
+    html: 'HTML', xml: 'XML', css: 'CSS', http: 'HTTP',
+    go: 'GO', java: 'JAVA', php: 'PHP', ruby: 'RB', diff: 'DIFF', md: 'MD', markdown: 'MD',
+  };
 
   function ensureStyles(accent) {
     let el = document.getElementById(STYLE_ID);
@@ -19,9 +41,23 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    if (el.dataset.accent === accent) return;
-    el.dataset.accent = accent;
+    const styleKey = `v2:${accent}`;
+    if (el.dataset.accent === styleKey) return;
+    el.dataset.accent = styleKey;
     el.textContent = `
+      #agy-live-bg-layer::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background: rgba(2, 4, 9, 0.24);
+        opacity: 0;
+        transition: opacity 0.34s ease;
+      }
+      .agy-shell[data-agy-calm="1"] #agy-live-bg-layer::after {
+        opacity: 1;
+      }
       .agy-shell [data-testid="agent-response"] pre[data-agy-code-ready="1"] {
         position: relative !important;
       }
@@ -40,8 +76,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       .agy-shell [data-testid="agent-response"] pre:hover > .agy-code-bar,
       .agy-shell [data-testid="agent-response"] pre.agy-code-collapsed > .agy-code-bar,
       .agy-shell [data-testid="agent-response"] pre.agy-code-wrap > .agy-code-bar {
-        opacity: 0.94;
+        opacity: 0.96;
         pointer-events: auto;
+      }
+      .agy-code-meta {
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: rgba(6, 9, 15, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        color: #94a3b8;
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 10px;
+        line-height: 1.35;
+        letter-spacing: 0.03em;
+        user-select: none;
+        pointer-events: none;
       }
       .agy-code-pill {
         padding: 2px 7px;
@@ -96,9 +145,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         border-radius: 9999px;
         background: rgba(7, 9, 14, 0.56);
         border: 1px solid rgba(255, 255, 255, 0.08);
-        opacity: 0.26;
+        opacity: 0.28;
         transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
         user-select: none;
+      }
+      #${MAP_ID}.agy-has-pins {
+        opacity: 0.52;
       }
       #${MAP_ID}:hover {
         opacity: 0.98;
@@ -121,6 +173,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         color: #ffffff;
         background: rgba(255, 255, 255, 0.1);
       }
+      #${MAP_ID} .agy-map-nav.agy-map-pin-btn {
+        color: ${accent};
+        font-size: 11px;
+      }
       #${MAP_ID} .agy-map-dot {
         width: 14px;
         height: 6px;
@@ -139,16 +195,22 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         height: 2.5px;
         border-radius: 999px;
         background: rgba(203, 213, 225, 0.45);
-        transition: width 0.14s ease, background 0.14s ease;
+        transition: width 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      }
+      #${MAP_ID} .agy-map-dot.agy-map-pinned::before {
+        width: 12px;
+        height: 3.5px;
+        background: ${accent};
+        box-shadow: 0 0 7px ${accent};
       }
       #${MAP_ID} .agy-map-dot:hover::before {
-        width: 12px;
+        width: 13px;
         background: ${accent};
       }
       #${TIP_ID} {
         position: fixed;
         z-index: 41;
-        max-width: 260px;
+        max-width: 300px;
         padding: 5px 10px;
         border-radius: 8px;
         background: rgba(7, 9, 15, 0.96);
@@ -175,6 +237,111 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     `;
   }
 
+  function applyCalmState(active) {
+    const shell = findActiveShell();
+    const st = getState();
+    const vid = document.getElementById('agy-live-bg-video');
+    const desired = Number.isFinite(st.videoSpeed) ? Math.max(0.25, Math.min(1.5, st.videoSpeed)) : 1.0;
+    const on = Boolean(active && st.autoCalm && st.wpEnabled && !st.focusMode);
+    if (shell) {
+      if (on) shell.dataset.agyCalm = '1';
+      else delete shell.dataset.agyCalm;
+    }
+    if (vid && st.wpMode === 'video') {
+      const targetRate = on ? Math.max(0.25, Number((desired * 0.45).toFixed(2))) : desired;
+      if (Math.abs((vid.playbackRate || 1) - targetRate) > 0.02) {
+        try { vid.playbackRate = targetRate; } catch (e) {}
+      }
+    }
+  }
+
+  function isComposerEditable(node) {
+    if (!node || node.nodeType !== 1) return false;
+    const composer = node.closest('.surface-composer');
+    if (!composer) return false;
+    return node.matches('textarea, input[type="text"], [contenteditable="true"], [role="textbox"]')
+      || Boolean(node.closest('[contenteditable="true"], [role="textbox"]'));
+  }
+
+  function bindAutoCalm() {
+    if (window.__AGY_READER_CALM_BOUND__) return;
+    if (window.__AGY_READER_AC__) {
+      try { window.__AGY_READER_AC__.abort(); } catch (e) {}
+    }
+    const ac = new AbortController();
+    window.__AGY_READER_AC__ = ac;
+    window.__AGY_READER_CALM_BOUND__ = true;
+    let outTimer = 0;
+
+    document.addEventListener('focusin', (e) => {
+      if (outTimer) { clearTimeout(outTimer); outTimer = 0; }
+      if (!getState().autoCalm) return;
+      if (isComposerEditable(e.target)) {
+        applyCalmState(true);
+      }
+    }, { capture: true, signal: ac.signal });
+
+    document.addEventListener('focusout', () => {
+      if (outTimer) clearTimeout(outTimer);
+      outTimer = setTimeout(() => {
+        outTimer = 0;
+        if (!isComposerEditable(document.activeElement)) {
+          applyCalmState(false);
+        }
+      }, 180);
+    }, { capture: true, signal: ac.signal });
+  }
+
+  function unbindAutoCalm() {
+    if (window.__AGY_READER_AC__) {
+      try { window.__AGY_READER_AC__.abort(); } catch (e) {}
+      window.__AGY_READER_AC__ = null;
+    }
+    window.__AGY_READER_CALM_BOUND__ = false;
+    applyCalmState(false);
+  }
+
+  function detectCodeLang(pre) {
+    const code = pre.querySelector('code');
+    const cls = `${pre.className || ''} ${code ? (code.className || '') : ''}`;
+    const m = cls.match(/(?:language-|lang-)([a-z0-9+#-]+)/i);
+    if (m) return m[1].toLowerCase();
+    const ds = pre.getAttribute('data-language') || (code && code.getAttribute('data-language')) || '';
+    return ds.toLowerCase();
+  }
+
+  function isShellBlock(lang, text) {
+    if (['bash', 'sh', 'zsh', 'shell', 'console'].includes(lang)) return true;
+    const lines = text.split('\n').slice(0, 12);
+    return lines.some((l) => /^\s*\$\s+\S/.test(l));
+  }
+
+  function cleanShellText(raw) {
+    return raw
+      .split('\n')
+      .map((line) => line.replace(/^\s*\$\s+/, ''))
+      .join('\n')
+      .trim();
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).catch(() => false);
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      return Promise.resolve(true);
+    } catch (e) {
+      return Promise.resolve(false);
+    }
+  }
+
   function syncCodeBlocks(shell, enabled) {
     const pres = shell.querySelectorAll('[data-testid="agent-response"] pre');
     if (!enabled) {
@@ -183,19 +350,30 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         if (bar) bar.remove();
         pre.classList.remove('agy-code-wrap', 'agy-code-collapsed');
         delete pre.dataset.agyCodeReady;
+        delete pre.dataset.agyAutoFolded;
       });
       return;
     }
     const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
     pres.forEach((pre) => {
-      const text = (pre.textContent || '');
-      const lineCount = text ? text.split('\n').length : 0;
+      const codeEl = pre.querySelector('code') || pre;
+      const text = (codeEl.textContent || '');
+      const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
+      const lang = detectCodeLang(pre);
+      const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
       const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
+      const isUltraLong = !isRunning && lineCount >= 55;
+      const shellMode = isShellBlock(lang, text);
+
       let bar = pre.querySelector(':scope > .agy-code-bar');
       if (!bar) {
         pre.dataset.agyCodeReady = '1';
         bar = document.createElement('div');
         bar.className = 'agy-code-bar';
+
+        const meta = document.createElement('span');
+        meta.className = 'agy-code-meta';
+        bar.appendChild(meta);
 
         const wrapBtn = document.createElement('button');
         wrapBtn.type = 'button';
@@ -211,6 +389,39 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         pre.appendChild(bar);
       }
 
+      const metaEl = bar.querySelector('.agy-code-meta');
+      if (metaEl) {
+        metaEl.textContent = shortLang ? `${shortLang} · ${lineCount}L` : `${lineCount}L`;
+      }
+
+      if (shellMode && !bar.querySelector('.agy-code-shcopy-btn')) {
+        const shBtn = document.createElement('button');
+        shBtn.type = 'button';
+        shBtn.className = 'agy-code-pill agy-code-shcopy-btn';
+        shBtn.textContent = '$ Copy';
+        shBtn.title = 'Copy lệnh sạch (tự bỏ tiền tố $ đầu dòng)';
+        shBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const curCode = (pre.querySelector('code') || pre).textContent || '';
+          const cleaned = cleanShellText(curCode);
+          copyText(cleaned).then(() => {
+            shBtn.textContent = 'Copied ✓';
+            shBtn.classList.add('active');
+            setTimeout(() => {
+              shBtn.textContent = '$ Copy';
+              shBtn.classList.remove('active');
+            }, 1200);
+          });
+        });
+        const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
+        bar.insertBefore(shBtn, wrapBtn || null);
+      }
+
+      if (isUltraLong && !pre.dataset.agyUserToggled && !pre.dataset.agyAutoFolded) {
+        pre.dataset.agyAutoFolded = '1';
+        pre.classList.add('agy-code-collapsed');
+      }
+
       let foldBtn = bar.querySelector('.agy-code-fold-btn');
       if (isLong && !foldBtn) {
         foldBtn = document.createElement('button');
@@ -218,19 +429,61 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         foldBtn.className = 'agy-code-pill agy-code-fold-btn';
         const syncLbl = () => {
           const collapsed = pre.classList.contains('agy-code-collapsed');
-          const curLines = Math.max(1, (pre.textContent || '').split('\n').length);
+          const curLines = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
           foldBtn.textContent = collapsed ? `Mở (${curLines}L)` : `Gọn (${curLines}L)`;
           foldBtn.classList.toggle('active', collapsed);
         };
         foldBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          pre.dataset.agyUserToggled = '1';
           pre.classList.toggle('agy-code-collapsed');
           syncLbl();
         });
         syncLbl();
-        bar.insertBefore(foldBtn, bar.firstChild);
+        const afterMeta = metaEl ? metaEl.nextSibling : bar.firstChild;
+        bar.insertBefore(foldBtn, afterMeta);
+      } else if (foldBtn) {
+        const collapsed = pre.classList.contains('agy-code-collapsed');
+        foldBtn.textContent = collapsed ? `Mở (${lineCount}L)` : `Gọn (${lineCount}L)`;
+        foldBtn.classList.toggle('active', collapsed);
       }
     });
+  }
+
+  function getConvKey() {
+    return (location.pathname || '/').replace(/\/+$/, '') || '/';
+  }
+
+  function readAllPins() {
+    try {
+      const raw = localStorage.getItem(PIN_STORE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getConvPins(convKey) {
+    const all = readAllPins();
+    const arr = all[convKey];
+    if (!Array.isArray(arr)) return [];
+    return Array.from(new Set(arr.filter((n) => Number.isInteger(n) && n >= 0))).sort((a, b) => a - b);
+  }
+
+  function toggleConvPin(convKey, idx) {
+    const all = readAllPins();
+    const cur = getConvPins(convKey);
+    const has = cur.includes(idx);
+    const next = has ? cur.filter((x) => x !== idx) : [...cur, idx].sort((a, b) => a - b);
+    if (next.length === 0) delete all[convKey];
+    else all[convKey] = next;
+    const keys = Object.keys(all);
+    if (keys.length > 40) {
+      keys.slice(0, keys.length - 40).forEach((k) => delete all[k]);
+    }
+    try { localStorage.setItem(PIN_STORE_KEY, JSON.stringify(all)); } catch (e) {}
+    return !has;
   }
 
   function removeConvMap() {
@@ -239,6 +492,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const t = document.getElementById(TIP_ID);
     if (t) t.remove();
     window.__AGY_MAP_SIG__ = '';
+  }
+
+  function jumpToMessage(shell, idx) {
+    const curMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
+    const target = curMsgs[idx];
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('agy-jump-flash');
+    void target.offsetWidth;
+    target.classList.add('agy-jump-flash');
   }
 
   function syncConvMap(shell, enabled, focusMode) {
@@ -251,10 +514,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       removeConvMap();
       return;
     }
+    const convKey = getConvKey();
+    const pins = getConvPins(convKey).filter((idx) => idx < msgs.length);
+    const pinSet = new Set(pins);
     const maxItems = 24;
     const offset = msgs.length > maxItems ? msgs.length - maxItems : 0;
     const slice = msgs.slice(offset);
-    const sig = `${msgs.length}|${slice.map((m) => (m.textContent || '').trim().slice(0, 18)).join('~')}`;
+    const sig = `${convKey}|${msgs.length}|${pins.join(',')}|${slice.map((m) => (m.textContent || '').trim().slice(0, 18)).join('~')}`;
     if (window.__AGY_MAP_SIG__ === sig && document.getElementById(MAP_ID)) return;
     window.__AGY_MAP_SIG__ = sig;
 
@@ -265,6 +531,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       rail.setAttribute('aria-label', 'Conversation Map');
       document.body.appendChild(rail);
     }
+    rail.classList.toggle('agy-has-pins', pins.length > 0);
+
     let tip = document.getElementById(TIP_ID);
     if (!tip) {
       tip = document.createElement('div');
@@ -272,12 +540,22 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       document.body.appendChild(tip);
     }
 
+    const pinNavHtml = pins.length > 0
+      ? `<button type="button" class="agy-map-nav agy-map-pin-btn" data-nav="pin" title="Nhảy qua tin nhắn đã ghim (${pins.length})">★</button>`
+      : '';
+
     const html = [
+      pinNavHtml,
       '<button type="button" class="agy-map-nav" data-nav="top" title="Lên đầu cuộc trò chuyện">↑</button>',
       ...slice.map((m, idx) => {
-        const num = offset + idx + 1;
-        const preview = (m.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 68) || `Câu hỏi #${num}`;
-        return `<button type="button" class="agy-map-dot" data-m-idx="${offset + idx}" data-tip="#${num} · ${escapeHtml(preview)}"></button>`;
+        const realIdx = offset + idx;
+        const num = realIdx + 1;
+        const pinned = pinSet.has(realIdx);
+        const preview = (m.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 62) || `Câu hỏi #${num}`;
+        const label = pinned
+          ? `★ #${num} · ${preview} (Chuột phải bỏ ghim)`
+          : `#${num} · ${preview} (Chuột phải để ghim)`;
+        return `<button type="button" class="agy-map-dot${pinned ? ' agy-map-pinned' : ''}" data-m-idx="${realIdx}" data-tip="${escapeHtml(label)}"></button>`;
       }),
       '<button type="button" class="agy-map-nav" data-nav="bottom" title="Xuống cuối cuộc trò chuyện">↓</button>',
     ].join('');
@@ -288,15 +566,26 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
     rail.querySelectorAll('.agy-map-nav').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const nav = btn.dataset.nav;
+        if (nav === 'pin') {
+          const curPins = getConvPins(convKey);
+          if (!curPins.length) return;
+          const cursor = ((window.__AGY_PIN_CURSOR__ || 0) % curPins.length);
+          const targetIdx = curPins[cursor];
+          window.__AGY_PIN_CURSOR__ = (cursor + 1) % curPins.length;
+          jumpToMessage(shell, targetIdx);
+          return;
+        }
         const curMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
-        const target = btn.dataset.nav === 'top'
+        const target = nav === 'top'
           ? curMsgs[0]
           : (shell.querySelector('[data-testid="agent-response"]:last-of-type') || curMsgs[curMsgs.length - 1]);
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: btn.dataset.nav === 'top' ? 'start' : 'end' });
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: nav === 'top' ? 'start' : 'end' });
       });
     });
 
     rail.querySelectorAll('.agy-map-dot').forEach((dot) => {
+      const idx = parseInt(dot.dataset.mIdx || '0', 10);
       dot.addEventListener('mouseenter', () => {
         const rect = dot.getBoundingClientRect();
         tip.textContent = dot.dataset.tip || '';
@@ -305,15 +594,24 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         tip.style.top = `${Math.max(12, Math.min(window.innerHeight - 40, rect.top - 10))}px`;
       });
       dot.addEventListener('mouseleave', hideTip);
-      dot.addEventListener('click', () => {
-        const idx = parseInt(dot.dataset.mIdx || '0', 10);
-        const curMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
-        const target = curMsgs[idx];
-        if (!target) return;
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.classList.remove('agy-jump-flash');
-        void target.offsetWidth;
-        target.classList.add('agy-jump-flash');
+      const doPin = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const pinnedNow = toggleConvPin(convKey, idx);
+        window.__AGY_MAP_SIG__ = '';
+        hideTip();
+        if (typeof showQuickToast === 'function') {
+          showQuickToast(pinnedNow ? `★ Đã ghim câu hỏi #${idx + 1} trên Chat Map` : `Đã bỏ ghim câu hỏi #${idx + 1}`);
+        }
+        syncConvMap(shell, enabled, focusMode);
+      };
+      dot.addEventListener('contextmenu', doPin);
+      dot.addEventListener('click', (e) => {
+        if (e.altKey) {
+          doPin(e);
+          return;
+        }
+        jumpToMessage(shell, idx);
       });
     });
   }
@@ -347,7 +645,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const st = getState();
     if (!shell) return;
     syncHidePromo(shell, Boolean(st.hidePromo));
-    if (!st.codeTools && !st.convMap) {
+    if (st.autoCalm) bindAutoCalm();
+    else unbindAutoCalm();
+    if (!st.codeTools && !st.convMap && !st.autoCalm) {
       removeConvMap();
       syncCodeBlocks(shell, false);
       return;
@@ -360,6 +660,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function cleanup() {
+    unbindAutoCalm();
     removeConvMap();
     const stEl = document.getElementById(STYLE_ID);
     if (stEl) stEl.remove();

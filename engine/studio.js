@@ -603,9 +603,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-convmap-toggle" type="checkbox" ${st.convMap ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Chat Map
               </label>
-              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ẩn dòng quảng cáo Google AI Pro / Upgrade dưới cùng thanh bên">
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Ẩn dòng quảng cáo Google AI Pro / Upgrade trong menu chọn Model">
                 <input id="agy-hidepromo-toggle" type="checkbox" ${st.hidePromo ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Ẩn nút Upgrade
+              </label>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự làm dịu nền tối và giảm nhẹ tốc độ video khi đang gõ trong ô prompt">
+                <input id="agy-autocalm-toggle" type="checkbox" ${st.autoCalm ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                Auto-Calm khi gõ
               </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -1088,6 +1092,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ hidePromo: e.target.checked });
       });
     }
+    const autoCalmToggle = container.querySelector('#agy-autocalm-toggle');
+    if (autoCalmToggle) {
+      autoCalmToggle.addEventListener('change', (e) => {
+        applyTheme({ autoCalm: e.target.checked });
+      });
+    }
     const lhSlider = container.querySelector('#agy-lh-slider');
     const lhVal = container.querySelector('#agy-lh-val');
     if (lhSlider) {
@@ -1331,7 +1341,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         syncModeButtons('video');
         if (wpToggle) wpToggle.checked = true;
         if (uploadStatus) {
-          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn Furina Live hoặc một Video đã lưu bên dưới';
+          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn một Video đã lưu bên dưới hoặc tải video .mp4 mới';
         }
         renderPresetsSection();
       });
@@ -1705,7 +1715,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1782,7 +1792,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         convMap: true,
         lineHeight: 160,
         msgSpacing: 'normal',
-        hidePromo: true
+        hidePromo: true,
+        autoCalm: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();
