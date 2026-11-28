@@ -2,7 +2,7 @@
 name = "agy-theme"
 version = "1.0.0"
 edition = "2021"
-description = "Ultra-fast, ultra-low-RAM Rust CDP custom theme engine & daemon for Antigravity (Tawa Edition)"
+description = "120fps Obsidian Custom Theme Studio, Live Wallpaper Engine, Power Reader & Focus Soundscape for Antigravity (Dark Studio Rust Edition)"
 license = "MIT"
 
 [lib]

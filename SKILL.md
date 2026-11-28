@@ -9,11 +9,11 @@ Creates and applies custom glassmorphic themes (wallpapers, cohesive palettes, c
 
 ## Repository Layout
 
-- `themes/themes.json` — Theme presets (colors, wallpaper/video paths, SVG ornaments, glass alpha/saturation defaults).
-- `themes/assets/` — Raster wallpapers (`.webp`/`.png`/`.jpg`), live MP4 videos, SVG stickers/corner flourishes, Boot Starfield & Tawa Voice/Mali fonts.
-- `engine/core.js` — Standalone DOM + CSS injection engine (Zero Live Blur, Zero `:has()`, L-glass layout, split-browser hole cutout, Boot HUD, Sketch Reveal v2, Task Voice, Theme Studio modal).
-- `src/` — Pure-Rust CLI (`agy-theme.exe`) & silent daemon (`agy-theme-daemon.exe`) with integrated Local HTTP Media Server (`127.0.0.1:47821`, streaming `Range 206`, MD5 dedup).
-- `agy-theme.bat`, `scripts/install-win.ps1`, `scripts/install-unix.sh` — Interactive Windows launcher & cross-platform Task Scheduler / LaunchAgent / systemd wrappers.
+- `themes/themes.json` — Base theme presets (`Midnight Obsidian`, `WLOP Cosmic`) with colors, wallpaper paths, SVG ornaments, and glass alpha defaults.
+- `themes/assets/` — Default raster wallpapers (`.webp`/`.png`/`.jpg`), SVG ornaments, Boot Starfield & offline Mali WOFF2 fonts.
+- `engine/` — Modular Lazy-HTTP runtime: `core.js` (0 `:has()`, 0 live blur, 0 universal `*`), `studio.js` (4-tab Studio Pro & Side-Dock), `reader.js` (Obsidian Craft, Code/Table Pro, Finder, Soundscape, Pomodoro, Micro-HUD), `palette.js` (`⌃⌥K`), `boot.js` (Endfield Tactical Boot), `reveal.js` (Sketch-Bloom Reveal).
+- `src/` — Pure-Rust CLI (`agy-theme`) & single-instance (`flock`) daemon (`agy-theme-daemon`) with authenticated Local HTTP Media Server (`127.0.0.1:47821`, `X-Agy-Token` + `Origin` lock, streaming `Range 206`, MD5 dedup, `/save_poster`, `/sys_power`).
+- `agy-theme.bat`, `scripts/install-win.ps1`, `scripts/install-unix.sh`, `scripts/optimize-video.sh`, `scripts/backup-theme.sh` — Cross-platform installers, video optimizer & backup utilities.
 - `references/theme-schema.md` — Exact `themes.json` schema, contrast rules, and Antigravity selector notes.
 
 ## Workflow

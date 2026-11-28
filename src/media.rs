@@ -1,4 +1,4 @@
-//! Pure-Rust Local HTTP Media Server for Antigravity Custom Theme (Tawa Edition).
+//! Pure-Rust Local HTTP Media Server for Antigravity Themed (Dark Studio Edition).
 //! Serves `/assets/*` and `/user_media/*` with 64 KiB streaming + HTTP `Range` (206),
 //! plus `/user_media_list`, `/upload` (64 KiB streaming MD5 dedup), and `/delete_media`.
 
