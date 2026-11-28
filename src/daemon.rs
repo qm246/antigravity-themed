@@ -581,7 +581,14 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             }
         }
 
-        let scan_interval_ms = if in_sprint { 35 } else { 1500 };
+        let has_attached = !sessions.lock().unwrap().is_empty();
+        let scan_interval_ms = if in_sprint {
+            35
+        } else if has_attached {
+            3000
+        } else {
+            1500
+        };
         if last_scan.elapsed() >= Duration::from_millis(scan_interval_ms) {
             last_scan = Instant::now();
             if let Some(info) = read_port_info() {

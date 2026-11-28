@@ -50,6 +50,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_READER_CALM_BOUND__ = false;
   window.__AGY_CRAFT_SCROLLER__ = null;
   window.__AGY_SIDEBAR_SCROLLER__ = null;
+  window.__AGY_MAIN_BODY__ = null;
   window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_ACTIVE_PATH__ = '';
   window.__AGY_ACTIVE_ROW__ = null;
@@ -1733,15 +1734,22 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return best;
   }
 
-  function syncObsidianCraft(shell, enabled) {
+  function getMainBody(shell) {
+    const cached = window.__AGY_MAIN_BODY__;
+    if (cached && cached.isConnected && shell.contains(cached)) return cached;
+    const found = shell.querySelector('[data-main-content-body="true"]');
+    window.__AGY_MAIN_BODY__ = found || null;
+    return found;
+  }
+
+  function syncObsidianCraft(shell, enabled, mainBodyOverride, msgCntOverride) {
     if (!enabled) {
       teardownCraftDom();
       return;
     }
     syncActiveSidebarRow(shell);
-    syncZoomableImages(shell);
 
-    const mainBody = shell.querySelector('[data-main-content-body="true"]');
+    const mainBody = mainBodyOverride || getMainBody(shell);
     if (!mainBody) return;
     if (!mainBody.dataset.agyRelPos) {
       if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
@@ -1849,7 +1857,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       }
       updateFadeAttr(sideSc);
     }
-    const msgCnt = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]').length;
+    const msgCnt = Number.isFinite(msgCntOverride) ? msgCntOverride : mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]').length;
     if (boundNew || msgCnt !== window.__AGY_LAST_MSG_CNT__) {
       window.__AGY_LAST_MSG_CNT__ = msgCnt;
       updateProgress();
@@ -2889,7 +2897,19 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const shell = findActiveShell();
     const st = getState();
     if (!shell) return;
-    syncEmptyGreeting(st);
+    const mainBody = getMainBody(shell);
+    const now = Date.now();
+    const curPath = location.pathname;
+    const needHeavyScan = !window.__AGY_DOM_SCAN_TS__ || window.__AGY_DOM_SCAN_PATH__ !== curPath || (now - window.__AGY_DOM_SCAN_TS__) > 380;
+
+    let msgCnt = window.__AGY_LAST_MSG_CNT__;
+    if (mainBody && (needHeavyScan || msgCnt < 0)) {
+      msgCnt = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]').length;
+    }
+    const hasChat = msgCnt > 0;
+    if (!hasChat || window.__AGY_GREETING_ACTIVE__) {
+      syncEmptyGreeting(st);
+    }
     syncHidePromo(shell, Boolean(st.hidePromo));
     syncAmbientAudio(st);
     syncPomoInterval();
@@ -2908,15 +2928,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncTableTools(shell, false);
       return;
     }
-    syncObsidianCraft(shell, craftOn);
-    syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
-    updateClockPomoSub();
-    const now = Date.now();
-    const domChanged = window.__AGY_DOM_SCAN_CNT__ !== window.__AGY_LAST_MSG_CNT__ || window.__AGY_DOM_SCAN_PATH__ !== location.pathname;
-    if (domChanged || !window.__AGY_DOM_SCAN_TS__ || (now - window.__AGY_DOM_SCAN_TS__) > 350) {
+    syncObsidianCraft(shell, craftOn, mainBody, msgCnt);
+    if (!hasChat || document.getElementById(CLOCK_ID)) {
+      syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
+      updateClockPomoSub();
+    }
+    if (needHeavyScan || window.__AGY_DOM_SCAN_CNT__ !== msgCnt) {
       window.__AGY_DOM_SCAN_TS__ = now;
-      window.__AGY_DOM_SCAN_CNT__ = window.__AGY_LAST_MSG_CNT__;
-      window.__AGY_DOM_SCAN_PATH__ = location.pathname;
+      window.__AGY_DOM_SCAN_CNT__ = msgCnt;
+      window.__AGY_DOM_SCAN_PATH__ = curPath;
+      if (craftOn) syncZoomableImages(shell);
       syncCodeBlocks(shell, Boolean(st.codeTools));
       syncTableTools(shell, Boolean(st.codeTools));
     }
