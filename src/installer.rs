@@ -111,6 +111,47 @@ fn try_start_via_windows_task(paths: &AppPaths, daemon_exe: &std::path::Path) ->
     None
 }
 
+#[cfg(target_os = "macos")]
+fn try_start_via_macos_launchagent(paths: &AppPaths, daemon_exe: &Path) -> Option<u32> {
+    use std::process::Command;
+
+    if std::env::var_os("AGY_NO_LAUNCHD").is_some() {
+        return None;
+    }
+    let home = std::env::var("HOME").ok()?;
+    let plist_path = Path::new(&home)
+        .join("Library/LaunchAgents")
+        .join(format!("{SERVICE_LABEL}.plist"));
+    let plist_text = fs::read_to_string(&plist_path).ok()?;
+    let daemon_str = daemon_exe.to_string_lossy();
+    let root_str = paths.root.to_string_lossy();
+    if !plist_text.contains(daemon_str.as_ref()) || !plist_text.contains(root_str.as_ref()) {
+        return None;
+    }
+    let uid = Command::new("id")
+        .arg("-u")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())?;
+    let target = format!("gui/{uid}/{SERVICE_LABEL}");
+    let out = Command::new("launchctl")
+        .args(["kickstart", "-k", &target])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    for _ in 0..20 {
+        thread::sleep(Duration::from_millis(150));
+        if let Some(pid) = read_running_pid(paths) {
+            return Some(pid);
+        }
+    }
+    None
+}
+
 pub fn start_daemon(paths: &AppPaths, watch_themes: bool) -> Result<u32> {
     if !paths.payload_js.is_file() {
         println!("[agy-theme] dist/theme_payload.js missing; building payload...");
@@ -135,6 +176,12 @@ pub fn start_daemon(paths: &AppPaths, watch_themes: bool) -> Result<u32> {
     #[cfg(windows)]
     if !watch_themes {
         if let Some(pid) = try_start_via_windows_task(paths, &daemon_exe) {
+            return Ok(pid);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if !watch_themes {
+        if let Some(pid) = try_start_via_macos_launchagent(paths, &daemon_exe) {
             return Ok(pid);
         }
     }

@@ -123,6 +123,21 @@ pub fn is_pid_alive(pid: u32) -> bool {
 }
 
 #[cfg(unix)]
+pub fn try_lock_exclusive(file: &std::fs::File) -> bool {
+    use std::os::unix::io::AsRawFd;
+    extern "C" {
+        fn flock(fd: i32, operation: i32) -> i32;
+    }
+    const LOCK_EX_NB: i32 = 2 | 4;
+    unsafe { flock(file.as_raw_fd(), LOCK_EX_NB) == 0 }
+}
+
+#[cfg(not(unix))]
+pub fn try_lock_exclusive(_file: &std::fs::File) -> bool {
+    true
+}
+
+#[cfg(unix)]
 pub fn is_pid_alive(pid: u32) -> bool {
     if pid == 0 {
         return false;
@@ -330,5 +345,27 @@ mod tests {
         let mem = process_memory_stats(pid).expect("memory stats for current process");
         assert!(mem.working_set_kb > 0);
         trim_working_set();
+
+        #[cfg(unix)]
+        {
+            let lock_path = std::env::temp_dir().join(format!("agy_theme_lock_test_{pid}.lock"));
+            let f1 = std::fs::OpenOptions::new()
+                .create(true)
+                .read(true)
+                .write(true)
+                .open(&lock_path)
+                .expect("open f1");
+            assert!(try_lock_exclusive(&f1));
+            let f2 = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&lock_path)
+                .expect("open f2");
+            assert!(!try_lock_exclusive(&f2));
+            drop(f1);
+            assert!(try_lock_exclusive(&f2));
+            drop(f2);
+            let _ = std::fs::remove_file(&lock_path);
+        }
     }
 }

@@ -5,7 +5,7 @@ use crate::media::{generate_auth_token, scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
 use crate::sys::{
     is_pid_alive, register_shutdown_flag, register_wake_flag, sleep_interruptible,
-    trim_working_set,
+    trim_working_set, try_lock_exclusive,
 };
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
@@ -42,6 +42,7 @@ type SessionMap = Arc<Mutex<HashMap<String, Sender<SessionCmd>>>>;
 struct PidGuard {
     pid_file: std::path::PathBuf,
     pid: u32,
+    _lock_file: Option<fs::File>,
 }
 
 impl Drop for PidGuard {
@@ -55,6 +56,21 @@ impl Drop for PidGuard {
 }
 
 fn acquire_pid_lock(paths: &AppPaths, echo_stdout: bool) -> Result<Option<PidGuard>> {
+    let lock_path = paths.root.join("daemon.lock");
+    let lock_file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(&lock_path)?;
+    if !try_lock_exclusive(&lock_file) {
+        append_log(
+            &paths.log_file,
+            "Another daemon instance already holds daemon.lock. Exiting.",
+            echo_stdout,
+        );
+        return Ok(None);
+    }
+
     let my_pid = std::process::id();
     if let Ok(raw) = fs::read_to_string(&paths.pid_file) {
         if let Ok(existing_pid) = raw.trim().parse::<u32>() {
@@ -74,6 +90,7 @@ fn acquire_pid_lock(paths: &AppPaths, echo_stdout: bool) -> Result<Option<PidGua
     Ok(Some(PidGuard {
         pid_file: paths.pid_file.clone(),
         pid: my_pid,
+        _lock_file: Some(lock_file),
     }))
 }
 

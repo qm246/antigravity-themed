@@ -1017,14 +1017,25 @@
       layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;background:transparent;';
       layer.innerHTML = `
         <div id="agy-live-media-wrap" style="position:absolute;inset:0;overflow:hidden;">
-          <video id="agy-live-bg-video" autoplay muted loop playsinline disablepictureinpicture disableremoteplayback style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
-          <canvas id="agy-video-xfade" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;transition:opacity 0.42s ease;"></canvas>
+          <video id="agy-live-bg-video" muted loop playsinline preload="metadata" disablepictureinpicture disableremoteplayback style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
+          <canvas id="agy-video-xfade" width="0" height="0" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;transition:opacity 0.42s ease;"></canvas>
           <img id="agy-live-bg-img" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;" />
           <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease,background 0.28s ease;"></div>
         </div>
-        <canvas id="agy-sketch-reveal-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;"></canvas>
+        <canvas id="agy-sketch-reveal-canvas" width="0" height="0" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;"></canvas>
       `;
       shell.insertBefore(layer, shell.firstChild);
+    }
+
+    const xfIdle = $id('agy-video-xfade');
+    if (xfIdle && xfIdle.style.opacity === '0' && (xfIdle.width || xfIdle.height)) {
+      xfIdle.width = 0;
+      xfIdle.height = 0;
+    }
+    const rcIdle = $id('agy-sketch-reveal-canvas');
+    if (rcIdle && rcIdle.style.display === 'none' && (rcIdle.width || rcIdle.height)) {
+      rcIdle.width = 0;
+      rcIdle.height = 0;
     }
 
     const mediaWrap = $id('agy-live-media-wrap');
@@ -1051,6 +1062,8 @@
     const vFilter = (vCon !== 100 || vSat !== 100) ? `contrast(${vCon}%) saturate(${vSat}%)` : 'none';
     const pausedEffective = Boolean(st.videoPaused || isVideoBatteryBlocked(st) || isVideoWindowBlocked(st));
     if (videoEl) {
+      videoEl.muted = true;
+      videoEl.preload = 'metadata';
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
       videoEl.style.objectPosition = bgPosition || 'center center';
@@ -1091,7 +1104,13 @@
 
     if (isVideoMode && wpVideoUrl) {
       layer.classList.remove('agy-bg-hidden');
-      if (imgEl) imgEl.style.display = 'none';
+      if (imgEl) {
+        imgEl.style.display = 'none';
+        if (imgEl.getAttribute('src') || imgEl.getAttribute('data-src')) {
+          imgEl.removeAttribute('src');
+          imgEl.removeAttribute('data-src');
+        }
+      }
       if (videoEl) {
         videoEl.style.display = 'block';
         if (!/^(?:data|blob|file):/i.test(wpVideoUrl)) {
@@ -1140,6 +1159,8 @@
             if (!xf && mediaWrap) {
               xf = document.createElement('canvas');
               xf.id = 'agy-video-xfade';
+              xf.width = 0;
+              xf.height = 0;
               xf.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;';
               mediaWrap.insertBefore(xf, scrimEl || null);
             }
@@ -1230,10 +1251,12 @@
           };
           videoEl.src = wpVideoUrl;
           videoEl.load();
-          if (!document.hidden && !pausedEffective) {
+          if (pausedEffective) {
+            markVideoReady();
+          } else if (!document.hidden) {
             delete videoEl.dataset.agyPausedByHidden;
             videoEl.play().catch(() => {});
-          } else if (document.hidden && !pausedEffective) {
+          } else {
             videoEl.dataset.agyPausedByHidden = '1';
           }
         } else if (pausedEffective) {
@@ -1472,9 +1495,10 @@
     const mainGlow = scaleColorAlpha(mainTheme.glow, glowFactor);
     const mainSecGlow = scaleColorAlpha(mainTheme.secondaryGlow || mainTheme.glow, glowFactor);
     const bubbleGlow = scaleColorAlpha(bubbleTheme.glow, glowFactor);
-    const wpUrl = toShortBlobUrl(resolveMediaUrl(st.customWp || baseTheme.wallpaper || ''));
+    const rawWpUrl = resolveMediaUrl(st.customWp || baseTheme.wallpaper || '');
     const wpVideoUrl = resolveMediaUrl(st.customVideo || baseTheme.wallpaperVideo || '');
     const isVideoMode = Boolean(effectiveWpEnabled && st.wpMode === 'video' && wpVideoUrl);
+    const wpUrl = isVideoMode ? '' : toShortBlobUrl(rawWpUrl);
 
     let styleEl = $id('antigravity-custom-theme-active');
     if (!styleEl) {
@@ -1501,9 +1525,7 @@
 
     let bgLayers = '';
     if (isVideoMode) {
-      bgLayers = wpUrl
-        ? `linear-gradient(180deg, rgba(${overlayRgb}, 0.65) 0%, rgba(${overlayRgb}, 0.65) 100%), url("${wpUrl}")`
-        : (mainTheme.pureBg || `linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`);
+      bgLayers = mainTheme.pureBg || `linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
     } else if (wpUrl) {
       bgLayers = mainTheme.clearBackdrop
         ? `${vigLayer}linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`
@@ -1742,8 +1764,8 @@
       : (parseFloat(String(mainTheme.headerBlur || '3')) || 0);
     const effectiveBlurPx = Math.max(0, Math.min(16, rawBlurPx));
     const effectiveBlur = `${effectiveBlurPx}px`;
-    const useUnifiedGlass = Boolean(effectiveWpEnabled && wpUrl && mainTheme.unifiedGlass);
-    const useBakedGlass = Boolean(useUnifiedGlass && !isVideoMode && effectiveBlurPx > 0);
+    const useUnifiedGlass = Boolean(effectiveWpEnabled && (wpUrl || isVideoMode) && mainTheme.unifiedGlass);
+    const useBakedGlass = Boolean(useUnifiedGlass && !isVideoMode && wpUrl && effectiveBlurPx > 0);
     window.__AGY_USE_BAKED_GLASS__ = useBakedGlass;
     if (useBakedGlass) {
       syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', effectiveBlur, opts.debounceSave ? 80 : 0);
@@ -1753,7 +1775,7 @@
     if (useUnifiedGlass && !opts.debounceSave && typeof hookShellMetrics === 'function') {
       hookShellMetrics(true);
     }
-    syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
+    syncVideoAndRevealLayer(st, mainTheme, (isVideoMode && st.customVideo) ? '' : (wpUrl || rawWpUrl), wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
 
     const sidePanelCss = effectiveWpEnabled ? `
       body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not([data-agy-has-hole="1"]) {
