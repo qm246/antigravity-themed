@@ -10,6 +10,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     sanitizeCssUrl,
     escapeHtml,
     showQuickToast,
+    applyTheme,
+    rotateNextVideo,
+    openCustomThemeModal,
   } = ctx;
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
@@ -19,26 +22,34 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const PROG_ID = 'agy-read-progress';
   const HORIZON_ID = 'agy-horizon-glow';
   const CLOCK_ID = 'agy-ambient-clock';
+  const HUD_ID = 'agy-micro-hud';
   const LB_ID = 'agy-img-lightbox';
   const FINDER_ID = 'agy-chat-finder';
   const WIDE_ID = 'agy-wide-inspector';
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
+  const POMO_STORE_KEY = 'agy_pomo_v1';
 
-  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__'].forEach((k) => {
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__'].forEach((k) => {
     if (window[k]) {
       try { window[k].abort(); } catch (e) {}
       window[k] = null;
     }
   });
-  if (window.__AGY_CLOCK_TIMER__) {
-    clearInterval(window.__AGY_CLOCK_TIMER__);
-    window.__AGY_CLOCK_TIMER__ = 0;
+  ['__AGY_CLOCK_TIMER__', '__AGY_POMO_TIMER__'].forEach((k) => {
+    if (window[k]) {
+      clearInterval(window[k]);
+      window[k] = 0;
+    }
+  });
+  if (window.__AGY_AMBIENT_AUDIO__) {
+    try { window.__AGY_AMBIENT_AUDIO__.stopNow(); } catch (e) {}
+    window.__AGY_AMBIENT_AUDIO__ = null;
   }
   window.__AGY_READER_CALM_BOUND__ = false;
   window.__AGY_CRAFT_SCROLLER__ = null;
   window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_MAP_SIG__ = '';
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, CLOCK_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, CLOCK_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -80,7 +91,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v8:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v9:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -459,6 +470,94 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         color: ${accent};
         opacity: 0.85;
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.88);
+      }
+      #${CLOCK_ID} .agy-clk-pomo {
+        margin-top: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        color: ${accent};
+        font-family: 'SF Mono', ui-monospace, monospace;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+      }
+      #${HUD_ID} {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+        z-index: 29;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px 5px;
+        border-radius: 999px;
+        background: ${isLight ? 'rgba(255,255,255,0.88)' : 'rgba(8, 11, 19, 0.84)'};
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255, 255, 255, 0.12)'};
+        box-shadow: inset 0 1px 0 ${isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255, 255, 255, 0.14)'}, 0 8px 22px rgba(0, 0, 0, ${isLight ? '0.14' : '0.52'});
+        opacity: 0.36;
+        transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+        overflow: hidden;
+        user-select: none;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #${HUD_ID}.agy-hud-active {
+        opacity: 0.72;
+        border-color: rgba(${accentRgb}, 0.32);
+      }
+      #${HUD_ID}:hover,
+      #${HUD_ID}:focus-within {
+        opacity: 1 !important;
+        border-color: rgba(${accentRgb}, 0.55);
+      }
+      #${HUD_ID} button {
+        height: 22px;
+        min-width: 24px;
+        padding: 0 6px;
+        border-radius: 999px;
+        border: none;
+        background: transparent;
+        color: ${isLight ? '#334155' : '#cbd5e1'};
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        line-height: 1;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      #${HUD_ID} button:hover {
+        background: ${isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255, 255, 255, 0.11)'};
+        color: ${isLight ? '#0f172a' : '#ffffff'};
+      }
+      #${HUD_ID} button.agy-hud-on {
+        background: rgba(${accentRgb}, 0.20);
+        color: ${isLight ? '#0f172a' : '#ffffff'};
+      }
+      #${HUD_ID} .agy-hud-sep {
+        width: 1px;
+        height: 12px;
+        background: ${isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255, 255, 255, 0.11)'};
+        margin: 0 1px;
+        flex-shrink: 0;
+      }
+      #${HUD_ID} .agy-hud-pomo-txt {
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      #${HUD_ID} .agy-hud-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 1.5px;
+        background: ${accent};
+        transform-origin: left center;
+        transform: scaleX(0);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.6s linear, opacity 0.2s ease;
       }
       ${DOC} pre[data-agy-code-ready="1"],
       [data-agy-tbl-host="1"] {
@@ -2204,6 +2303,473 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  // ==================== V16: PROCEDURAL AMBIENT SOUNDSCAPE (0 MB WEB AUDIO) ====================
+  const AMBIENT_META = {
+    off: { label: 'Tắt', icon: '🔇' },
+    rain: { label: 'Pine Rain', icon: '🌧' },
+    brown: { label: 'Brown Noise', icon: '〰' },
+    wind: { label: 'Night Wind', icon: '༄' }
+  };
+  const AMBIENT_ORDER = ['off', 'rain', 'brown', 'wind'];
+  const POMO_PRESETS = { '25/5': [25, 5], '50/10': [50, 10], '15/3': [15, 3] };
+
+  function buildSeamlessNoiseBuffer(audioCtx, mode) {
+    const sr = audioCtx.sampleRate || 44100;
+    const len = sr * 6;
+    const buf = audioCtx.createBuffer(2, len, sr);
+    const fadeN = Math.floor(sr * 0.18);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      if (mode === 'brown') {
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = (last + 0.022 * w) / 1.022;
+          data[i] = Math.max(-1, Math.min(1, last * 3.2));
+        }
+      } else {
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + w * 0.0555179;
+          b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520;
+          b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522;
+          b5 = -0.7616 * b5 - w * 0.0168980;
+          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11));
+          b6 = w * 0.115926;
+        }
+      }
+      for (let i = 0; i < fadeN; i++) {
+        const t = i / fadeN;
+        data[len - fadeN + i] = data[len - fadeN + i] * (1 - t) + data[i] * t;
+      }
+    }
+    return buf;
+  }
+
+  function createAmbientEngine(mode, volPct) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    const ac = new AudioCtx();
+    const src = ac.createBufferSource();
+    src.buffer = buildSeamlessNoiseBuffer(ac, mode);
+    src.loop = true;
+
+    const master = ac.createGain();
+    master.gain.value = 0.0001;
+    let lfo = null;
+
+    if (mode === 'rain') {
+      const hp = ac.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 230;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2900;
+      const shelf = ac.createBiquadFilter();
+      shelf.type = 'lowshelf';
+      shelf.frequency.value = 180;
+      shelf.gain.value = 2.2;
+      lfo = ac.createOscillator();
+      lfo.frequency.value = 0.11;
+      const lfoGain = ac.createGain();
+      lfoGain.gain.value = 420;
+      lfo.connect(lfoGain).connect(lp.frequency);
+      src.connect(hp).connect(lp).connect(shelf).connect(master).connect(ac.destination);
+      lfo.start();
+    } else if (mode === 'brown') {
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 380;
+      lp.Q.value = 0.6;
+      src.connect(lp).connect(master).connect(ac.destination);
+    } else {
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 340;
+      bp.Q.value = 2.2;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1050;
+      lfo = ac.createOscillator();
+      lfo.frequency.value = 0.075;
+      const lfoGain = ac.createGain();
+      lfoGain.gain.value = 145;
+      lfo.connect(lfoGain).connect(bp.frequency);
+      src.connect(bp).connect(lp).connect(master).connect(ac.destination);
+      lfo.start();
+    }
+    src.start();
+
+    let stopTimer = 0;
+    const api = {
+      mode,
+      ac,
+      setTargetGain(v) {
+        if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
+        const target = Math.max(0.0001, Math.min(0.45, v));
+        try {
+          const now = ac.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+          master.gain.linearRampToValueAtTime(target, now + 0.4);
+        } catch (e) {}
+      },
+      ensureResumed() {
+        if (ac.state === 'suspended') ac.resume().catch(() => {});
+      },
+      fadeOutAndStop() {
+        try {
+          const now = ac.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+          master.gain.linearRampToValueAtTime(0.0001, now + 0.28);
+        } catch (e) {}
+        if (stopTimer) clearTimeout(stopTimer);
+        stopTimer = setTimeout(() => api.stopNow(), 320);
+      },
+      stopNow() {
+        if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
+        try { src.stop(); } catch (e) {}
+        try { if (lfo) lfo.stop(); } catch (e) {}
+        try { ac.close(); } catch (e) {}
+      }
+    };
+    const gainScale = mode === 'brown' ? 0.42 : (mode === 'wind' ? 0.38 : 0.30);
+    api.setTargetGain((Math.max(5, Math.min(80, Number(volPct) || 28)) / 100) * gainScale);
+    api.ensureResumed();
+    return api;
+  }
+
+  function bindAudioLifecycle() {
+    if (window.__AGY_AUDIO_AC__) return;
+    const ac = new AbortController();
+    window.__AGY_AUDIO_AC__ = ac;
+    const resync = () => syncAmbientAudio(getState());
+    window.addEventListener('blur', resync, { signal: ac.signal });
+    window.addEventListener('focus', resync, { signal: ac.signal });
+    document.addEventListener('visibilitychange', resync, { signal: ac.signal });
+    const unlock = () => {
+      const eng = window.__AGY_AMBIENT_AUDIO__;
+      if (eng) eng.ensureResumed();
+    };
+    window.addEventListener('pointerdown', unlock, { capture: true, passive: true, signal: ac.signal });
+    window.addEventListener('keydown', unlock, { capture: true, passive: true, signal: ac.signal });
+  }
+
+  function syncAmbientAudio(stOverride) {
+    const st = stOverride || getState();
+    const mode = AMBIENT_META[st.ambientSound] ? st.ambientSound : 'off';
+    const cur = window.__AGY_AMBIENT_AUDIO__;
+    if (mode === 'off') {
+      if (cur) {
+        cur.fadeOutAndStop();
+        window.__AGY_AMBIENT_AUDIO__ = null;
+      }
+      return;
+    }
+    bindAudioLifecycle();
+    const mutedByBlur = Boolean(st.pauseOnBlur && (document.hidden || !document.hasFocus()));
+    const gainScale = mode === 'brown' ? 0.42 : (mode === 'wind' ? 0.38 : 0.30);
+    const desiredGain = mutedByBlur ? 0.0001 : ((Math.max(5, Math.min(80, Number(st.ambientVol) || 28)) / 100) * gainScale);
+    if (!cur || cur.mode !== mode) {
+      if (cur) cur.fadeOutAndStop();
+      window.__AGY_AMBIENT_AUDIO__ = createAmbientEngine(mode, mutedByBlur ? 0 : st.ambientVol);
+      if (window.__AGY_AMBIENT_AUDIO__ && mutedByBlur) window.__AGY_AMBIENT_AUDIO__.setTargetGain(0.0001);
+    } else {
+      cur.setTargetGain(desiredGain);
+      if (!mutedByBlur) cur.ensureResumed();
+    }
+  }
+
+  function setAmbientSound(mode, silent = false) {
+    const next = AMBIENT_META[mode] ? mode : 'off';
+    if (typeof applyTheme === 'function') applyTheme({ ambientSound: next });
+    syncAmbientAudio({ ...getState(), ambientSound: next });
+    if (!silent && typeof showQuickToast === 'function') {
+      const m = AMBIENT_META[next];
+      showQuickToast(next === 'off' ? '🔇 Đã tắt âm thanh nền' : `${m.icon} Âm thanh nền: ${m.label}`);
+    }
+    updateMicroHud();
+  }
+
+  function cycleAmbientSound() {
+    const cur = getState().ambientSound || 'off';
+    const next = AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(cur) + 1) % AMBIENT_ORDER.length];
+    setAmbientSound(next, false);
+  }
+
+  // ==================== V16: MINI FOCUS TIMER (POMODORO) ====================
+  function playSoftChime() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ac = new AudioCtx();
+      const now = ac.currentTime;
+      [[528, 0], [660, 0.16]].forEach(([freq, delay]) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.linearRampToValueAtTime(0.08, now + delay + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.95);
+        osc.connect(g).connect(ac.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 1.0);
+      });
+      setTimeout(() => { try { ac.close(); } catch (e) {} }, 1350);
+    } catch (e) {}
+  }
+
+  function readPomo() {
+    if (window.__AGY_POMO__) return window.__AGY_POMO__;
+    try {
+      const raw = sessionStorage.getItem(POMO_STORE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          window.__AGY_POMO__ = p;
+          return p;
+        }
+      }
+    } catch (e) {}
+    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
+    const init = { active: false, paused: false, phase: 'focus', totalSec: fm * 60, remSec: fm * 60, endAt: 0, doneCount: 0 };
+    window.__AGY_POMO__ = init;
+    return init;
+  }
+
+  function savePomo(ps) {
+    window.__AGY_POMO__ = ps;
+    try { sessionStorage.setItem(POMO_STORE_KEY, JSON.stringify(ps)); } catch (e) {}
+  }
+
+  function fmtMMSS(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function syncPomoInterval() {
+    const ps = readPomo();
+    if (ps.active && !ps.paused) {
+      if (!window.__AGY_POMO_TIMER__) {
+        window.__AGY_POMO_TIMER__ = setInterval(tickPomo, 1000);
+      }
+    } else if (window.__AGY_POMO_TIMER__) {
+      clearInterval(window.__AGY_POMO_TIMER__);
+      window.__AGY_POMO_TIMER__ = 0;
+    }
+  }
+
+  function tickPomo() {
+    const ps = readPomo();
+    if (!ps.active || ps.paused) { syncPomoInterval(); return; }
+    const rem = Math.max(0, Math.round((ps.endAt - Date.now()) / 1000));
+    ps.remSec = rem;
+    if (rem <= 0) {
+      playSoftChime();
+      const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
+      if (ps.phase === 'focus') {
+        ps.doneCount = (ps.doneCount || 0) + 1;
+        ps.phase = 'break';
+        ps.totalSec = bm * 60;
+        ps.remSec = bm * 60;
+        if (typeof showQuickToast === 'function') showQuickToast(`✓ Xong phiên Focus ${fm}p! Nghỉ ${bm}p ☕ (bấm ⏱ để tiếp tục)`);
+      } else {
+        ps.phase = 'focus';
+        ps.totalSec = fm * 60;
+        ps.remSec = fm * 60;
+        if (typeof showQuickToast === 'function') showQuickToast(`⚡ Hết giờ nghỉ! Sẵn sàng phiên Focus ${fm}p mới`);
+      }
+      ps.paused = true;
+      ps.endAt = 0;
+      savePomo(ps);
+      syncPomoInterval();
+    } else {
+      savePomo(ps);
+    }
+    updateMicroHud();
+    updateClockPomoSub();
+  }
+
+  function togglePomo() {
+    const ps = readPomo();
+    const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
+    if (!ps.active) {
+      ps.active = true;
+      ps.paused = false;
+      ps.phase = 'focus';
+      ps.totalSec = fm * 60;
+      ps.remSec = fm * 60;
+      ps.endAt = Date.now() + ps.remSec * 1000;
+      if (typeof showQuickToast === 'function') showQuickToast(`⏱ Bắt đầu phiên Focus ${fm} phút`);
+    } else if (ps.paused) {
+      ps.paused = false;
+      ps.endAt = Date.now() + Math.max(1, ps.remSec) * 1000;
+      if (typeof showQuickToast === 'function') showQuickToast(`▶ Tiếp tục ${ps.phase === 'focus' ? 'Focus' : 'Nghỉ'} (${fmtMMSS(ps.remSec)})`);
+    } else {
+      ps.remSec = Math.max(1, Math.round((ps.endAt - Date.now()) / 1000));
+      ps.paused = true;
+      ps.endAt = 0;
+      if (typeof showQuickToast === 'function') showQuickToast(`⏸ Tạm dừng Pomodoro (${fmtMMSS(ps.remSec)})`);
+    }
+    savePomo(ps);
+    syncPomoInterval();
+    updateMicroHud();
+    updateClockPomoSub();
+    return ps;
+  }
+
+  function resetPomo(silent = false) {
+    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
+    const ps = { active: false, paused: false, phase: 'focus', totalSec: fm * 60, remSec: fm * 60, endAt: 0, doneCount: readPomo().doneCount || 0 };
+    savePomo(ps);
+    syncPomoInterval();
+    updateMicroHud();
+    updateClockPomoSub();
+    if (!silent && typeof showQuickToast === 'function') showQuickToast(`↺ Đã đặt lại Pomodoro (${fm}p)`);
+    return ps;
+  }
+
+  function updateClockPomoSub() {
+    const clk = document.getElementById(CLOCK_ID);
+    if (!clk) return;
+    let sub = clk.querySelector('.agy-clk-pomo');
+    const ps = readPomo();
+    if (!ps.active) {
+      if (sub) sub.remove();
+      return;
+    }
+    if (!sub) {
+      sub = document.createElement('div');
+      sub.className = 'agy-clk-pomo';
+      clk.appendChild(sub);
+    }
+    const lbl = ps.phase === 'focus' ? 'FOCUS' : 'BREAK';
+    sub.textContent = `${lbl} · ${fmtMMSS(ps.remSec)}${ps.paused ? ' (PAUSED)' : ''}`;
+  }
+
+  // ==================== V16: DISCREET EDGE MICRO-HUD ====================
+  function removeMicroHud() {
+    const el = document.getElementById(HUD_ID);
+    if (el) el.remove();
+  }
+
+  function updateMicroHud() {
+    const hud = document.getElementById(HUD_ID);
+    if (!hud) return;
+    const st = getState();
+    const ps = readPomo();
+    const soundOn = st.ambientSound && st.ambientSound !== 'off';
+    hud.classList.toggle('agy-hud-active', Boolean(soundOn || ps.active || st.zenMode));
+
+    const playBtn = hud.querySelector('[data-hud="play"]');
+    if (playBtn) {
+      playBtn.textContent = st.videoPaused ? '▶' : '⏸';
+      playBtn.title = st.videoPaused ? 'Phát tiếp video nền (⌃⌥P)' : 'Tạm dừng video nền (⌃⌥P)';
+      playBtn.classList.toggle('agy-hud-on', Boolean(st.videoPaused));
+    }
+    const sndBtn = hud.querySelector('[data-hud="sound"]');
+    if (sndBtn) {
+      const m = AMBIENT_META[st.ambientSound] || AMBIENT_META.off;
+      sndBtn.textContent = soundOn ? m.icon : '♪';
+      sndBtn.title = soundOn ? `Âm thanh: ${m.label} (bấm để đổi / tắt)` : 'Bật âm thanh nền tập trung (Pine Rain / Brown / Wind)';
+      sndBtn.classList.toggle('agy-hud-on', Boolean(soundOn));
+    }
+    const pomoBtn = hud.querySelector('[data-hud="pomo"]');
+    if (pomoBtn) {
+      const txtEl = pomoBtn.querySelector('.agy-hud-pomo-txt');
+      if (txtEl) txtEl.textContent = ps.active ? fmtMMSS(ps.remSec) : '';
+      pomoBtn.classList.toggle('agy-hud-on', Boolean(ps.active && !ps.paused));
+      pomoBtn.title = ps.active
+        ? `Pomodoro (${ps.phase === 'focus' ? 'Focus' : 'Nghỉ'}) · Bấm để ${ps.paused ? 'tiếp tục' : 'tạm dừng'} · Chuột phải đặt lại`
+        : `Bắt đầu Pomodoro ${st.pomoPreset || '25/5'} (Chuột phải để đặt lại)`;
+    }
+    const bar = hud.querySelector('.agy-hud-bar');
+    if (bar) {
+      if (ps.active && ps.totalSec > 0) {
+        const pct = Math.max(0.02, Math.min(1, 1 - (ps.remSec / ps.totalSec)));
+        bar.style.opacity = '0.9';
+        bar.style.transform = `scaleX(${pct.toFixed(4)})`;
+      } else {
+        bar.style.opacity = '0';
+        bar.style.transform = 'scaleX(0)';
+      }
+    }
+    const zenBtn = hud.querySelector('[data-hud="zen"]');
+    if (zenBtn) {
+      zenBtn.classList.toggle('agy-hud-on', Boolean(st.zenMode));
+      zenBtn.title = st.zenMode ? 'Tắt Zen Reader Mode (⌃⌥Z)' : 'Bật Zen Reader Mode (⌃⌥Z)';
+    }
+  }
+
+  function syncMicroHud(shell, enabled) {
+    if (!enabled) {
+      removeMicroHud();
+      return;
+    }
+    const mainBody = shell.querySelector('[data-main-content-body="true"]');
+    if (!mainBody) return;
+    if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
+    let hud = document.getElementById(HUD_ID);
+    if (!hud || hud.parentElement !== mainBody) {
+      if (hud) hud.remove();
+      hud = document.createElement('div');
+      hud.id = HUD_ID;
+      hud.innerHTML = `
+        <button type="button" data-hud="play" aria-label="Play or pause video">⏸</button>
+        <button type="button" data-hud="next" title="Chuyển video tiếp theo (⌃⌥])" aria-label="Next video">⏭</button>
+        <span class="agy-hud-sep"></span>
+        <button type="button" data-hud="sound" aria-label="Cycle ambient soundscape">♪</button>
+        <button type="button" data-hud="pomo" aria-label="Toggle Pomodoro focus timer"><span>⏱</span><span class="agy-hud-pomo-txt"></span></button>
+        <span class="agy-hud-sep"></span>
+        <button type="button" data-hud="zen" aria-label="Toggle Zen Reader">◎</button>
+        <button type="button" data-hud="dock" title="Mở nhanh Custom Theme Studio (Dock phải)" aria-label="Open Docked Studio">◨</button>
+        <i class="agy-hud-bar"></i>
+      `;
+      hud.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button[data-hud]') : null;
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.dataset.hud;
+        if (act === 'play' && typeof applyTheme === 'function') {
+          const next = !getState().videoPaused;
+          applyTheme({ videoPaused: next });
+          if (typeof showQuickToast === 'function') showQuickToast(next ? '⏸ Đã tạm dừng video nền' : '▶ Tiếp tục phát video nền');
+          updateMicroHud();
+        } else if (act === 'next' && typeof rotateNextVideo === 'function') {
+          if (!rotateNextVideo(true) && typeof showQuickToast === 'function') showQuickToast('Cần ít nhất 2 video trong thư viện');
+        } else if (act === 'sound') {
+          cycleAmbientSound();
+        } else if (act === 'pomo') {
+          togglePomo();
+        } else if (act === 'zen' && typeof applyTheme === 'function') {
+          const next = !getState().zenMode;
+          applyTheme({ zenMode: next });
+          if (typeof showQuickToast === 'function') showQuickToast(next ? 'Zen Reader: BẬT (⌃⌥Z)' : 'Zen Reader: TẮT');
+          updateMicroHud();
+        } else if (act === 'dock' && typeof openCustomThemeModal === 'function') {
+          window.__AGY_STUDIO_DOCKED__ = true;
+          openCustomThemeModal();
+        }
+      });
+      hud.addEventListener('contextmenu', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button[data-hud="pomo"]') : null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        resetPomo(false);
+      });
+      mainBody.appendChild(hud);
+    }
+    updateMicroHud();
+  }
+
   function syncAll() {
     const shell = findActiveShell();
     const st = getState();
@@ -2211,12 +2777,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     syncMarkdownTableWrappers(shell);
     syncEmptyGreeting(st);
     syncHidePromo(shell, Boolean(st.hidePromo));
+    syncAmbientAudio(st);
+    syncPomoInterval();
     if (st.autoCalm) bindAutoCalm();
     else unbindAutoCalm();
     bindV10Interactions();
     const craftOn = Boolean(st.uiCraft);
     const { accent, isLight } = getActiveAccent();
     ensureStyles(accent, craftOn, isLight);
+    syncMicroHud(shell, Boolean(st.microHud));
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn && !st.ambientClock) {
       removeConvMap();
       removeAmbientClock();
@@ -2227,6 +2796,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     syncObsidianCraft(shell, craftOn);
     syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
+    updateClockPomoSub();
     syncCodeBlocks(shell, Boolean(st.codeTools));
     syncTableTools(shell, Boolean(st.codeTools));
     syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode));
@@ -2235,10 +2805,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function cleanup() {
     unbindAutoCalm();
     removeAmbientClock();
+    removeMicroHud();
     teardownCraftDom();
-    if (window.__AGY_V10_AC__) {
-      try { window.__AGY_V10_AC__.abort(); } catch (e) {}
-      window.__AGY_V10_AC__ = null;
+    if (window.__AGY_AMBIENT_AUDIO__) {
+      try { window.__AGY_AMBIENT_AUDIO__.stopNow(); } catch (e) {}
+      window.__AGY_AMBIENT_AUDIO__ = null;
+    }
+    ['__AGY_V10_AC__', '__AGY_AUDIO_AC__'].forEach((k) => {
+      if (window[k]) {
+        try { window[k].abort(); } catch (e) {}
+        window[k] = null;
+      }
+    });
+    if (window.__AGY_POMO_TIMER__) {
+      clearInterval(window.__AGY_POMO_TIMER__);
+      window.__AGY_POMO_TIMER__ = 0;
     }
     removeConvMap();
     const stEl = document.getElementById(STYLE_ID);
@@ -2252,6 +2833,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   window.__AGY_SYNC_GREETING__ = syncEmptyGreeting;
+  window.__AGY_SET_AMBIENT_SOUND__ = setAmbientSound;
+  window.__AGY_CYCLE_AMBIENT__ = cycleAmbientSound;
+  window.__AGY_POMO_TOGGLE__ = togglePomo;
+  window.__AGY_POMO_RESET__ = resetPomo;
+  window.__AGY_POMO_STATUS__ = readPomo;
   window.__AGY_READER_SYNC__ = syncAll;
   window.__AGY_READER_CLEANUP__ = cleanup;
   window.__AGY_STEP_TURN__ = stepTurn;

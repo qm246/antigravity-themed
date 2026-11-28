@@ -192,6 +192,66 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '🌧',
+        title: 'Âm thanh nền: Pine Rain (Mưa rừng thông)',
+        meta: cur.ambientSound === 'rain' ? 'Đang phát' : '0 MB WebAudio',
+        kw: 'ambient sound rain mua rung thong audio focus',
+        run: () => { if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__('rain'); else applyTheme({ ambientSound: 'rain' }); }
+      },
+      {
+        icon: '〰',
+        title: 'Âm thanh nền: Obsidian Brown Noise (Ồn nâu trầm)',
+        meta: cur.ambientSound === 'brown' ? 'Đang phát' : '0 MB WebAudio',
+        kw: 'ambient sound brown noise on nau tap trung focus',
+        run: () => { if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__('brown'); else applyTheme({ ambientSound: 'brown' }); }
+      },
+      {
+        icon: '༄',
+        title: 'Âm thanh nền: Night Wind (Gió đêm)',
+        meta: cur.ambientSound === 'wind' ? 'Đang phát' : '0 MB WebAudio',
+        kw: 'ambient sound wind gio dem night sky',
+        run: () => { if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__('wind'); else applyTheme({ ambientSound: 'wind' }); }
+      },
+      {
+        icon: '🔇',
+        title: 'Tắt âm thanh nền (Ambient Soundscape Off)',
+        meta: cur.ambientSound === 'off' ? 'Đang tắt' : 'Tắt ngay',
+        kw: 'mute off tat am thanh soundscape',
+        run: () => { if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__('off'); else applyTheme({ ambientSound: 'off' }); }
+      },
+      {
+        icon: '⏱',
+        title: 'Pomodoro Focus: Bắt đầu / Tạm dừng phiên tập trung',
+        meta: cur.pomoPreset || '25/5',
+        kw: 'pomodoro focus timer dem nguoc hoc tap ctf',
+        run: () => { if (typeof window.__AGY_POMO_TOGGLE__ === 'function') window.__AGY_POMO_TOGGLE__(); }
+      },
+      {
+        icon: '↺',
+        title: 'Pomodoro Focus: Đặt lại đồng hồ',
+        meta: 'Reset',
+        kw: 'pomodoro reset dat lai timer',
+        run: () => { if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(false); }
+      },
+      {
+        icon: '◨',
+        title: cur.microHud ? 'Tắt Edge Micro-HUD (Thanh mini góc trên phải)' : 'Bật Edge Micro-HUD (Thanh mini góc trên phải)',
+        meta: cur.microHud ? 'Đang bật' : 'Đang tắt',
+        kw: 'micro hud pill quick controls goc tren phai',
+        run: () => {
+          const next = !cur.microHud;
+          applyTheme({ microHud: next });
+          showQuickToast(next ? 'Edge Micro-HUD: BẬT' : 'Edge Micro-HUD: TẮT');
+        }
+      },
+      {
+        icon: '◨',
+        title: 'Mở Studio ở chế độ Dock phải (Live Tuning)',
+        meta: '440px Drawer',
+        kw: 'studio dock live tuning phai drawer',
+        run: () => { window.__AGY_STUDIO_DOCKED__ = true; openCustomThemeModal(); }
+      },
+      {
         icon: '↑',
         title: 'Nhảy về câu hỏi trước đó (Previous Turn)',
         meta: '⌃⌥,',

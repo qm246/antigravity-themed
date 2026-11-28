@@ -1028,9 +1028,45 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           </div>
 
           <div class="agy-st-card">
+            <div class="agy-st-sec-title">Immersive Focus Studio (Âm thanh nền 0 MB &amp; Pomodoro)</div>
+            <div class="agy-st-sec-sub">Âm thanh Web Audio API sinh trực tiếp không tốn ổ cứng, tự dịu khi rời cửa sổ; kèm bộ đếm Focus tích hợp trên Edge Micro-HUD.</div>
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Âm thanh nền:
+                <select id="agy-amb-sound-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3.5px 9px; font-size: 11.5px; cursor: pointer;">
+                  <option value="off" ${st.ambientSound === 'off' ? 'selected' : ''}>🔇 Tắt</option>
+                  <option value="rain" ${st.ambientSound === 'rain' ? 'selected' : ''}>🌧 Pine Rain (Mưa rừng thông)</option>
+                  <option value="brown" ${st.ambientSound === 'brown' ? 'selected' : ''}>〰 Obsidian Brown Noise</option>
+                  <option value="wind" ${st.ambientSound === 'wind' ? 'selected' : ''}>༄ Night Wind (Gió đêm)</option>
+                </select>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Âm lượng <input id="agy-amb-vol-slider" type="range" min="5" max="80" step="1" value="${st.ambientVol}" style="width: 84px;" />
+                <strong id="agy-amb-vol-val" style="min-width: 32px; color: #f8fafc;">${st.ambientVol}%</strong>
+              </label>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                Pomodoro:
+                <select id="agy-pomo-preset-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3.5px 9px; font-size: 11.5px; cursor: pointer;">
+                  <option value="25/5" ${st.pomoPreset === '25/5' ? 'selected' : ''}>25 / 5 phút (Chuẩn)</option>
+                  <option value="50/10" ${st.pomoPreset === '50/10' ? 'selected' : ''}>50 / 10 phút (Deep Work)</option>
+                  <option value="15/3" ${st.pomoPreset === '15/3' ? 'selected' : ''}>15 / 3 phút (Sprint)</option>
+                </select>
+              </label>
+              <button id="agy-pomo-toggle-btn" type="button" style="padding: 4.5px 11px; border-radius: 7px; background: rgba(255,255,255,0.10); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 11.5px; font-weight: 500; cursor: pointer;">⏱ Bắt đầu / Tạm dừng</button>
+              <button id="agy-pomo-reset-btn" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11.5px; cursor: pointer;">↺ Đặt lại</button>
+            </div>
+          </div>
+
+          <div class="agy-st-card">
             <div class="agy-st-sec-title">Thẩm mỹ thông minh &amp; Bảo vệ Pin</div>
             <div class="agy-st-sec-sub">Công tắc gọn 1 chạm — mọi tính năng đều chạy nhẹ 120fps.</div>
             <div class="agy-st-tile-grid">
+              <label class="agy-st-tile" title="Thanh điều khiển mini kín đáo ở góc trên phải khung chat (Video, Âm thanh, Pomodoro, Zen, Studio Dock)">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Edge Micro-HUD</div><div style="font-size: 10.5px; color: #94a3b8;">Thanh điều khiển 1 chạm kín đáo góc trên phải</div></div>
+                <input id="agy-microhud-toggle" type="checkbox" ${st.microHud ? 'checked' : ''} />
+              </label>
               <label class="agy-st-tile" title="Ánh sáng viền kính 1px, mép cuộn mờ mềm, thanh tiến độ đọc &amp; Lightbox ảnh">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Obsidian Craft</div><div style="font-size: 10.5px; color: #94a3b8;">Viền kính, fade cuộn, thanh đọc &amp; lightbox</div></div>
                 <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} />
@@ -1541,6 +1577,48 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (clockToggle) {
       clockToggle.addEventListener('change', (e) => {
         applyTheme({ ambientClock: e.target.checked });
+      });
+    }
+    const microHudToggle = container.querySelector('#agy-microhud-toggle');
+    if (microHudToggle) {
+      microHudToggle.addEventListener('change', (e) => {
+        applyTheme({ microHud: e.target.checked });
+      });
+    }
+    const ambSoundSel = container.querySelector('#agy-amb-sound-select');
+    if (ambSoundSel) {
+      ambSoundSel.addEventListener('change', (e) => {
+        const mode = e.target.value;
+        if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__(mode, false);
+        else applyTheme({ ambientSound: mode });
+      });
+    }
+    const ambVolSlider = container.querySelector('#agy-amb-vol-slider');
+    const ambVolVal = container.querySelector('#agy-amb-vol-val');
+    if (ambVolSlider) {
+      ambVolSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (ambVolVal) ambVolVal.textContent = v + '%';
+        applyTheme({ ambientVol: v }, { debounceSave: true });
+      });
+    }
+    const pomoSel = container.querySelector('#agy-pomo-preset-select');
+    if (pomoSel) {
+      pomoSel.addEventListener('change', (e) => {
+        applyTheme({ pomoPreset: e.target.value });
+        if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(true);
+      });
+    }
+    const pomoToggleBtn = container.querySelector('#agy-pomo-toggle-btn');
+    if (pomoToggleBtn) {
+      pomoToggleBtn.addEventListener('click', () => {
+        if (typeof window.__AGY_POMO_TOGGLE__ === 'function') window.__AGY_POMO_TOGGLE__();
+      });
+    }
+    const pomoResetBtn = container.querySelector('#agy-pomo-reset-btn');
+    if (pomoResetBtn) {
+      pomoResetBtn.addEventListener('click', () => {
+        if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(false);
       });
     }
     const lhSlider = container.querySelector('#agy-lh-slider');
@@ -2163,7 +2241,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2243,7 +2321,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         hidePromo: true,
         autoCalm: true,
         uiCraft: true,
-        ambientClock: true
+        ambientClock: true,
+        microHud: true,
+        ambientSound: 'off',
+        ambientVol: 28,
+        pomoPreset: '25/5'
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();
