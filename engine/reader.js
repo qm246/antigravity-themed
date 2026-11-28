@@ -14,28 +14,24 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const TIP_ID = 'agy-conv-map-tip';
   const PROG_ID = 'agy-read-progress';
   const LB_ID = 'agy-img-lightbox';
+  const FINDER_ID = 'agy-chat-finder';
+  const WIDE_ID = 'agy-wide-inspector';
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
 
-  if (window.__AGY_READER_AC__) {
-    try { window.__AGY_READER_AC__.abort(); } catch (e) {}
-    window.__AGY_READER_AC__ = null;
-  }
-  if (window.__AGY_CRAFT_AC__) {
-    try { window.__AGY_CRAFT_AC__.abort(); } catch (e) {}
-    window.__AGY_CRAFT_AC__ = null;
-  }
-  if (window.__AGY_V10_AC__) {
-    try { window.__AGY_V10_AC__.abort(); } catch (e) {}
-    window.__AGY_V10_AC__ = null;
-  }
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__'].forEach((k) => {
+    if (window[k]) {
+      try { window[k].abort(); } catch (e) {}
+      window[k] = null;
+    }
+  });
   window.__AGY_READER_CALM_BOUND__ = false;
   window.__AGY_CRAFT_SCROLLER__ = null;
   window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_MAP_SIG__ = '';
-  const staleStyle = document.getElementById(STYLE_ID);
-  if (staleStyle) staleStyle.remove();
-  const staleLb = document.getElementById(LB_ID);
-  if (staleLb) staleLb.remove();
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+    const n = document.getElementById(id);
+    if (n) n.remove();
+  });
 
   const LANG_SHORT = {
     python: 'PY', py: 'PY',
@@ -60,6 +56,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return '148, 163, 184';
   }
 
+  function getActiveAccent() {
+    const st = getState();
+    const baseTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const uiTh = resolveUiTheme(baseTh, st);
+    return { accent: uiTh.primary || '#94a3b8', isLight: Boolean(uiTh.isLight) };
+  }
+
   function ensureStyles(accent, craftOn, isLight) {
     let el = document.getElementById(STYLE_ID);
     if (!el) {
@@ -67,7 +70,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v4:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v5:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -234,10 +237,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       .agy-shell[data-agy-calm="1"] #agy-live-bg-layer::after {
         opacity: 1;
       }
-      ${AR} pre[data-agy-code-ready="1"] {
+      ${AR} pre[data-agy-code-ready="1"],
+      [data-agy-tbl-host="1"] {
         position: relative !important;
       }
-      .agy-code-bar {
+      .agy-code-bar,
+      .agy-tbl-bar {
         position: absolute;
         top: 6px;
         right: 44px;
@@ -249,16 +254,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         pointer-events: none;
         transition: opacity 0.16s ease;
       }
+      .agy-tbl-bar {
+        right: 8px;
+        top: 6px;
+      }
       ${AR} pre:hover > .agy-code-bar,
       ${AR} pre.agy-code-collapsed > .agy-code-bar,
-      ${AR} pre.agy-code-wrap > .agy-code-bar {
+      ${AR} pre.agy-code-wrap > .agy-code-bar,
+      [data-agy-tbl-host="1"]:hover > .agy-tbl-bar {
         opacity: 0.96;
         pointer-events: auto;
       }
       .agy-code-meta {
         padding: 2px 6px;
         border-radius: 5px;
-        background: rgba(6, 9, 15, 0.78);
+        background: rgba(6, 9, 15, 0.82);
         border: 1px solid rgba(255, 255, 255, 0.09);
         color: #94a3b8;
         font-family: 'SF Mono', ui-monospace, Menlo, monospace;
@@ -272,19 +282,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         padding: 2px 7px;
         border-radius: 5px;
         border: 1px solid rgba(255, 255, 255, 0.16);
-        background: rgba(7, 10, 16, 0.88);
+        background: rgba(7, 10, 16, 0.90);
         color: #cbd5e1;
         font-family: 'SF Mono', ui-monospace, Menlo, monospace;
         font-size: 10.5px;
         line-height: 1.35;
         cursor: pointer;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
         transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
       }
       .agy-code-pill:hover,
       .agy-code-pill.active {
         border-color: ${accent};
         color: #ffffff;
-        background: rgba(14, 18, 28, 0.96);
+        background: rgba(14, 18, 28, 0.98);
       }
       ${AR} pre.agy-code-wrap,
       ${AR} pre.agy-code-wrap code {
@@ -414,6 +425,90 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      #${FINDER_ID} {
+        position: fixed;
+        top: 50px;
+        right: 26px;
+        width: min(410px, 90vw);
+        z-index: 2147482450;
+        background: rgba(8, 11, 18, 0.97);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 13px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 64px rgba(0, 0, 0, 0.86);
+        color: #f1f5f9;
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+      #${FINDER_ID} mark {
+        background: rgba(${accentRgb}, 0.34);
+        color: #ffffff;
+        padding: 0 2px;
+        border-radius: 3px;
+      }
+      #${WIDE_ID} {
+        position: fixed;
+        inset: 0;
+        z-index: 2147482580;
+        background: rgba(3, 5, 10, 0.86);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #${WIDE_ID} .agy-wide-box {
+        width: min(92vw, 1380px);
+        max-height: 86vh;
+        display: flex;
+        flex-direction: column;
+        background: rgba(8, 11, 18, 0.98);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 14px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 30px 84px rgba(0, 0, 0, 0.92);
+        overflow: hidden;
+        color: #e2e8f0;
+      }
+      #${WIDE_ID} .agy-wide-body {
+        overflow: auto;
+        padding: 16px 20px;
+        flex: 1;
+      }
+      #${WIDE_ID} table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      #${WIDE_ID} th,
+      #${WIDE_ID} td {
+        padding: 9px 13px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        text-align: left;
+        vertical-align: top;
+      }
+      #${WIDE_ID} thead tr {
+        background: rgba(255, 255, 255, 0.06);
+        color: #ffffff;
+      }
+      #${WIDE_ID} tbody tr:nth-child(even) {
+        background: rgba(255, 255, 255, 0.025);
+      }
+      #${WIDE_ID} pre {
+        margin: 0;
+        padding: 14px 16px;
+        border-radius: 10px;
+        background: rgba(4, 6, 11, 0.92);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        overflow: auto;
+        color: #e2e8f0;
+      }
+      #${WIDE_ID} pre.agy-wide-wrap {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
       @keyframes agyJumpFlash {
         0% { box-shadow: 0 0 0 2px ${accent}, 0 0 22px rgba(255, 255, 255, 0.18); }
         100% { box-shadow: 0 0 0 0px transparent; }
@@ -439,6 +534,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     else if (topClip) el.dataset.agyFade = 'top';
     else if (botClip) el.dataset.agyFade = 'bot';
     else delete el.dataset.agyFade;
+  }
+
+  function flashElement(target) {
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('agy-jump-flash');
+    void target.offsetWidth;
+    target.classList.add('agy-jump-flash');
   }
 
   function syncActiveMapDot(shell) {
@@ -486,14 +589,498 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     });
   }
 
+  function tableToMatrix(tbl) {
+    const rows = [];
+    tbl.querySelectorAll('tr').forEach((tr) => {
+      const cells = Array.from(tr.children)
+        .filter((c) => c.tagName === 'TH' || c.tagName === 'TD')
+        .map((c) => (c.textContent || '').replace(/\s+/g, ' ').trim());
+      if (cells.length) rows.push(cells);
+    });
+    return rows;
+  }
+
+  function tableToMarkdown(tbl) {
+    const rows = tableToMatrix(tbl);
+    if (!rows.length) return '';
+    const cols = Math.max(...rows.map((r) => r.length));
+    const pad = (r) => Array.from({ length: cols }, (_, i) => (r[i] || '').replace(/\|/g, '\\|'));
+    const header = pad(rows[0]);
+    const sep = Array.from({ length: cols }, () => '---');
+    const body = rows.slice(1).map(pad);
+    return [
+      `| ${header.join(' | ')} |`,
+      `| ${sep.join(' | ')} |`,
+      ...body.map((r) => `| ${r.join(' | ')} |`),
+    ].join('\n');
+  }
+
+  function tableToCsv(tbl) {
+    const rows = tableToMatrix(tbl);
+    return rows.map((r) => r.map((cell) => {
+      const s = String(cell || '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(',')).join('\n');
+  }
+
+  function openWideInspector(kind, sourceEl, metaLabel) {
+    const prev = document.getElementById(WIDE_ID);
+    if (prev) prev.remove();
+    const { accent } = getActiveAccent();
+
+    const wrap = document.createElement('div');
+    wrap.id = WIDE_ID;
+    const box = document.createElement('div');
+    box.className = 'agy-wide-box';
+
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,0.09);background:rgba(12,16,26,0.72);';
+    const title = document.createElement('div');
+    title.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#f8fafc;';
+    title.innerHTML = `<span style="color:${accent};">⤢</span><span>${escapeHtml(metaLabel || (kind === 'table' ? 'Table Inspector' : 'Code Inspector'))}</span>`;
+
+    const acts = document.createElement('div');
+    acts.style.cssText = 'display:flex;align-items:center;gap:6px;';
+    const mkBtn = (label, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'agy-code-pill';
+      b.textContent = label;
+      b.addEventListener('click', (e) => { e.stopPropagation(); onClick(b); });
+      return b;
+    };
+
+    const body = document.createElement('div');
+    body.className = 'agy-wide-body';
+
+    if (kind === 'table') {
+      const clone = sourceEl.cloneNode(true);
+      clone.querySelectorAll('.agy-tbl-bar').forEach((n) => n.remove());
+      body.appendChild(clone);
+      acts.appendChild(mkBtn('Copy MD', (b) => {
+        copyText(tableToMarkdown(sourceEl)).then(() => {
+          b.textContent = 'Copied MD ✓'; b.classList.add('active');
+          setTimeout(() => { b.textContent = 'Copy MD'; b.classList.remove('active'); }, 1200);
+        });
+      }));
+      acts.appendChild(mkBtn('CSV', (b) => {
+        copyText(tableToCsv(sourceEl)).then(() => {
+          b.textContent = 'Copied CSV ✓'; b.classList.add('active');
+          setTimeout(() => { b.textContent = 'CSV'; b.classList.remove('active'); }, 1200);
+        });
+      }));
+    } else {
+      const codeEl = sourceEl.querySelector('code') || sourceEl;
+      const rawText = codeEl.textContent || '';
+      const lang = detectCodeLang(sourceEl);
+      const pre = document.createElement('pre');
+      const code = document.createElement('code');
+      code.textContent = rawText;
+      pre.appendChild(code);
+      body.appendChild(pre);
+
+      acts.appendChild(mkBtn('Wrap', (b) => {
+        const on = pre.classList.toggle('agy-wide-wrap');
+        b.classList.toggle('active', on);
+      }));
+      if (isShellBlock(lang, rawText)) {
+        acts.appendChild(mkBtn('$ Copy', (b) => {
+          copyText(cleanShellText(rawText)).then(() => {
+            b.textContent = 'Copied ✓'; b.classList.add('active');
+            setTimeout(() => { b.textContent = '$ Copy'; b.classList.remove('active'); }, 1200);
+          });
+        }));
+      }
+      acts.appendChild(mkBtn('Copy', (b) => {
+        copyText(rawText).then(() => {
+          b.textContent = 'Copied ✓'; b.classList.add('active');
+          setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('active'); }, 1200);
+        });
+      }));
+    }
+
+    const close = () => {
+      window.removeEventListener('keydown', onKey, true);
+      wrap.remove();
+    };
+    acts.appendChild(mkBtn('ESC ✕', close));
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+
+    hdr.appendChild(title);
+    hdr.appendChild(acts);
+    box.appendChild(hdr);
+    box.appendChild(body);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+  }
+
+  function syncTableTools(shell, enabled) {
+    const tables = shell.querySelectorAll('[data-testid="agent-response"] table');
+    if (!enabled) {
+      shell.querySelectorAll('.agy-tbl-bar').forEach((b) => b.remove());
+      shell.querySelectorAll('[data-agy-tbl-host="1"]').forEach((h) => delete h.dataset.agyTblHost);
+      return;
+    }
+    tables.forEach((tbl) => {
+      const host = tbl.closest('.md-table-host, .agy-table-scroll-wrap') || tbl.parentElement;
+      if (!host) return;
+      host.dataset.agyTblHost = '1';
+      let bar = host.querySelector(':scope > .agy-tbl-bar');
+      const rows = tbl.querySelectorAll('tr').length;
+      const firstRow = tbl.querySelector('tr');
+      const cols = firstRow ? firstRow.children.length : 0;
+      if (rows < 2 || cols < 2) return;
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'agy-tbl-bar';
+
+        const meta = document.createElement('span');
+        meta.className = 'agy-code-meta';
+        bar.appendChild(meta);
+
+        const mdBtn = document.createElement('button');
+        mdBtn.type = 'button';
+        mdBtn.className = 'agy-code-pill';
+        mdBtn.textContent = 'Copy MD';
+        mdBtn.title = 'Copy bảng dạng Markdown (dán thẳng vào Notion / GitHub)';
+        mdBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyText(tableToMarkdown(tbl)).then(() => {
+            mdBtn.textContent = 'MD ✓'; mdBtn.classList.add('active');
+            setTimeout(() => { mdBtn.textContent = 'Copy MD'; mdBtn.classList.remove('active'); }, 1200);
+          });
+        });
+
+        const csvBtn = document.createElement('button');
+        csvBtn.type = 'button';
+        csvBtn.className = 'agy-code-pill';
+        csvBtn.textContent = 'CSV';
+        csvBtn.title = 'Copy bảng dạng CSV (Excel / pandas)';
+        csvBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyText(tableToCsv(tbl)).then(() => {
+            csvBtn.textContent = 'CSV ✓'; csvBtn.classList.add('active');
+            setTimeout(() => { csvBtn.textContent = 'CSV'; csvBtn.classList.remove('active'); }, 1200);
+          });
+        });
+
+        const wideBtn = document.createElement('button');
+        wideBtn.type = 'button';
+        wideBtn.className = 'agy-code-pill';
+        wideBtn.textContent = 'Rộng';
+        wideBtn.title = 'Mở rộng bảng 92% chiều ngang màn hình';
+        wideBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openWideInspector('table', tbl, `Bảng số liệu (${cols} cột × ${rows} hàng)`);
+        });
+
+        bar.appendChild(mdBtn);
+        bar.appendChild(csvBtn);
+        bar.appendChild(wideBtn);
+        host.appendChild(bar);
+      }
+      const metaEl = bar.querySelector('.agy-code-meta');
+      if (metaEl) metaEl.textContent = `${cols}×${rows}`;
+    });
+  }
+
+  function collectTurns(shell) {
+    const seq = Array.from(shell.querySelectorAll('[data-testid="user-message"], [data-testid="agent-response"]'));
+    const turns = [];
+    let cur = null;
+    for (const el of seq) {
+      if (el.getAttribute('data-testid') === 'user-message') {
+        cur = { idx: turns.length, userEl: el, agentEls: [] };
+        turns.push(cur);
+      } else {
+        if (!cur) {
+          cur = { idx: turns.length, userEl: null, agentEls: [] };
+          turns.push(cur);
+        }
+        cur.agentEls.push(el);
+      }
+    }
+    return turns;
+  }
+
+  function cleanNodeText(el) {
+    if (!el) return '';
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.agy-code-bar, .agy-tbl-bar, .sr-only').forEach((n) => n.remove());
+    return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function openChatFinder() {
+    const prev = document.getElementById(FINDER_ID);
+    if (prev) {
+      prev.remove();
+      return;
+    }
+    const shell = findActiveShell();
+    if (!shell) return;
+    const { accent } = getActiveAccent();
+
+    const box = document.createElement('div');
+    box.id = FINDER_ID;
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.09);">
+        <span style="color:${accent};font-size:13.5px;">⌕</span>
+        <input id="agy-finder-in" type="text" placeholder="Tìm trong hội thoại (code, file, payload)..." autocomplete="off" spellcheck="false" style="flex:1;min-width:0;background:transparent;border:none;outline:none;color:#f8fafc;font-size:13px;" />
+        <span id="agy-finder-cnt" style="font-family:'SF Mono',ui-monospace,monospace;font-size:11px;color:#71717a;white-space:nowrap;">0</span>
+        <button id="agy-finder-prev" type="button" class="agy-code-pill" title="Kết quả trước (Shift+Enter)">↑</button>
+        <button id="agy-finder-next" type="button" class="agy-code-pill" title="Kết quả sau (Enter)">↓</button>
+        <button id="agy-finder-close" type="button" class="agy-code-pill" title="Đóng (ESC)">✕</button>
+      </div>
+      <div id="agy-finder-list" style="max-height:276px;overflow-y:auto;padding:6px;"></div>
+    `;
+    document.body.appendChild(box);
+
+    const input = box.querySelector('#agy-finder-in');
+    const cntEl = box.querySelector('#agy-finder-cnt');
+    const listEl = box.querySelector('#agy-finder-list');
+    let hits = [];
+    let sel = 0;
+    let hasJumped = false;
+
+    const close = () => box.remove();
+
+    const findBestBlock = (container, qLow) => {
+      const blocks = container.querySelectorAll('pre, table, h1, h2, h3, li, p, blockquote');
+      for (const b of blocks) {
+        if ((b.textContent || '').toLowerCase().includes(qLow)) return b;
+      }
+      return container;
+    };
+
+    const buildSnippet = (text, qLow) => {
+      const idx = text.toLowerCase().indexOf(qLow);
+      if (idx < 0) return escapeHtml(text.slice(0, 90));
+      const start = Math.max(0, idx - 28);
+      const end = Math.min(text.length, idx + qLow.length + 54);
+      const pre = (start > 0 ? '…' : '') + escapeHtml(text.slice(start, idx));
+      const mid = `<mark>${escapeHtml(text.slice(idx, idx + qLow.length))}</mark>`;
+      const suf = escapeHtml(text.slice(idx + qLow.length, end)) + (end < text.length ? '…' : '');
+      return pre + mid + suf;
+    };
+
+    const jumpHit = (index) => {
+      if (!hits.length) return;
+      hasJumped = true;
+      sel = ((index % hits.length) + hits.length) % hits.length;
+      const h = hits[sel];
+      cntEl.textContent = `${sel + 1}/${hits.length}`;
+      listEl.querySelectorAll('button[data-hidx]').forEach((b, j) => {
+        b.style.background = j === sel ? 'rgba(255,255,255,0.11)' : 'transparent';
+        if (j === sel) b.scrollIntoView({ block: 'nearest' });
+      });
+      flashElement(h.target);
+    };
+
+    const runSearch = () => {
+      const rawQ = String(input.value || '').trim();
+      const qLow = rawQ.toLowerCase();
+      hits = [];
+      sel = 0;
+      hasJumped = false;
+      if (qLow.length < 2) {
+        cntEl.textContent = '0';
+        listEl.innerHTML = '<div style="padding:12px;text-align:center;font-size:11.5px;color:#71717a;">Gõ ít nhất 2 ký tự để tìm · ⌃⌥F</div>';
+        return;
+      }
+      const turns = collectTurns(shell);
+      for (const t of turns) {
+        if (t.userEl) {
+          const uTxt = extractUserPreview(t.userEl, t.idx + 1);
+          const fullU = cleanNodeText(t.userEl).replace(/^\s*You\s+said\s*/i, '');
+          if (fullU.toLowerCase().includes(qLow)) {
+            hits.push({
+              badge: `YOU #${t.idx + 1}`,
+              isUser: true,
+              snippet: buildSnippet(fullU || uTxt, qLow),
+              target: t.userEl,
+            });
+          }
+        }
+        for (const ag of t.agentEls) {
+          const aTxt = cleanNodeText(ag);
+          if (aTxt.toLowerCase().includes(qLow)) {
+            hits.push({
+              badge: `AI #${t.idx + 1}`,
+              isUser: false,
+              snippet: buildSnippet(aTxt, qLow),
+              target: findBestBlock(ag, qLow),
+            });
+          }
+        }
+      }
+      cntEl.textContent = hits.length ? `1/${hits.length}` : '0';
+      if (!hits.length) {
+        listEl.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;color:#71717a;">Không tìm thấy đoạn nào khớp</div>';
+        return;
+      }
+      listEl.innerHTML = hits.slice(0, 60).map((h, i) => `
+        <button type="button" data-hidx="${i}" style="width:100%;display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:7px;border:none;cursor:pointer;text-align:left;background:${i === 0 ? 'rgba(255,255,255,0.11)' : 'transparent'};color:#e2e8f0;">
+          <span style="flex-shrink:0;padding:1px 5px;border-radius:4px;font-family:'SF Mono',ui-monospace,monospace;font-size:10px;background:${h.isUser ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.05)'};color:${h.isUser ? '#ffffff' : accent};border:1px solid rgba(255,255,255,0.10);">${h.badge}</span>
+          <span style="font-size:12px;line-height:1.4;color:#cbd5e1;overflow:hidden;word-break:break-word;">${h.snippet}</span>
+        </button>
+      `).join('');
+      listEl.querySelectorAll('button[data-hidx]').forEach((btn) => {
+        btn.addEventListener('click', () => jumpHit(parseInt(btn.dataset.hidx, 10) || 0));
+      });
+    };
+
+    box.querySelector('#agy-finder-prev').addEventListener('click', () => jumpHit(sel - 1));
+    box.querySelector('#agy-finder-next').addEventListener('click', () => jumpHit(sel + 1));
+    box.querySelector('#agy-finder-close').addEventListener('click', close);
+    input.addEventListener('input', runSearch);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || (e.ctrlKey && e.altKey && e.code === 'KeyF')) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!hasJumped) jumpHit(sel);
+        else jumpHit(e.shiftKey ? sel - 1 : sel + 1);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        jumpHit(sel + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        jumpHit(sel - 1);
+      }
+    });
+    runSearch();
+    input.focus();
+  }
+
+  function domToMarkdown(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.textContent || '';
+    if (node.nodeType !== 1) return '';
+    if (node.matches('.agy-code-bar, .agy-tbl-bar, .sr-only, button, svg, style, script')) return '';
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'pre') {
+      const lang = detectCodeLang(node);
+      const code = (node.querySelector('code') || node).textContent || '';
+      return `\n\`\`\`${lang}\n${code.replace(/\n$/, '')}\n\`\`\`\n\n`;
+    }
+    if (tag === 'table') {
+      return `\n${tableToMarkdown(node)}\n\n`;
+    }
+    if (tag === 'code') {
+      const t = (node.textContent || '').replace(/`/g, '\\`');
+      return `\`${t}\``;
+    }
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || '';
+      const txt = Array.from(node.childNodes).map(domToMarkdown).join('').trim() || href;
+      return href ? `[${txt}](${href})` : txt;
+    }
+    if (tag === 'strong' || tag === 'b') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim();
+      return inner ? `**${inner}**` : '';
+    }
+    if (tag === 'em' || tag === 'i') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim();
+      return inner ? `*${inner}*` : '';
+    }
+    if (tag === 'br') return '\n';
+    if (tag === 'hr') return '\n---\n\n';
+    if (/^h[1-6]$/.test(tag)) {
+      const lvl = parseInt(tag[1], 10);
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim();
+      return inner ? `\n${'#'.repeat(lvl)} ${inner}\n\n` : '';
+    }
+    if (tag === 'blockquote') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim();
+      return inner ? `\n${inner.split('\n').map((l) => `> ${l}`).join('\n')}\n\n` : '';
+    }
+    if (tag === 'li') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim().replace(/\n+/g, '\n  ');
+      return inner ? `- ${inner}\n` : '';
+    }
+    if (tag === 'ul' || tag === 'ol') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('');
+      return `\n${inner}\n`;
+    }
+    if (tag === 'p') {
+      const inner = Array.from(node.childNodes).map(domToMarkdown).join('').trim();
+      return inner ? `${inner}\n\n` : '';
+    }
+    return Array.from(node.childNodes).map(domToMarkdown).join('');
+  }
+
+  function exportConversationMarkdown(pinnedOnly = false) {
+    const shell = findActiveShell();
+    if (!shell) return false;
+    const turns = collectTurns(shell);
+    const convKey = getConvKey();
+    const pinSet = new Set(getConvPins(convKey));
+    const selected = pinnedOnly ? turns.filter((t) => pinSet.has(t.idx)) : turns;
+    if (!selected.length) {
+      if (typeof showQuickToast === 'function') {
+        showQuickToast(pinnedOnly ? 'Chưa có lượt nào được ghim ★ để xuất' : 'Không có nội dung để xuất');
+      }
+      return false;
+    }
+    const rawTitle = (document.title || 'Antigravity Chat').replace(/\s*-\s*Antigravity\s*$/i, '').trim();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const lines = [
+      `# ${rawTitle}${pinnedOnly ? ' (Pinned Notes ★)' : ''}`,
+      '',
+      `> Exported from Antigravity on ${dateStr} · ${selected.length} turn(s)`,
+      '',
+      '---',
+      '',
+    ];
+    for (const t of selected) {
+      const pinMark = pinSet.has(t.idx) ? ' ★' : '';
+      lines.push(`## Turn #${t.idx + 1}${pinMark}`, '');
+      if (t.userEl) {
+        const bubble = t.userEl.querySelector('.agy-user-bubble');
+        const uText = (bubble ? bubble.textContent : cleanNodeText(t.userEl))
+          .replace(/^\s*You\s+said\s*/i, '')
+          .replace(/\s+\d+\s*[smhdw]\s+ago\s*$/i, '')
+          .trim();
+        if (uText) lines.push(`**User:**`, '', uText, '');
+      }
+      for (const ag of t.agentEls) {
+        const md = domToMarkdown(ag).replace(/\n{3,}/g, '\n\n').trim();
+        if (md) lines.push(`**Assistant:**`, '', md, '');
+      }
+      lines.push('---', '');
+    }
+    const slug = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'chat';
+    const filename = `antigravity-${slug}${pinnedOnly ? '-pins' : ''}-${dateStr}.md`;
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(`Đã xuất ${selected.length} lượt → ${filename}`);
+    }
+    return true;
+  }
+
   function openImageLightbox(img) {
     if (!img || !img.src) return;
     const prev = document.getElementById(LB_ID);
     if (prev) prev.remove();
-
-    const baseTh = THEMES[getState().themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    const uiTh = resolveUiTheme(baseTh, getState());
-    const accent = uiTh.primary || '#94a3b8';
+    const { accent } = getActiveAccent();
 
     let scale = 1;
     let tx = 0;
@@ -655,6 +1242,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       } else if (code === 'KeyG') {
         e.preventDefault();
         jumpNextPin();
+      } else if (code === 'KeyF') {
+        e.preventDefault();
+        openChatFinder();
       }
     }, { capture: true, signal: ac.signal });
   }
@@ -665,10 +1255,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_CRAFT_AC__ = null;
     }
     window.__AGY_CRAFT_SCROLLER__ = null;
-    const p = document.getElementById(PROG_ID);
-    if (p) p.remove();
-    const lb = document.getElementById(LB_ID);
-    if (lb) lb.remove();
+    [PROG_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n) n.remove();
+    });
     document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-active-conv],[data-agy-zoomable]').forEach((el) => {
       delete el.dataset.agyChatScroller;
       delete el.dataset.agySidebarScroller;
@@ -922,6 +1512,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
       const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
       const isUltraLong = !isRunning && lineCount >= 55;
+      const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
       const shellMode = isShellBlock(lang, text);
 
       let bar = pre.querySelector(':scope > .agy-code-bar');
@@ -962,8 +1553,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         shBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const curCode = (pre.querySelector('code') || pre).textContent || '';
-          const cleaned = cleanShellText(curCode);
-          copyText(cleaned).then(() => {
+          copyText(cleanShellText(curCode)).then(() => {
             shBtn.textContent = 'Copied ✓';
             shBtn.classList.add('active');
             setTimeout(() => {
@@ -974,6 +1564,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         });
         const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
         bar.insertBefore(shBtn, wrapBtn || null);
+      }
+
+      if (isWideWorthy && !bar.querySelector('.agy-code-wide-btn')) {
+        const wBtn = document.createElement('button');
+        wBtn.type = 'button';
+        wBtn.className = 'agy-code-pill agy-code-wide-btn';
+        wBtn.textContent = 'Rộng';
+        wBtn.title = 'Mở rộng khối code 92% chiều ngang màn hình';
+        wBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const lbl = shortLang ? `Code Inspector · ${shortLang} (${lineCount} dòng)` : `Code Inspector (${lineCount} dòng)`;
+          openWideInspector('code', pre, lbl);
+        });
+        bar.appendChild(wBtn);
       }
 
       if (isUltraLong && !pre.dataset.agyUserToggled && !pre.dataset.agyAutoFolded) {
@@ -1066,12 +1670,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function jumpToMessage(shell, idx) {
     const curMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
-    const target = curMsgs[idx];
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('agy-jump-flash');
-    void target.offsetWidth;
-    target.classList.add('agy-jump-flash');
+    flashElement(curMsgs[idx]);
   }
 
   function syncConvMap(shell, enabled, focusMode) {
@@ -1222,13 +1821,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       removeConvMap();
       teardownCraftDom();
       syncCodeBlocks(shell, false);
+      syncTableTools(shell, false);
       return;
     }
-    const baseTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
-    const uiTh = resolveUiTheme(baseTh, st);
-    ensureStyles(uiTh.primary || '#94a3b8', craftOn, Boolean(uiTh.isLight));
+    const { accent, isLight } = getActiveAccent();
+    ensureStyles(accent, craftOn, isLight);
     syncObsidianCraft(shell, craftOn);
     syncCodeBlocks(shell, Boolean(st.codeTools));
+    syncTableTools(shell, Boolean(st.codeTools));
     syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode));
   }
 
@@ -1245,6 +1845,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const shell = findActiveShell();
     if (shell) {
       syncCodeBlocks(shell, false);
+      syncTableTools(shell, false);
       syncHidePromo(shell, false);
     }
   }
@@ -1253,5 +1854,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_READER_CLEANUP__ = cleanup;
   window.__AGY_STEP_TURN__ = stepTurn;
   window.__AGY_JUMP_PIN__ = jumpNextPin;
+  window.__AGY_OPEN_FINDER__ = openChatFinder;
+  window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
   syncAll();
 };

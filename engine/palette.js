@@ -184,6 +184,27 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => { if (typeof window.__AGY_JUMP_PIN__ === 'function') window.__AGY_JUMP_PIN__(); }
       },
       {
+        icon: '⌕',
+        title: 'Tìm nhanh trong cuộc trò chuyện (In-Chat Finder)',
+        meta: '⌃⌥F',
+        kw: 'find search tim kiem trong chat payload code',
+        run: () => { if (typeof window.__AGY_OPEN_FINDER__ === 'function') window.__AGY_OPEN_FINDER__(); }
+      },
+      {
+        icon: '⤓',
+        title: 'Xuất toàn bộ cuộc trò chuyện → Markdown (.md)',
+        meta: 'Export MD',
+        kw: 'export markdown luu file notion writeup ctf nckh',
+        run: () => { if (typeof window.__AGY_EXPORT_MD__ === 'function') window.__AGY_EXPORT_MD__(false); }
+      },
+      {
+        icon: '★',
+        title: 'Xuất riêng các lượt đã ghim ★ → Markdown (.md)',
+        meta: 'Export Pins',
+        kw: 'export pin bookmark markdown ghim notion writeup',
+        run: () => { if (typeof window.__AGY_EXPORT_MD__ === 'function') window.__AGY_EXPORT_MD__(true); }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',
