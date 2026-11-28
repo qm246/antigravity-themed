@@ -1189,7 +1189,9 @@
                       fetch(`${base}/save_poster?name=${encodeURIComponent(mediaFile)}`, { method: 'POST', headers: hdrs, body: bytes }).catch(() => {});
                     } catch (pe) {}
                   }
-                  syncPrebakedGlass(frameUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', blurStr);
+                  if (window.__AGY_USE_BAKED_GLASS__) {
+                    syncPrebakedGlass(frameUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', blurStr);
+                  }
                 } else {
                   c.width = 0;
                   c.height = 0;

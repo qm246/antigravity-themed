@@ -536,21 +536,37 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         });
       }
 
+      const closeStudioModal = () => {
+        if (window.__AGY_MODAL_AC__) {
+          try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
+          window.__AGY_MODAL_AC__ = null;
+        }
+        backdrop.querySelectorAll('video').forEach((v) => {
+          try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+        });
+        backdrop.remove();
+      };
       backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.style.display = 'none';
+        if (e.target === backdrop) closeStudioModal();
       });
-      backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', () => {
-        backdrop.style.display = 'none';
-      });
+      backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', closeStudioModal);
       if (window.__AGY_MODAL_AC__) {
         try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
       }
       window.__AGY_MODAL_AC__ = new AbortController();
       window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && backdrop.style.display !== 'none') {
-          backdrop.style.display = 'none';
+        if (e.key === 'Escape' && document.body.contains(backdrop)) {
+          closeStudioModal();
         }
       }, { signal: window.__AGY_MODAL_AC__.signal });
+    } else {
+      const dockBtn = backdrop.querySelector('#agy-studio-dock-btn');
+      const docked = Boolean(window.__AGY_STUDIO_DOCKED__);
+      backdrop.classList.toggle('agy-studio-docked', docked);
+      if (dockBtn) {
+        dockBtn.textContent = docked ? '◫ Giữa màn hình' : '◨ Dock phải';
+        dockBtn.style.borderColor = docked ? 'var(--agy-st-accent)' : 'rgba(255, 255, 255, 0.14)';
+      }
     }
 
     backdrop.style.display = 'flex';

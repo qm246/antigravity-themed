@@ -18,7 +18,8 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   const EXISTING_ID = 'agy-quick-palette-backdrop';
   const existing = document.getElementById(EXISTING_ID);
   if (existing) {
-    existing.remove();
+    if (typeof window.__AGY_PALETTE_CLOSE__ === 'function') window.__AGY_PALETTE_CLOSE__();
+    else existing.remove();
     return;
   }
 
@@ -455,9 +456,20 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   let filtered = [];
   let selIdx = 0;
 
+  const palAc = new AbortController();
   function close() {
+    try { palAc.abort(); } catch (e) {}
+    if (window.__AGY_PALETTE_CLOSE__ === close) window.__AGY_PALETTE_CLOSE__ = null;
     backdrop.remove();
   }
+  window.__AGY_PALETTE_CLOSE__ = close;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || (e.ctrlKey && e.altKey && e.code === 'KeyK')) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  }, { capture: true, signal: palAc.signal });
 
   function render() {
     filtered = buildActions(input.value);
