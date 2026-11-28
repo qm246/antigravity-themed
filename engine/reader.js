@@ -13,6 +13,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const MAP_ID = 'agy-conv-map';
   const TIP_ID = 'agy-conv-map-tip';
   const PROG_ID = 'agy-read-progress';
+  const LB_ID = 'agy-img-lightbox';
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
 
   if (window.__AGY_READER_AC__) {
@@ -23,11 +24,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     try { window.__AGY_CRAFT_AC__.abort(); } catch (e) {}
     window.__AGY_CRAFT_AC__ = null;
   }
+  if (window.__AGY_V10_AC__) {
+    try { window.__AGY_V10_AC__.abort(); } catch (e) {}
+    window.__AGY_V10_AC__ = null;
+  }
   window.__AGY_READER_CALM_BOUND__ = false;
   window.__AGY_CRAFT_SCROLLER__ = null;
+  window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_MAP_SIG__ = '';
   const staleStyle = document.getElementById(STYLE_ID);
   if (staleStyle) staleStyle.remove();
+  const staleLb = document.getElementById(LB_ID);
+  if (staleLb) staleLb.remove();
 
   const LANG_SHORT = {
     python: 'PY', py: 'PY',
@@ -41,6 +49,17 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     go: 'GO', java: 'JAVA', php: 'PHP', ruby: 'RB', diff: 'DIFF', md: 'MD', markdown: 'MD',
   };
 
+  function hexToRgb(hex) {
+    const clean = String(hex || '').replace('#', '').trim();
+    if (/^[0-9a-f]{6}$/i.test(clean)) {
+      return `${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}`;
+    }
+    if (/^[0-9a-f]{3}$/i.test(clean)) {
+      return `${parseInt(clean[0] + clean[0], 16)}, ${parseInt(clean[1] + clean[1], 16)}, ${parseInt(clean[2] + clean[2], 16)}`;
+    }
+    return '148, 163, 184';
+  }
+
   function ensureStyles(accent, craftOn, isLight) {
     let el = document.getElementById(STYLE_ID);
     if (!el) {
@@ -48,12 +67,17 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v3:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v4:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
+    const accentRgb = hexToRgb(accent);
     const AR = '.agy-shell [data-testid="agent-response"]';
     const craftCss = craftOn ? `
+      .agy-shell ::selection {
+        background: rgba(${accentRgb}, 0.34) !important;
+        color: #ffffff !important;
+      }
       ${AR} {
         background-image: linear-gradient(180deg, ${isLight ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.036)'} 0%, transparent 54px) !important;
         box-shadow: inset 0 1px 0 ${isLight ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.11)'}, 0 8px 28px rgba(0, 0, 0, ${isLight ? '0.10' : '0.46'}) !important;
@@ -90,11 +114,59 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         background: linear-gradient(90deg, transparent, ${isLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.15)'}, transparent) !important;
         margin: 1.15em 0 !important;
       }
+      ${AR} img[data-agy-zoomable="1"],
+      .agy-shell [data-testid="user-message"] img[data-agy-zoomable="1"] {
+        cursor: zoom-in !important;
+        border-radius: 8px !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+      }
+      ${AR} img[data-agy-zoomable="1"]:hover,
+      .agy-shell [data-testid="user-message"] img[data-agy-zoomable="1"]:hover {
+        box-shadow: 0 0 0 1.5px rgba(${accentRgb}, 0.55), 0 10px 26px rgba(0, 0, 0, 0.62) !important;
+      }
+      .agy-shell [data-testid="worked-for-collapsible"] {
+        border: 1px solid rgba(255, 255, 255, 0.07) !important;
+        background: rgba(8, 11, 18, 0.48) !important;
+        transition: border-color 0.18s ease, background 0.18s ease !important;
+      }
+      .agy-shell [data-testid="worked-for-collapsible"]:hover {
+        border-color: rgba(${accentRgb}, 0.34) !important;
+        background: rgba(12, 16, 26, 0.72) !important;
+      }
+      .agy-shell button[aria-label="Scroll to Bottom"] {
+        background: rgba(8, 11, 19, 0.90) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 22px rgba(0, 0, 0, 0.62) !important;
+        transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease !important;
+      }
+      .agy-shell button[aria-label="Scroll to Bottom"]:hover {
+        border-color: ${accent} !important;
+        background: rgba(14, 18, 30, 0.96) !important;
+        transform: translateY(-1px) !important;
+      }
       .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"] {
         transition: background 0.16s ease, box-shadow 0.16s ease !important;
         border-radius: 7px !important;
       }
       .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]:hover {
+        box-shadow: inset 2px 0 0 ${accent} !important;
+      }
+      .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
+        background: linear-gradient(90deg, rgba(${accentRgb}, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+        box-shadow: inset 2.5px 0 0 ${accent}, inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+      }
+      [data-radix-popper-content-wrapper] [role="menu"],
+      [data-radix-popper-content-wrapper] [role="listbox"],
+      [data-radix-popper-content-wrapper] [data-radix-menu-content],
+      [data-radix-popper-content-wrapper] [role="dialog"] {
+        background: ${isLight ? 'rgba(255,255,255,0.97)' : 'rgba(9, 12, 19, 0.97)'} !important;
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255, 255, 255, 0.13)'} !important;
+        box-shadow: inset 0 1px 0 ${isLight ? 'rgba(255,255,255,0.8)' : 'rgba(255, 255, 255, 0.12)'}, 0 20px 54px rgba(0, 0, 0, ${isLight ? '0.18' : '0.82'}) !important;
+        backdrop-filter: none !important;
+      }
+      [data-radix-popper-content-wrapper] [role="menuitem"][data-highlighted],
+      [data-radix-popper-content-wrapper] [role="option"][data-highlighted] {
+        background: rgba(${accentRgb}, 0.16) !important;
         box-shadow: inset 2px 0 0 ${accent} !important;
       }
       [data-agy-chat-scroller="1"][data-agy-fade="both"] {
@@ -298,8 +370,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         width: 8px;
         height: 2.5px;
         border-radius: 999px;
-        background: rgba(203, 213, 225, 0.45);
-        transition: width 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+        background: rgba(203, 213, 225, 0.42);
+        transition: width 0.16s ease, height 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+      }
+      #${MAP_ID} .agy-map-dot.agy-map-active::before {
+        width: 14px;
+        height: 3.5px;
+        background: #f8fafc;
+        box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
       }
       #${MAP_ID} .agy-map-dot.agy-map-pinned::before {
         width: 12px;
@@ -307,8 +385,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         background: ${accent};
         box-shadow: 0 0 7px ${accent};
       }
+      #${MAP_ID} .agy-map-dot.agy-map-active.agy-map-pinned::before {
+        width: 15px;
+        height: 4px;
+        background: ${accent};
+        box-shadow: 0 0 10px ${accent}, 0 0 4px #ffffff;
+      }
       #${MAP_ID} .agy-map-dot:hover::before {
-        width: 13px;
+        width: 14px;
         background: ${accent};
       }
       #${TIP_ID} {
@@ -323,7 +407,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         font-family: system-ui, -apple-system, sans-serif;
         font-size: 11.5px;
         line-height: 1.35;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.72);
         pointer-events: none;
         display: none;
         white-space: nowrap;
@@ -357,6 +441,224 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     else delete el.dataset.agyFade;
   }
 
+  function syncActiveMapDot(shell) {
+    const rail = document.getElementById(MAP_ID);
+    if (!rail || !shell) return;
+    const msgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
+    if (!msgs.length) return;
+    const anchorY = window.innerHeight * 0.34;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < msgs.length; i++) {
+      const r = msgs[i].getBoundingClientRect();
+      if (r.height === 0 && r.width === 0) continue;
+      const dist = r.top <= anchorY ? (anchorY - r.top) : (r.top - anchorY + 1200);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    if (window.__AGY_ACTIVE_TURN_IDX__ === bestIdx && rail.querySelector('.agy-map-active')) return;
+    window.__AGY_ACTIVE_TURN_IDX__ = bestIdx;
+    rail.querySelectorAll('.agy-map-dot').forEach((dot) => {
+      dot.classList.toggle('agy-map-active', parseInt(dot.dataset.mIdx || '-1', 10) === bestIdx);
+    });
+  }
+
+  function syncActiveSidebarRow(shell) {
+    const curPath = (location.pathname || '').replace(/\/+$/, '');
+    if (!curPath || curPath === '/') return;
+    shell.querySelectorAll('.bg-sidebar [data-testid="conversation-row-sidebar"]').forEach((row) => {
+      const a = row.querySelector('a[href]') || row.closest('a[href]');
+      const href = a ? (a.getAttribute('href') || '').split('?')[0].replace(/\/+$/, '') : '';
+      const isCur = Boolean(href && href === curPath);
+      if (isCur) row.dataset.agyActiveConv = '1';
+      else delete row.dataset.agyActiveConv;
+    });
+  }
+
+  function syncZoomableImages(shell) {
+    shell.querySelectorAll('[data-testid="agent-response"] img, [data-testid="user-message"] img').forEach((img) => {
+      const r = img.getBoundingClientRect();
+      const big = (img.naturalWidth >= 140 && img.naturalHeight >= 90) || (r.width >= 120 && r.height >= 80);
+      if (big) img.dataset.agyZoomable = '1';
+      else delete img.dataset.agyZoomable;
+    });
+  }
+
+  function openImageLightbox(img) {
+    if (!img || !img.src) return;
+    const prev = document.getElementById(LB_ID);
+    if (prev) prev.remove();
+
+    const baseTh = THEMES[getState().themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const uiTh = resolveUiTheme(baseTh, getState());
+    const accent = uiTh.primary || '#94a3b8';
+
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let dragging = false;
+    let sx = 0;
+    let sy = 0;
+
+    const lb = document.createElement('div');
+    lb.id = LB_ID;
+    lb.style.cssText = 'position:fixed;inset:0;z-index:2147482600;background:rgba(3,5,10,0.88);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-out;font-family:system-ui,-apple-system,sans-serif;';
+
+    const frame = document.createElement('div');
+    frame.style.cssText = 'position:relative;max-width:92vw;max-height:88vh;display:flex;align-items:center;justify-content:center;';
+
+    const view = document.createElement('img');
+    view.src = img.currentSrc || img.src;
+    view.alt = img.alt || '';
+    view.draggable = false;
+    view.style.cssText = 'max-width:90vw;max-height:84vh;object-fit:contain;border-radius:10px;border:1px solid rgba(255,255,255,0.16);box-shadow:inset 0 1px 0 rgba(255,255,255,0.16),0 28px 80px rgba(0,0,0,0.9);transition:transform 0.12s ease-out;cursor:grab;user-select:none;';
+
+    const hud = document.createElement('div');
+    hud.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(8,11,18,0.94);border:1px solid rgba(255,255,255,0.14);box-shadow:inset 0 1px 0 rgba(255,255,255,0.12),0 10px 30px rgba(0,0,0,0.75);color:#cbd5e1;font-size:11.5px;font-family:"SF Mono",ui-monospace,monospace;pointer-events:auto;';
+    const dimTxt = (img.naturalWidth && img.naturalHeight) ? `${img.naturalWidth}×${img.naturalHeight}` : 'IMAGE';
+    hud.innerHTML = `<span>${escapeHtml(dimTxt)}</span><span id="agy-lb-zoom" style="color:${accent};">100%</span><span style="color:#64748b;">Cuộn để Zoom · ESC đóng</span>`;
+
+    frame.appendChild(view);
+    lb.appendChild(frame);
+    lb.appendChild(hud);
+    document.body.appendChild(lb);
+
+    const zoomLbl = hud.querySelector('#agy-lb-zoom');
+    const applyTf = () => {
+      view.style.transform = `translate(${tx}px, ${ty}px) scale(${scale.toFixed(2)})`;
+      view.style.cursor = scale > 1.02 ? (dragging ? 'grabbing' : 'grab') : 'zoom-in';
+      if (zoomLbl) zoomLbl.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      window.removeEventListener('keydown', onKey, true);
+      lb.remove();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else if (e.key === '0') {
+        scale = 1; tx = 0; ty = 0; applyTf();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+
+    lb.addEventListener('click', (e) => {
+      if (e.target === lb || e.target === frame) close();
+    });
+    lb.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.22 : -0.22;
+      scale = Math.max(0.75, Math.min(4, scale + delta));
+      if (scale <= 1.02) { tx = 0; ty = 0; }
+      applyTf();
+    }, { passive: false });
+    view.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      if (scale > 1.1) { scale = 1; tx = 0; ty = 0; }
+      else { scale = 2; }
+      applyTf();
+    });
+    view.addEventListener('mousedown', (e) => {
+      if (scale <= 1.02) return;
+      e.preventDefault();
+      dragging = true;
+      sx = e.clientX - tx;
+      sy = e.clientY - ty;
+      view.style.transition = 'none';
+      applyTf();
+    });
+    lb.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      tx = e.clientX - sx;
+      ty = e.clientY - sy;
+      applyTf();
+    });
+    lb.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      view.style.transition = 'transform 0.12s ease-out';
+      applyTf();
+    });
+    applyTf();
+  }
+
+  function stepTurn(delta) {
+    const shell = findActiveShell();
+    if (!shell) return false;
+    const msgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
+    if (!msgs.length) return false;
+    syncActiveMapDot(shell);
+    const cur = window.__AGY_ACTIVE_TURN_IDX__ >= 0 ? window.__AGY_ACTIVE_TURN_IDX__ : (msgs.length - 1);
+    const next = Math.max(0, Math.min(msgs.length - 1, cur + delta));
+    jumpToMessage(shell, next);
+    window.__AGY_ACTIVE_TURN_IDX__ = next;
+    const rail = document.getElementById(MAP_ID);
+    if (rail) {
+      rail.querySelectorAll('.agy-map-dot').forEach((dot) => {
+        dot.classList.toggle('agy-map-active', parseInt(dot.dataset.mIdx || '-1', 10) === next);
+      });
+    }
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(`Lượt #${next + 1}/${msgs.length} · ${extractUserPreview(msgs[next], next + 1).slice(0, 36)}`);
+    }
+    return true;
+  }
+
+  function jumpNextPin() {
+    const shell = findActiveShell();
+    if (!shell) return false;
+    const convKey = getConvKey();
+    const curPins = getConvPins(convKey);
+    if (!curPins.length) {
+      if (typeof showQuickToast === 'function') showQuickToast('Chưa có tin nhắn ghim (Chuột phải lên Chat Map để ghim)');
+      return false;
+    }
+    const cursor = ((window.__AGY_PIN_CURSOR__ || 0) % curPins.length);
+    const targetIdx = curPins[cursor];
+    window.__AGY_PIN_CURSOR__ = (cursor + 1) % curPins.length;
+    jumpToMessage(shell, targetIdx);
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(`★ Nhảy tới ghim #${targetIdx + 1} (${cursor + 1}/${curPins.length})`);
+    }
+    return true;
+  }
+
+  function bindV10Interactions() {
+    if (window.__AGY_V10_AC__) return;
+    const ac = new AbortController();
+    window.__AGY_V10_AC__ = ac;
+
+    document.addEventListener('click', (e) => {
+      if (!getState().uiCraft) return;
+      const img = e.target && e.target.nodeType === 1 ? e.target.closest('img[data-agy-zoomable="1"]') : null;
+      if (!img) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openImageLightbox(img);
+    }, { capture: true, signal: ac.signal });
+
+    document.addEventListener('keydown', (e) => {
+      if (!e.ctrlKey || !e.altKey || e.metaKey || e.shiftKey) return;
+      const code = String(e.code || '');
+      if (code === 'Comma') {
+        e.preventDefault();
+        stepTurn(-1);
+      } else if (code === 'Period') {
+        e.preventDefault();
+        stepTurn(1);
+      } else if (code === 'KeyG') {
+        e.preventDefault();
+        jumpNextPin();
+      }
+    }, { capture: true, signal: ac.signal });
+  }
+
   function teardownCraftDom() {
     if (window.__AGY_CRAFT_AC__) {
       try { window.__AGY_CRAFT_AC__.abort(); } catch (e) {}
@@ -365,10 +667,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_CRAFT_SCROLLER__ = null;
     const p = document.getElementById(PROG_ID);
     if (p) p.remove();
-    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller]').forEach((el) => {
+    const lb = document.getElementById(LB_ID);
+    if (lb) lb.remove();
+    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-active-conv],[data-agy-zoomable]').forEach((el) => {
       delete el.dataset.agyChatScroller;
       delete el.dataset.agySidebarScroller;
       delete el.dataset.agyFade;
+      delete el.dataset.agyActiveConv;
+      delete el.dataset.agyZoomable;
     });
   }
 
@@ -409,6 +715,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       teardownCraftDom();
       return;
     }
+    syncActiveSidebarRow(shell);
+    syncZoomableImages(shell);
+
     const mainBody = shell.querySelector('[data-main-content-body="true"]');
     if (!mainBody) return;
     if (getComputedStyle(mainBody).position === 'static') {
@@ -432,6 +741,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         return;
       }
       updateFadeAttr(chatSc);
+      syncActiveMapDot(shell);
       const maxS = chatSc.scrollHeight - chatSc.clientHeight;
       if (maxS < 180) {
         bar.classList.remove('agy-prog-on');
@@ -781,7 +1091,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const offset = msgs.length > maxItems ? msgs.length - maxItems : 0;
     const slice = msgs.slice(offset);
     const sig = `${convKey}|${msgs.length}|${pins.join(',')}|${slice.map((m, i) => extractUserPreview(m, offset + i + 1).slice(0, 18)).join('~')}`;
-    if (window.__AGY_MAP_SIG__ === sig && document.getElementById(MAP_ID)) return;
+    if (window.__AGY_MAP_SIG__ === sig && document.getElementById(MAP_ID)) {
+      syncActiveMapDot(shell);
+      return;
+    }
     window.__AGY_MAP_SIG__ = sig;
 
     let rail = document.getElementById(MAP_ID);
@@ -801,7 +1114,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
 
     const pinNavHtml = pins.length > 0
-      ? `<button type="button" class="agy-map-nav agy-map-pin-btn" data-nav="pin" title="Nhảy qua tin nhắn đã ghim (${pins.length})">★</button>`
+      ? `<button type="button" class="agy-map-nav agy-map-pin-btn" data-nav="pin" title="Nhảy qua tin nhắn đã ghim (${pins.length}) · ⌃⌥G">★</button>`
       : '';
 
     const html = [
@@ -828,12 +1141,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       btn.addEventListener('click', () => {
         const nav = btn.dataset.nav;
         if (nav === 'pin') {
-          const curPins = getConvPins(convKey);
-          if (!curPins.length) return;
-          const cursor = ((window.__AGY_PIN_CURSOR__ || 0) % curPins.length);
-          const targetIdx = curPins[cursor];
-          window.__AGY_PIN_CURSOR__ = (cursor + 1) % curPins.length;
-          jumpToMessage(shell, targetIdx);
+          jumpNextPin();
           return;
         }
         const curMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
@@ -874,6 +1182,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         jumpToMessage(shell, idx);
       });
     });
+    syncActiveMapDot(shell);
   }
 
   function syncHidePromo(shell, enabled) {
@@ -907,6 +1216,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     syncHidePromo(shell, Boolean(st.hidePromo));
     if (st.autoCalm) bindAutoCalm();
     else unbindAutoCalm();
+    bindV10Interactions();
     const craftOn = Boolean(st.uiCraft);
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn) {
       removeConvMap();
@@ -925,6 +1235,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function cleanup() {
     unbindAutoCalm();
     teardownCraftDom();
+    if (window.__AGY_V10_AC__) {
+      try { window.__AGY_V10_AC__.abort(); } catch (e) {}
+      window.__AGY_V10_AC__ = null;
+    }
     removeConvMap();
     const stEl = document.getElementById(STYLE_ID);
     if (stEl) stEl.remove();
@@ -937,5 +1251,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   window.__AGY_READER_SYNC__ = syncAll;
   window.__AGY_READER_CLEANUP__ = cleanup;
+  window.__AGY_STEP_TURN__ = stepTurn;
+  window.__AGY_JUMP_PIN__ = jumpNextPin;
   syncAll();
 };

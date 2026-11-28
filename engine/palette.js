@@ -163,6 +163,27 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '↑',
+        title: 'Nhảy về câu hỏi trước đó (Previous Turn)',
+        meta: '⌃⌥,',
+        kw: 'prev previous turn cau hoi truoc nhay',
+        run: () => { if (typeof window.__AGY_STEP_TURN__ === 'function') window.__AGY_STEP_TURN__(-1); }
+      },
+      {
+        icon: '↓',
+        title: 'Nhảy tới câu hỏi tiếp theo (Next Turn)',
+        meta: '⌃⌥.',
+        kw: 'next turn cau hoi tiep sau nhay',
+        run: () => { if (typeof window.__AGY_STEP_TURN__ === 'function') window.__AGY_STEP_TURN__(1); }
+      },
+      {
+        icon: '★',
+        title: 'Nhảy tới tin nhắn đã ghim (Pinned Bookmark)',
+        meta: '⌃⌥G',
+        kw: 'pin bookmark ghim nhay sao',
+        run: () => { if (typeof window.__AGY_JUMP_PIN__ === 'function') window.__AGY_JUMP_PIN__(); }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',
