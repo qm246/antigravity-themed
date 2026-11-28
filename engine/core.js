@@ -2186,7 +2186,7 @@
     teardownBootOverlay();
     stopTaskAudio();
     clearWinTimers(true);
-    window.__AGY_SHELL_EL__ = window.__AGY_HOLE_EL__ = window.__AGY_SIDE_EL__ = window.__AGY_SIDE_WRAP_EL__ = window.__AGY_LAST_SIDE_OPEN__ = null;
+    window.__AGY_SHELL_EL__ = window.__AGY_HOLE_EL__ = window.__AGY_SIDE_EL__ = window.__AGY_SIDE_WRAP_EL__ = window.__AGY_LAST_SIDE_OPEN__ = window.__AGY_GREET_EL__ = window.__AGY_INTERCEPT_GREETING__ = null;
     window.__AGY_PL_SIG__ = window.__AGY_TBO_SIG__ = '';
     window.__AGY_USE_BAKED_GLASS__ = false;
     revokeAllAgyBlobs();
@@ -2520,6 +2520,9 @@
   }
 
   function scheduleTick(mutations) {
+    if (Array.isArray(mutations) && typeof window.__AGY_INTERCEPT_GREETING__ === 'function') {
+      window.__AGY_INTERCEPT_GREETING__(mutations);
+    }
     const attrChanged = Array.isArray(mutations) && mutations.some((m) => m.type === 'attributes');
     if (attrChanged) {
       window.__AGY_FORCE_METRICS__ = true;

@@ -1200,7 +1200,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <span style="font-size: 12px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
                   <span id="agy-greeting-msg" style="font-size: 11px; color: #93c5fd;"></span>
                 </div>
-                <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng của bạn (mỗi dòng 1 câu)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.40); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
+                <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng (hỗ trợ {time} = Good morning/afternoon/evening, {op} = tên Operator)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.40); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
                 <div style="display: flex; justify-content: flex-end; gap: 8px;">
                   <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Xóa hết</button>
                   <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Lưu câu chào</button>
