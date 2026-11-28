@@ -60,7 +60,7 @@
   }
 
   const SK = (k) => `agy_${k}_v3`;
-  const OVERRIDE_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,bootIntro:boot_intro,sketchReveal:sketch_reveal,tawaGreeting:tawa_greeting,userAvatar:user_avatar,agentAvatar:agent_avatar,glassBlur:glass_blur,avatarSize:avatar_size,avatarRadius:avatar_radius,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,aiCardOpacity:ai_card_opacity,glowIntensity:glow_intensity,vignette:vignette,videoSpeed:video_speed,videoPaused:video_paused,focusMode:focus_mode,uiRadius:ui_radius,bgPos:bg_pos,bgZoom:bg_zoom,batterySaver:battery_saver,batteryThreshold:battery_threshold,codeFont:code_font,zebraTables:zebra_tables,autoMediaProfile:auto_media_profile,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,playlistEnabled:playlist_enabled,playlistIntervalMin:playlist_interval,playlistShuffle:playlist_shuffle,chatWidth:chat_width,fontScale:font_scale,customCss:custom_css,bootOperator:boot_operator,bootSfx:boot_sfx,pauseOnBlur:pause_on_blur,videoContrast:video_contrast,videoSaturate:video_saturate,thinkingGlow:thinking_glow,nightDim:night_dim,stealthTrigger:stealth_trigger,autoOptUpload:auto_opt_upload,zenMode:zen_mode,smoothLoop:smooth_loop,codeTools:code_tools,convMap:conv_map,lineHeight:line_height,msgSpacing:msg_spacing,hidePromo:hide_promo,autoCalm:auto_calm,uiCraft:ui_craft'.split(',').map((s) => {
+  const OVERRIDE_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,taskVoices:task_voices!,taskVoiceEnabled:task_voice_enabled,taskVoiceVol:task_voice_vol,customGreetings:custom_greetings!,bootIntro:boot_intro,sketchReveal:sketch_reveal,tawaGreeting:tawa_greeting,userAvatar:user_avatar,agentAvatar:agent_avatar,glassBlur:glass_blur,avatarSize:avatar_size,avatarRadius:avatar_radius,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,aiCardOpacity:ai_card_opacity,glowIntensity:glow_intensity,vignette:vignette,videoSpeed:video_speed,videoPaused:video_paused,focusMode:focus_mode,uiRadius:ui_radius,bgPos:bg_pos,bgZoom:bg_zoom,batterySaver:battery_saver,batteryThreshold:battery_threshold,codeFont:code_font,zebraTables:zebra_tables,autoMediaProfile:auto_media_profile,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,playlistEnabled:playlist_enabled,playlistIntervalMin:playlist_interval,playlistShuffle:playlist_shuffle,chatWidth:chat_width,fontScale:font_scale,customCss:custom_css,bootOperator:boot_operator,bootSfx:boot_sfx,pauseOnBlur:pause_on_blur,videoContrast:video_contrast,videoSaturate:video_saturate,thinkingGlow:thinking_glow,nightDim:night_dim,stealthTrigger:stealth_trigger,autoOptUpload:auto_opt_upload,zenMode:zen_mode,smoothLoop:smooth_loop,codeTools:code_tools,convMap:conv_map,lineHeight:line_height,msgSpacing:msg_spacing,hidePromo:hide_promo,autoCalm:auto_calm,uiCraft:ui_craft,ambientClock:ambient_clock'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
@@ -618,7 +618,8 @@
       msgSpacing: ['compact', 'normal', 'relaxed'].includes(ls('msg_spacing') || init.msgSpacing) ? (ls('msg_spacing') || init.msgSpacing) : 'normal',
       hidePromo: rdBool(SK('hide_promo'), init.hidePromo, true),
       autoCalm: rdBool(SK('auto_calm'), init.autoCalm, true),
-      uiCraft: rdBool(SK('ui_craft'), init.uiCraft, true)
+      uiCraft: rdBool(SK('ui_craft'), init.uiCraft, true),
+      ambientClock: rdBool(SK('ambient_clock'), init.ambientClock, true)
     };
     window.__AGY_STATE_CACHE__ = cached;
     return cached;
@@ -2847,7 +2848,7 @@
       return;
     }
     const st = getState();
-    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft) || window.__AGY_READER_LOADING__) return;
+    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock) || window.__AGY_READER_LOADING__) return;
     window.__AGY_READER_LOADING__ = true;
     loadLazyModule('reader')
       .then((fn) => {

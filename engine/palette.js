@@ -181,6 +181,17 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '◷',
+        title: cur.ambientClock ? 'Tắt Ambient Zen Clock (Trang New Chat)' : 'Bật Ambient Zen Clock (Đồng hồ tối giản trên New Chat)',
+        meta: cur.ambientClock ? 'Đang bật' : 'Đang tắt',
+        kw: 'ambient clock dong ho new chat zen lock screen',
+        run: () => {
+          const next = !cur.ambientClock;
+          applyTheme({ ambientClock: next });
+          showQuickToast(next ? 'Ambient Zen Clock: BẬT' : 'Ambient Zen Clock: TẮT');
+        }
+      },
+      {
         icon: '↑',
         title: 'Nhảy về câu hỏi trước đó (Previous Turn)',
         meta: '⌃⌥,',

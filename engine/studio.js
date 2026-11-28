@@ -442,21 +442,78 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           #agy-custom-theme-modal-dialog button:hover {
             filter: brightness(1.12);
           }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked {
+            justify-content: flex-end !important;
+            align-items: stretch !important;
+            padding: 12px 12px 12px 0 !important;
+            background: transparent !important;
+            pointer-events: none !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked #agy-custom-theme-modal-dialog {
+            pointer-events: auto !important;
+            width: min(440px, 44vw) !important;
+            max-width: 440px !important;
+            height: calc(100vh - 24px) !important;
+            max-height: none !important;
+            border-radius: 16px !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), -18px 0 60px rgba(0, 0, 0, 0.84) !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-tabs {
+            padding: 7px 12px !important;
+            gap: 3px !important;
+            flex-wrap: wrap !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-tab {
+            padding: 5px 8px !important;
+            font-size: 11.5px !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked #agy-theme-scroll-container {
+            padding: 14px 14px 36px 14px !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-two-col {
+            grid-template-columns: 1fr !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-slider-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          }
+          #agy-custom-theme-modal-backdrop.agy-studio-docked #agy-studio-active-pill {
+            display: none !important;
+          }
         </style>
         <div id="agy-custom-theme-modal-dialog" style="background: rgba(8, 11, 18, 0.97); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; width: 100%; max-width: 920px; height: 87vh; max-height: 870px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92); font-family: system-ui, -apple-system, sans-serif;">
           <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 15px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(11, 15, 24, 0.92);">
             <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
-              <span style="font-size: 16px; font-weight: 600; color: #f8fafc; letter-spacing: -0.2px;">Custom Theme Studio</span>
-              <span id="agy-custom-theme-badge" style="font-size: 11px; padding: 2px 9px; border-radius: 9999px; background: rgba(148, 163, 184, 0.16); color: #cbd5e1; font-weight: 500; border: 1px solid rgba(148, 163, 184, 0.28);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
-              <span id="agy-studio-active-pill" style="font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 310px;"></span>
+              <span style="font-size: 16px; font-weight: 600; color: #f8fafc; letter-spacing: -0.2px; white-space: nowrap;">Custom Theme Studio</span>
+              <span id="agy-custom-theme-badge" style="font-size: 11px; padding: 2px 9px; border-radius: 9999px; background: rgba(148, 163, 184, 0.16); color: #cbd5e1; font-weight: 500; border: 1px solid rgba(148, 163, 184, 0.28); white-space: nowrap;">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
+              <span id="agy-studio-active-pill" style="font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;"></span>
             </div>
-            <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            <div style="display: flex; align-items: center; gap: 7px; flex-shrink: 0;">
+              <button id="agy-studio-dock-btn" type="button" title="Thu gọn Studio sang cạnh phải để vừa chỉnh vừa xem trực tiếp khung chat" style="background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; cursor: pointer; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.15s ease;">◨ Dock phải</button>
+              <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            </div>
           </div>
           <div id="agy-theme-modal-body" style="flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0;"></div>
         </div>
       `;
 
       document.body.appendChild(backdrop);
+
+      const dockBtn = backdrop.querySelector('#agy-studio-dock-btn');
+      const syncDockUi = () => {
+        const docked = Boolean(window.__AGY_STUDIO_DOCKED__);
+        backdrop.classList.toggle('agy-studio-docked', docked);
+        if (dockBtn) {
+          dockBtn.textContent = docked ? '◫ Giữa màn hình' : '◨ Dock phải';
+          dockBtn.style.borderColor = docked ? 'var(--agy-st-accent)' : 'rgba(255, 255, 255, 0.14)';
+        }
+      };
+      syncDockUi();
+      if (dockBtn) {
+        dockBtn.addEventListener('click', () => {
+          window.__AGY_STUDIO_DOCKED__ = !window.__AGY_STUDIO_DOCKED__;
+          syncDockUi();
+        });
+      }
 
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) backdrop.style.display = 'none';
@@ -605,6 +662,25 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       ? `linear-gradient(90deg, ${mainTheme.primary} 0%, ${mainTheme.primary} 3px, rgba(255,255,255,0.10) 3px, rgba(255,255,255,0.08) 100%)`
       : curBubbleObj.frameBg;
     const previewRad = curBubbleObj.fixedRadius || `${st.uiRadius || 10}px`;
+    const resolvePreviewBackdropUrl = () => {
+      if (!st.wpEnabled || st.focusMode) return '';
+      if (st.wpMode === 'video') {
+        const vk = canonicalMediaKey(st.customVideo || baseTheme.wallpaperVideo || '');
+        if (vk.startsWith('user_media/')) {
+          const mf = vk.slice('user_media/'.length);
+          const stem = mf.replace(/\.[^.\/]+$/, '').replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+|\.+$/g, '').slice(0, 120);
+          if (stem) return resolveMediaUrl(`user_media/.posters/${encodeURIComponent(stem)}.webp`);
+        }
+        return baseTheme.wallpaper ? resolveMediaUrl(baseTheme.wallpaper) : '';
+      }
+      const imgRel = st.customWp || baseTheme.wallpaper || '';
+      return imgRel ? resolveMediaUrl(imgRel) : '';
+    };
+    const pvBgUrl = resolvePreviewBackdropUrl();
+    const pvDimA = Math.min(0.90, Math.max(0.15, (Number(st.dimming) || 60) / 100 * 0.85)).toFixed(2);
+    const pvVigA = Math.min(0.85, Math.max(0, (Number(st.vignette) || 0) / 100)).toFixed(2);
+    const pvAiA = Math.min(0.95, Math.max(0.30, (Number(st.aiCardOpacity) || 82) / 100)).toFixed(2);
+    const pvOvRgb = mainTheme.overlayRgb || '7, 10, 16';
 
     container.innerHTML = `
       <div id="agy-studio-tabs" class="agy-st-tabs">
@@ -721,25 +797,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         </div>
 
         <div class="agy-tab-pane" data-pane="style" style="display: ${activeTab === 'style' ? 'block' : 'none'};">
-          <div id="agy-studio-live-preview" class="agy-st-card" style="position: relative; overflow: hidden; background: radial-gradient(ellipse 70% 90% at 50% 0%, ${mainTheme.glow || 'rgba(148,163,184,0.18)'} 0%, rgba(5,7,12,0.96) 72%); border-color: ${mainTheme.borderColor}; padding: 14px 16px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${mainTheme.primary};">Live Obsidian Stage Preview</span>
-              <span style="font-size: 11px; color: #94a3b8; font-family: 'SF Mono', ui-monospace, monospace;">Dim ${st.dimming}% · Vig ${st.vignette}% · Radius ${st.uiRadius}px</span>
+          <div id="agy-studio-live-preview" class="agy-st-card" style="position: relative; overflow: hidden; background: ${pvBgUrl ? `url('${sanitizeCssUrl(pvBgUrl)}') center/cover no-repeat` : `radial-gradient(ellipse 70% 90% at 50% 0%, ${mainTheme.glow || 'rgba(148,163,184,0.18)'} 0%, rgba(5,7,12,0.96) 72%)`}; border-color: ${mainTheme.borderColor}; padding: 14px 16px;">
+            <div id="agy-pv-scrim" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 30%, rgba(3,5,9,${pvVigA}) 100%), linear-gradient(180deg, rgba(${pvOvRgb},${pvDimA}) 0%, rgba(${pvOvRgb},${pvDimA}) 100%);"></div>
+            <div style="position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: ${mainTheme.primary}; text-shadow: 0 1px 6px rgba(0,0,0,0.9);">Live Obsidian Stage Preview</span>
+              <span id="agy-pv-meta" style="font-size: 11px; color: #cbd5e1; font-family: 'SF Mono', ui-monospace, monospace; text-shadow: 0 1px 4px rgba(0,0,0,0.9);">Dim ${st.dimming}% · Vig ${st.vignette}% · Card ${st.aiCardOpacity}% · ${st.uiRadius}px</span>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 9px;">
+            <div style="position: relative; z-index: 1; display: flex; flex-direction: column; gap: 9px;">
               <div style="display: flex; justify-content: flex-end;">
-                <div style="padding: ${curBubbleObj.accentBar ? '1px 1px 1px 3px' : '1.2px'}; border-radius: ${previewRad}; background: ${previewOuterBg}; box-shadow: 0 4px 16px rgba(0,0,0,0.5);">
-                  <div style="padding: 6px 12px; border-radius: calc(${previewRad} - 1px); background: ${curBubbleObj.bg}; border: ${curBubbleObj.innerBorder || '1px solid rgba(255,255,255,0.08)'}; color: ${curBubbleObj.textColor}; font-size: 12px;">
+                <div id="agy-pv-bubble-outer" style="padding: ${curBubbleObj.accentBar ? '1px 1px 1px 3px' : '1.2px'}; border-radius: ${previewRad}; background: ${previewOuterBg}; box-shadow: 0 4px 16px rgba(0,0,0,0.5);">
+                  <div id="agy-pv-bubble-inner" style="padding: 6px 12px; border-radius: calc(${previewRad} - 1px); background: ${curBubbleObj.bg}; border: ${curBubbleObj.innerBorder || '1px solid rgba(255,255,255,0.08)'}; color: ${curBubbleObj.textColor}; font-size: 12px;">
                     Kiểm tra lỗ hổng SQLi trên endpoint /api/search?q=
                   </div>
                 </div>
               </div>
-              <div style="padding: 10px 13px; border-radius: ${st.uiRadius}px; background: ${mainTheme.aiCardBg || 'rgba(9,12,20,0.80)'}; border: 1px solid ${mainTheme.aiCardBorder || 'rgba(255,255,255,0.12)'}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.11), 0 8px 24px rgba(0,0,0,0.45);">
+              <div id="agy-pv-ai-card" style="padding: 10px 13px; border-radius: ${st.uiRadius}px; background: rgba(${pvOvRgb}, ${pvAiA}); border: 1px solid ${mainTheme.aiCardBorder || 'rgba(255,255,255,0.12)'}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.11), 0 8px 24px rgba(0,0,0,0.45);">
                 <div style="border-left: 2.5px solid ${mainTheme.primary}; padding-left: 8px; font-size: 12.5px; font-weight: 600; color: #f8fafc; margin-bottom: 5px;">Phân tích nhanh</div>
                 <div style="font-size: 11.5px; color: #cbd5e1; line-height: 1.5;">Tham số <code style="background: rgba(5,8,14,0.85); border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 0.5px 5px; color: #e2e8f0; font-family: 'SF Mono', ui-monospace, monospace;">q</code> nối trực tiếp vào chuỗi truy vấn — cần dùng Prepared Statement.</div>
               </div>
-              <div style="padding: ${curCompPv.outerPad}; border-radius: ${Math.min(18, (st.uiRadius || 10) + 2)}px; background: ${curCompPv.outerBg}; box-shadow: ${curCompPv.shadow};">
-                <div style="padding: 7px 12px; border-radius: ${Math.min(16, (st.uiRadius || 10) + 1)}px; background: ${curCompPv.innerBg}; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #94a3b8;">
+              <div id="agy-pv-comp-outer" style="padding: ${curCompPv.outerPad}; border-radius: ${Math.min(18, (st.uiRadius || 10) + 2)}px; background: ${curCompPv.outerBg}; box-shadow: ${curCompPv.shadow};">
+                <div id="agy-pv-comp-inner" style="padding: 7px 12px; border-radius: ${Math.min(16, (st.uiRadius || 10) + 1)}px; background: ${curCompPv.innerBg}; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #94a3b8;">
                   <span>Nhập câu hỏi, @ để đính kèm file...</span>
                   <span style="color: ${mainTheme.primary}; font-weight: 600;">Send →</span>
                 </div>
@@ -798,7 +875,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+            <div class="agy-st-slider-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
                 <span style="display: flex; justify-content: space-between;"><span>Dim nền</span><strong id="agy-dim-val" style="color: #f8fafc;">${st.dimming}%</strong></span>
                 <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 100%;" />
@@ -829,10 +906,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div style="margin-bottom: 22px;">
             <div class="agy-st-sec-title" style="font-size: 14.5px;">User Chat Bubble</div>
             <div class="agy-st-sec-sub">Khung tin nhắn người dùng tối màu sắc nét (${DARK_BUBBLE_KEYS.length} mẫu Dark + ${THEME_KEYS.length} mẫu Classic).</div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
+            <div class="agy-st-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
               ${DARK_BUBBLE_KEYS.map((name) => renderBubbleCard(name, DARK_BUBBLES[name])).join('')}
             </div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
+            <div class="agy-st-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
               ${THEME_KEYS.map((name) => renderBubbleCard(name, THEMES[name])).join('')}
             </div>
           </div>
@@ -840,10 +917,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div style="margin-bottom: 10px;">
             <div class="agy-st-sec-title" style="font-size: 14.5px;">Composer Style</div>
             <div class="agy-st-sec-sub">Khung nhập prompt đồng bộ Obsidian Craft (${darkInputEntries.length} mẫu Dark + ${classicInputEntries.length} mẫu Classic).</div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
+            <div class="agy-st-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px; margin-bottom: 12px;">
               ${darkInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
             </div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
+            <div class="agy-st-two-col" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;">
               ${classicInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
             </div>
           </div>
@@ -892,6 +969,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <label class="agy-st-tile" title="Ánh sáng viền kính 1px, mép cuộn mờ mềm, thanh tiến độ đọc &amp; Lightbox ảnh">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Obsidian Craft</div><div style="font-size: 10.5px; color: #94a3b8;">Viền kính, fade cuộn, thanh đọc &amp; lightbox</div></div>
                 <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Hiển thị đồng hồ mảnh kiểu macOS Lock Screen trên màn hình New Conversation">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ambient Zen Clock</div><div style="font-size: 10.5px; color: #94a3b8;">Đồng hồ tối giản trang New Chat (tự ẩn khi nhắn)</div></div>
+                <input id="agy-clock-toggle" type="checkbox" ${st.ambientClock ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile" title="Tự dịu nền tối và giảm nhẹ tốc độ video khi đang gõ prompt">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Auto-Calm khi gõ</div><div style="font-size: 10.5px; color: #94a3b8;">Hãm nhẹ video &amp; dịu tối lúc nhập prompt</div></div>
@@ -1056,6 +1137,53 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       </div>
     `;
 
+    function refreshLivePreview(patch = {}) {
+      const cur = { ...getState(), ...patch };
+      const bObj = getBubbleObj(cur.bubbleName);
+      const cpv = composerPreviewStyle(cur.inputStyle, bObj);
+      const scrim = container.querySelector('#agy-pv-scrim');
+      const meta = container.querySelector('#agy-pv-meta');
+      const bOut = container.querySelector('#agy-pv-bubble-outer');
+      const bIn = container.querySelector('#agy-pv-bubble-inner');
+      const aiC = container.querySelector('#agy-pv-ai-card');
+      const cOut = container.querySelector('#agy-pv-comp-outer');
+      const cIn = container.querySelector('#agy-pv-comp-inner');
+      const dA = Math.min(0.90, Math.max(0.15, (Number(cur.dimming) || 60) / 100 * 0.85)).toFixed(2);
+      const vA = Math.min(0.85, Math.max(0, (Number(cur.vignette) || 0) / 100)).toFixed(2);
+      const aA = Math.min(0.95, Math.max(0.30, (Number(cur.aiCardOpacity) || 82) / 100)).toFixed(2);
+      const rad = cur.uiRadius || 10;
+      const bRad = bObj.fixedRadius || `${rad}px`;
+      if (scrim) scrim.style.background = `radial-gradient(ellipse at center, transparent 30%, rgba(3,5,9,${vA}) 100%), linear-gradient(180deg, rgba(${pvOvRgb},${dA}) 0%, rgba(${pvOvRgb},${dA}) 100%)`;
+      if (meta) meta.textContent = `Dim ${cur.dimming}% · Vig ${cur.vignette}% · Card ${cur.aiCardOpacity}% · ${rad}px`;
+      if (bOut) {
+        bOut.style.padding = bObj.accentBar ? '1px 1px 1px 3px' : '1.2px';
+        bOut.style.borderRadius = bRad;
+        bOut.style.background = bObj.accentBar
+          ? `linear-gradient(90deg, ${mainTheme.primary} 0%, ${mainTheme.primary} 3px, rgba(255,255,255,0.10) 3px, rgba(255,255,255,0.08) 100%)`
+          : bObj.frameBg;
+      }
+      if (bIn) {
+        bIn.style.borderRadius = `calc(${bRad} - 1px)`;
+        bIn.style.background = bObj.bg;
+        bIn.style.border = bObj.innerBorder || '1px solid rgba(255,255,255,0.08)';
+        bIn.style.color = bObj.textColor;
+      }
+      if (aiC) {
+        aiC.style.borderRadius = `${rad}px`;
+        aiC.style.background = `rgba(${pvOvRgb}, ${aA})`;
+      }
+      if (cOut) {
+        cOut.style.padding = cpv.outerPad;
+        cOut.style.borderRadius = `${Math.min(18, rad + 2)}px`;
+        cOut.style.background = cpv.outerBg;
+        cOut.style.boxShadow = cpv.shadow;
+      }
+      if (cIn) {
+        cIn.style.borderRadius = `${Math.min(16, rad + 1)}px`;
+        cIn.style.background = cpv.innerBg;
+      }
+    }
+
     container.querySelectorAll('.agy-st-tab').forEach((tabBtn) => {
       tabBtn.addEventListener('click', () => {
         const target = tabBtn.dataset.tab || 'media';
@@ -1119,6 +1247,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (uiRadVal) uiRadVal.textContent = v + 'px';
         applyTheme({ uiRadius: v }, { debounceSave: true });
+        refreshLivePreview({ uiRadius: v });
       });
     }
 
@@ -1342,6 +1471,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ uiCraft: e.target.checked });
       });
     }
+    const clockToggle = container.querySelector('#agy-clock-toggle');
+    if (clockToggle) {
+      clockToggle.addEventListener('change', (e) => {
+        applyTheme({ ambientClock: e.target.checked });
+      });
+    }
     const lhSlider = container.querySelector('#agy-lh-slider');
     const lhVal = container.querySelector('#agy-lh-val');
     if (lhSlider) {
@@ -1478,6 +1613,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (vigVal) vigVal.textContent = v + '%';
         applyTheme({ vignette: v }, { debounceSave: true });
+        refreshLivePreview({ vignette: v });
       });
     }
 
@@ -1488,6 +1624,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (aiOpVal) aiOpVal.textContent = v + '%';
         applyTheme({ aiCardOpacity: v }, { debounceSave: true });
+        refreshLivePreview({ aiCardOpacity: v });
       });
     }
 
@@ -1545,6 +1682,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const v = parseInt(e.target.value, 10);
       valLabel.textContent = v + '%';
       applyTheme({ dimming: v }, { debounceSave: true });
+      refreshLivePreview({ dimming: v });
     });
 
     const wpToggle = container.querySelector('#agy-wp-toggle');
@@ -1959,7 +2097,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2038,7 +2176,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         msgSpacing: 'normal',
         hidePromo: true,
         autoCalm: true,
-        uiCraft: true
+        uiCraft: true,
+        ambientClock: true
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();
@@ -2328,6 +2467,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         });
 
         updateInputPreviews(name);
+        refreshLivePreview({ bubbleName: name });
       });
     });
 
@@ -2343,6 +2483,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           const slot = c.querySelector('.agy-card-check-slot');
           if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
         });
+        refreshLivePreview({ inputStyle: styleKey });
       });
     });
   }
