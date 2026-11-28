@@ -11,7 +11,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
   } = ctx;
   function mountBootSequence(forceReplay = false) {
     const st = getState();
-    if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
+    if (!forceReplay && !st.bootIntro) {
       return;
     }
     window.__AGY_BOOT_PLAYED__ = true;
@@ -501,8 +501,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       startHexStream(false);
       window.__AGY_BOOT_FINISHED__ = true;
       if (instant) {
-        stopBootAudio();
-        overlay.classList.add('done', 'instant');
+        teardownBootOverlay();
         scheduleRevealWhenReady(false);
         return;
       }
@@ -514,8 +513,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           overlay.classList.add('done');
           scheduleRevealWhenReady(false);
           window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
-            overlay.style.display = 'none';
-          }, 700));
+            overlay.remove();
+            flashCurtain.remove();
+            bootStyle.remove();
+          }, 850));
         }, 340)
       );
     }

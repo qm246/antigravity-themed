@@ -1152,7 +1152,16 @@
     }
     window.__AGY_BOOT_PLAYED__ = true;
     loadLazyModule('boot')
-      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, forceReplay); })
+      .then((fn) => {
+        if (typeof fn === 'function') {
+          const run = () => fn(window.__AGY_INTERNAL__, forceReplay);
+          if (document.body) run();
+          else document.addEventListener('DOMContentLoaded', run, { once: true });
+        } else {
+          window.__AGY_BOOT_FINISHED__ = true;
+          scheduleRevealWhenReady(true);
+        }
+      })
       .catch(() => {
         window.__AGY_BOOT_FINISHED__ = true;
         scheduleRevealWhenReady(true);
