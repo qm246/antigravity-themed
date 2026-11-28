@@ -28,29 +28,35 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   const accent = uiTh.primary || '#94a3b8';
 
   const PALETTES = [
-    ['obsidian', 'Obsidian Void', 'Đen sâu tối giản'],
-    ['gothic_mist', 'Gothic Mist', 'Bạc sương mù hợp lâu đài'],
-    ['crimson_ash', 'Crimson Ash', 'Đỏ thẫm trầm'],
-    ['deep_slate', 'Deep Slate', 'Xanh đá lạnh'],
-    ['abyssal_emerald', 'Abyssal Emerald', 'Xanh ngọc sâu'],
+    ['obsidian_ash', 'Obsidian Ash', 'Đen than & viền bạc mảnh tối giản'],
+    ['gothic_mist', 'Gothic Mist', 'Sương mù lạnh & ánh trăng xám thép'],
+    ['crimson_noir', 'Crimson Noir', 'Đen tuyền pha nhấn đỏ ruby trầm'],
+    ['abyssal_pitch', 'Abyssal Pitch', 'Siêu tối OLED đen sâu, giảm chói'],
+    ['emerald_term', 'Emerald Terminal', 'Than tối kèm nhấn xanh terminal dịu'],
+    ['adaptive', 'Auto-Video Accent', 'Tự trích màu từ video nền'],
     ['auto', 'Auto Theme', 'Theo preset gốc'],
   ];
 
   const COMBOS = [
     {
       label: 'Combo: Stealth Obsidian',
-      hint: 'Dark tối giản · Dim 62%',
-      cfg: { uiPalette: 'obsidian', bubbleName: 'Obsidian Matte', inputStyle: 'pitch_stealth', dimming: 62, vignette: 40, aiCardOpacity: 84, glowIntensity: 15, videoSpeed: 0.75, uiRadius: 10 }
+      hint: 'Obsidian Ash · Dim 62%',
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Obsidian Stealth', inputStyle: 'pitch_stealth', dimming: 62, vignette: 40, aiCardOpacity: 84, glowIntensity: 15, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
-      label: 'Combo: Castle Mist',
+      label: 'Combo: Mist Pines / Castle',
       hint: 'Gothic Mist · Dim 58%',
       cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 58, vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
     },
     {
       label: 'Combo: Tactical Crimson',
-      hint: 'Crimson Ash · Dim 64%',
-      cfg: { uiPalette: 'crimson_ash', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 64, vignette: 48, aiCardOpacity: 85, glowIntensity: 25, videoSpeed: 0.85, uiRadius: 8 }
+      hint: 'Crimson Noir · Dim 64%',
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 64, vignette: 48, aiCardOpacity: 85, glowIntensity: 25, videoSpeed: 0.85, uiRadius: 8 }
+    },
+    {
+      label: 'Combo: OLED Code Night',
+      hint: 'Abyssal Pitch · Dim 74%',
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 74, vignette: 58, aiCardOpacity: 88, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 8 }
     }
   ];
 

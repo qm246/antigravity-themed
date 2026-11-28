@@ -248,6 +248,93 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       `;
 
       backdrop.innerHTML = `
+        <style id="agy-studio-craft-style">
+          @keyframes agyStudioPop {
+            0% { opacity: 0; transform: scale(0.975) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+          }
+          #agy-custom-theme-modal-dialog {
+            animation: agyStudioPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 30px 84px rgba(0, 0, 0, 0.92) !important;
+          }
+          #agy-theme-modal-body::-webkit-scrollbar { width: 6px; }
+          #agy-theme-modal-body::-webkit-scrollbar-track { background: transparent; }
+          #agy-theme-modal-body::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+          #agy-theme-modal-body::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.30); }
+          #agy-custom-theme-modal-dialog input[type="checkbox"] {
+            -webkit-appearance: none;
+            appearance: none;
+            position: relative;
+            width: 28px;
+            height: 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.13);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+          }
+          #agy-custom-theme-modal-dialog input[type="checkbox"]::after {
+            content: "";
+            position: absolute;
+            top: 1.5px;
+            left: 1.5px;
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+          }
+          #agy-custom-theme-modal-dialog input[type="checkbox"]:checked {
+            background: rgba(148, 163, 184, 0.42);
+            border-color: rgba(248, 250, 252, 0.42);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+          }
+          #agy-custom-theme-modal-dialog input[type="checkbox"]:checked::after {
+            transform: translateX(12px);
+            background: #ffffff;
+          }
+          #agy-custom-theme-modal-dialog input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            outline: none;
+            cursor: pointer;
+          }
+          #agy-custom-theme-modal-dialog input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 1.5px solid rgba(15, 23, 42, 0.55);
+            box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.22);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+          }
+          #agy-custom-theme-modal-dialog input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.16);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.78), 0 0 0 3px rgba(255, 255, 255, 0.14);
+          }
+          #agy-custom-theme-modal-dialog .agy-bubble-card,
+          #agy-custom-theme-modal-dialog .agy-input-card,
+          #agy-custom-theme-modal-dialog .agy-saved-media-card {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.16s ease !important;
+          }
+          #agy-custom-theme-modal-dialog .agy-bubble-card:hover,
+          #agy-custom-theme-modal-dialog .agy-input-card:hover,
+          #agy-custom-theme-modal-dialog .agy-saved-media-card:hover {
+            transform: translateY(-1px);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.52);
+          }
+          #agy-custom-theme-modal-dialog button:hover {
+            filter: brightness(1.12);
+          }
+        </style>
         <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif;">
           <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(22, 16, 14, 0.85);">
             <div style="display: flex; align-items: center; gap: 10px;">

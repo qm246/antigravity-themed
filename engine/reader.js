@@ -13,6 +13,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const MAP_ID = 'agy-conv-map';
   const TIP_ID = 'agy-conv-map-tip';
   const PROG_ID = 'agy-read-progress';
+  const HORIZON_ID = 'agy-horizon-glow';
   const LB_ID = 'agy-img-lightbox';
   const FINDER_ID = 'agy-chat-finder';
   const WIDE_ID = 'agy-wide-inspector';
@@ -28,7 +29,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CRAFT_SCROLLER__ = null;
   window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_MAP_SIG__ = '';
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -70,7 +71,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v5:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v6:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -116,6 +117,96 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         height: 1px !important;
         background: linear-gradient(90deg, transparent, ${isLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.15)'}, transparent) !important;
         margin: 1.15em 0 !important;
+      }
+      ${AR} li::marker {
+        color: rgba(${accentRgb}, 0.86) !important;
+        font-weight: 600 !important;
+      }
+      ${AR} kbd {
+        display: inline-block !important;
+        padding: 1px 5.5px !important;
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace !important;
+        font-size: 0.84em !important;
+        line-height: 1.35 !important;
+        color: ${isLight ? '#0f172a' : '#f1f5f9'} !important;
+        background: ${isLight ? 'rgba(241,245,249,0.92)' : 'rgba(14, 19, 31, 0.94)'} !important;
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.20)' : 'rgba(255, 255, 255, 0.17)'} !important;
+        border-bottom-width: 2px !important;
+        border-radius: 5px !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+      }
+      ${AR} a[href^="file://"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        padding: 0 5.5px !important;
+        margin: 0 1px !important;
+        border-radius: 5px !important;
+        background: ${isLight ? 'rgba(15,23,42,0.06)' : 'rgba(10, 14, 24, 0.72)'} !important;
+        border: 1px solid rgba(${accentRgb}, 0.25) !important;
+        text-decoration: none !important;
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace !important;
+        font-size: 0.9em !important;
+        transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease !important;
+      }
+      ${AR} a[href^="file://"]:hover {
+        border-color: ${accent} !important;
+        background: rgba(${accentRgb}, 0.16) !important;
+        color: ${isLight ? '#0f172a' : '#ffffff'} !important;
+      }
+      ${AR} blockquote {
+        background-image: linear-gradient(90deg, rgba(${accentRgb}, 0.09) 0%, transparent 100%) !important;
+      }
+      ${AR} .md-table-frame {
+        border: 1px solid ${isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255, 255, 255, 0.09)'} !important;
+        border-radius: 9px !important;
+        overflow: hidden !important;
+      }
+      .agy-shell [data-testid="new-conversation-button"] {
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 12px rgba(0, 0, 0, 0.36) !important;
+        transition: border-color 0.16s ease, box-shadow 0.18s ease, transform 0.15s ease !important;
+      }
+      .agy-shell [data-testid="new-conversation-button"]:hover {
+        border-color: ${accent} !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 4px 16px rgba(${accentRgb}, 0.20) !important;
+        transform: translateY(-0.5px) !important;
+      }
+      .agy-shell [data-testid="model-selector-trigger"],
+      .agy-shell [data-testid="permissions-selector-trigger"] {
+        transition: background 0.15s ease, border-color 0.15s ease !important;
+        border: 1px solid transparent !important;
+      }
+      .agy-shell [data-testid="model-selector-trigger"]:hover,
+      .agy-shell [data-testid="permissions-selector-trigger"]:hover {
+        background: rgba(255, 255, 255, 0.07) !important;
+        border-color: rgba(${accentRgb}, 0.28) !important;
+      }
+      .agy-shell button[aria-label="Copy"],
+      .agy-shell [data-testid="revert-button"] {
+        border-radius: 6px !important;
+        transition: background 0.14s ease, color 0.14s ease !important;
+      }
+      .agy-shell button[aria-label="Copy"]:hover,
+      .agy-shell [data-testid="revert-button"]:hover {
+        background: rgba(255, 255, 255, 0.09) !important;
+        color: #ffffff !important;
+      }
+      @keyframes agyTurnIn {
+        0% { opacity: 0.01; transform: translateY(5px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      .agy-shell [data-testid="user-message"],
+      ${AR} {
+        animation: agyTurnIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+      }
+      #${HORIZON_ID} {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 210px;
+        pointer-events: none;
+        z-index: 0;
+        background: radial-gradient(ellipse 68% 100% at 50% 0%, rgba(${accentRgb}, ${isLight ? '0.06' : '0.095'}) 0%, transparent 72%);
       }
       ${AR} img[data-agy-zoomable="1"],
       .agy-shell [data-testid="user-message"] img[data-agy-zoomable="1"] {
@@ -1255,7 +1346,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_CRAFT_AC__ = null;
     }
     window.__AGY_CRAFT_SCROLLER__ = null;
-    [PROG_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+    [PROG_ID, HORIZON_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
@@ -1320,6 +1411,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       bar.id = PROG_ID;
       bar.innerHTML = '<i></i>';
       mainBody.insertBefore(bar, mainBody.firstChild);
+    }
+    let hGlow = document.getElementById(HORIZON_ID);
+    if (!hGlow || hGlow.parentElement !== mainBody) {
+      if (hGlow) hGlow.remove();
+      hGlow = document.createElement('div');
+      hGlow.id = HORIZON_ID;
+      mainBody.insertBefore(hGlow, bar.nextSibling);
     }
     const fill = bar.firstElementChild;
     const chatSc = findPrimaryChatScroller(shell);
