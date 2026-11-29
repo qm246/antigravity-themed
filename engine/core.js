@@ -156,7 +156,10 @@
     if (key === 'adaptive' || key === 'custom') {
       const raw = key === 'custom' ? st.customAccentHex : st.adaptiveHex;
       const hex = /^#[0-9a-fA-F]{6}$/.test(raw || '') ? raw : '#94a3b8';
-      return { ...baseTheme, ...makeDarkPalette(hex, '#64748b', '7, 9, 14', '9, 11, 17') };
+      const [r, g, b] = hexToRgbTriplet(hex).split(',').map((n) => +n);
+      const ov = `${Math.round(5 + r * 0.016)}, ${Math.round(6 + g * 0.016)}, ${Math.round(10 + b * 0.016)}`;
+      const tn = `${Math.round(7 + r * 0.024)}, ${Math.round(8 + g * 0.024)}, ${Math.round(13 + b * 0.024)}`;
+      return { ...baseTheme, ...makeDarkPalette(hex, hex, ov, tn) };
     }
     const def = UI_PALETTE_DEFS[key];
     return def ? { ...baseTheme, ...makeDarkPalette(def[0], def[1], def[2], def[3]) } : baseTheme;
@@ -1796,6 +1799,15 @@
       .agy-shell [data-side-panel-body="true"] :is(h1, h2, h3, h4) {
         ${isLight ? `color: ${uiInk} !important;` : ''}
         text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.85)'};
+      }
+      .agy-sheet [data-split-overlaid="true"],
+      .agy-sheet[data-side-panel-maximized="true"] :is([data-main-content-header], [data-main-content-body]) {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+      .agy-shell [data-peek-surface="open"] .bg-sidebar {
+        background: ${modalBg} !important;
       }
     ` : '';
 
