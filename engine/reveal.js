@@ -502,10 +502,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     }
 
     const shell = findActiveShell();
-    if (shell) {
-      shell.classList.add('agy-revealing');
-      shell.dataset.agyStageHold = '1';
-    }
+    if (shell) shell.classList.add('agy-revealing');
     layer.classList.remove('agy-bg-hidden');
     layer.style.background = '#06080e';
     canvas.style.display = 'block';
@@ -674,7 +671,6 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     }
 
     drawStrokesProgress(0.01);
-    let stageReleased = false;
 
     function step(now) {
       const elapsed = now - start;
@@ -685,20 +681,13 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         drawStrokesProgress(1);
         if (fullCacheReady) strokes = null;
         applySeedBloom(bp);
-        if (!stageReleased && bp >= 0.28) {
-          stageReleased = true;
-          releaseStage(true);
-        }
       }
       if (elapsed < sketchDur + bloomDur) {
         window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
       } else {
         window.__AGY_REVEAL_RAF__ = null;
         document.querySelectorAll('.agy-shell.agy-revealing').forEach((el) => el.classList.remove('agy-revealing'));
-        if (!stageReleased) {
-          stageReleased = true;
-          releaseStage(true);
-        }
+        if (shell && shell.dataset.agyStageHold) releaseStage(false);
         if (typeof window.__AGY_REVEAL_CLEANUP__ === 'function') {
           try { window.__AGY_REVEAL_CLEANUP__(); } catch (e) {}
           window.__AGY_REVEAL_CLEANUP__ = null;

@@ -943,19 +943,19 @@
     if (window.__AGY_STAGE_T__) { clearTimeout(window.__AGY_STAGE_T__); window.__AGY_STAGE_T__ = 0; }
     const sh = findActiveShell();
     if (sh) sh.dataset.agyStageHold = '1';
+    window.__AGY_STAGE_SAFE__ && clearTimeout(window.__AGY_STAGE_SAFE__);
+    window.__AGY_STAGE_SAFE__ = setTimeout(() => releaseHomeStage(false), 4800);
   }
   function releaseHomeStage(stagger = true) {
     if (window.__AGY_STAGE_T__) { clearTimeout(window.__AGY_STAGE_T__); window.__AGY_STAGE_T__ = 0; }
+    if (window.__AGY_STAGE_SAFE__) { clearTimeout(window.__AGY_STAGE_SAFE__); window.__AGY_STAGE_SAFE__ = 0; }
     const sh = findActiveShell();
     if (sh) delete sh.dataset.agyStageHold;
     if (typeof window.__AGY_REPLAY_CLOCK__ === 'function') {
       try { window.__AGY_REPLAY_CLOCK__(); } catch (e) {}
     }
     if (stagger) {
-      window.__AGY_STAGE_T__ = setTimeout(() => {
-        window.__AGY_STAGE_T__ = 0;
-        syncEmptyGreeting(undefined, true);
-      }, 110);
+      window.__AGY_STAGE_T__ = setTimeout(() => { window.__AGY_STAGE_T__ = 0; syncEmptyGreeting(undefined, true); }, 120);
     } else {
       syncEmptyGreeting(undefined, true);
     }
@@ -967,9 +967,7 @@
     const shell = findActiveShell();
     if (shell) {
       const liveLayer = $id('agy-live-bg-layer');
-      if (!liveLayer || liveLayer.tagName !== 'AGY-LIVE-BG' || liveLayer.parentElement !== shell) {
-        applyTheme();
-      }
+      if (!liveLayer || liveLayer.tagName !== 'AGY-LIVE-BG' || liveLayer.parentElement !== shell) applyTheme();
     }
     const st = getState();
     const shouldInstant = allowInstant || !st.sketchReveal;
@@ -979,7 +977,8 @@
       releaseHomeStage(false);
       return;
     }
-    holdHomeStage();
+    window.__AGY_STAGE_T__ && clearTimeout(window.__AGY_STAGE_T__);
+    window.__AGY_STAGE_T__ = setTimeout(() => releaseHomeStage(true), 220);
     const vidEl = $id('agy-live-bg-video');
     const imgEl = $id('agy-live-bg-img');
     const isVideoMode = st.wpMode === 'video' && Boolean(vidEl && vidEl.getAttribute('data-src'));
