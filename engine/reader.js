@@ -100,7 +100,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v13:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v14:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -460,46 +460,110 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       .agy-shell[data-agy-calm="1"] #agy-live-bg-layer::after {
         opacity: 1;
       }
+      @keyframes agyClkIn {
+        0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
+      }
       #${CLOCK_ID} {
         position: absolute;
-        top: 11%;
-        left: 50%;
-        transform: translateX(-50%);
+        top: clamp(28px, 9.5%, 94px);
+        left: 0;
+        right: 0;
+        width: max-content;
+        max-width: calc(100% - 32px);
+        margin-inline: auto;
         z-index: 3;
         pointer-events: none;
         user-select: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
         text-align: center;
-        opacity: 0.84;
-        animation: agyTurnIn 0.56s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: agyClkIn 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       #${CLOCK_ID} .agy-clk-time {
-        font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif;
-        font-size: clamp(44px, 5.2vw, 66px);
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 0.04em;
+        font-family: 'SF Pro Display', -apple-system, 'Avenir Next', system-ui, sans-serif;
+        font-size: clamp(48px, 5.4vw, 72px);
         font-weight: 200;
-        letter-spacing: -0.035em;
-        line-height: 1;
+        letter-spacing: -0.025em;
+        line-height: 0.98;
         font-variant-numeric: tabular-nums;
-        color: rgba(248, 250, 252, 0.88);
-        text-shadow: 0 4px 24px rgba(0, 0, 0, 0.72), 0 1px 4px rgba(0, 0, 0, 0.65);
+        filter: ${isLight ? 'drop-shadow(0 2px 8px rgba(15, 23, 42, 0.10))' : `drop-shadow(0 6px 24px rgba(0, 0, 0, 0.80)) drop-shadow(0 0 22px rgba(${accentRgb}, 0.24))`};
+      }
+      #${CLOCK_ID} .agy-clk-num {
+        ${isLight
+          ? 'color: #0f172a;'
+          : 'background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 52%, rgba(203, 213, 225, 0.78) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #f8fafc;'}
+      }
+      #${CLOCK_ID} .agy-clk-sep {
+        display: inline-block;
+        transform: translateY(-0.075em);
+        padding: 0 0.02em;
+        font-weight: 200;
+        color: ${accent};
+        opacity: 0.82;
+        text-shadow: ${isLight ? 'none' : `0 0 14px rgba(${accentRgb}, 0.55)`};
+      }
+      #${CLOCK_ID} .agy-clk-meta {
+        margin-top: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+      }
+      #${CLOCK_ID} .agy-clk-rail {
+        width: 24px;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(${accentRgb}, ${isLight ? '0.45' : '0.62'}));
+      }
+      #${CLOCK_ID} .agy-clk-rail-r {
+        background: linear-gradient(90deg, rgba(${accentRgb}, ${isLight ? '0.45' : '0.62'}), transparent);
       }
       #${CLOCK_ID} .agy-clk-sub {
-        margin-top: 7px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-family: 'SF Mono', ui-monospace, Menlo, monospace;
-        font-size: 11px;
-        letter-spacing: 0.14em;
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0.16em;
         text-transform: uppercase;
+        color: ${isLight ? 'rgba(15, 23, 42, 0.76)' : 'rgba(241, 245, 249, 0.82)'};
+        text-shadow: ${isLight ? 'none' : '0 1px 10px rgba(0, 0, 0, 0.90)'};
+      }
+      #${CLOCK_ID} .agy-clk-dot {
+        width: 4.5px;
+        height: 4.5px;
+        border-radius: 999px;
+        background: ${accent};
+        box-shadow: ${isLight ? 'none' : `0 0 8px rgba(${accentRgb}, 0.85)`};
+        flex-shrink: 0;
+      }
+      #${CLOCK_ID} .agy-clk-op {
         color: ${accent};
-        opacity: 0.85;
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.88);
+        font-weight: 600;
       }
       #${CLOCK_ID} .agy-clk-pomo {
-        margin-top: 6px;
-        font-size: 11px;
+        margin-top: 8px;
+        padding: 3px 11px;
+        border-radius: 999px;
+        background: ${isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(7, 11, 19, 0.66)'};
+        border: 1px solid rgba(${accentRgb}, 0.36);
+        font-size: 10.5px;
         font-weight: 600;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.11em;
         color: ${accent};
         font-family: 'SF Mono', ui-monospace, monospace;
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+        font-variant-numeric: tabular-nums;
+        box-shadow: ${isLight ? '0 2px 8px rgba(15, 23, 42, 0.08)' : `0 4px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(${accentRgb}, 0.14)`};
+      }
+      @media (max-height: 640px) {
+        #${CLOCK_ID} { top: 20px; }
+        #${CLOCK_ID} .agy-clk-time { font-size: clamp(36px, 4.4vw, 48px); }
+        #${CLOCK_ID} .agy-clk-meta { margin-top: 6px; }
       }
       #${HUD_ID} {
         position: absolute;
@@ -1622,13 +1686,63 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }, { capture: true, signal: ac.signal });
   }
 
-  function removeAmbientClock() {
+  const CLOCK_DAYS = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+
+  function clearClockTimer() {
     if (window.__AGY_CLOCK_TIMER__) {
+      clearTimeout(window.__AGY_CLOCK_TIMER__);
       clearInterval(window.__AGY_CLOCK_TIMER__);
       window.__AGY_CLOCK_TIMER__ = 0;
     }
+  }
+
+  function removeAmbientClock() {
+    clearClockTimer();
+    if (window.__AGY_CLOCK_VIS_AC__) {
+      try { window.__AGY_CLOCK_VIS_AC__.abort(); } catch (e) {}
+      window.__AGY_CLOCK_VIS_AC__ = null;
+    }
+    window.__AGY_CLOCK_SIG__ = '';
     const c = document.getElementById(CLOCK_ID);
     if (c) c.remove();
+  }
+
+  function renderAmbientClockNow() {
+    const el = document.getElementById(CLOCK_ID);
+    if (!el) {
+      clearClockTimer();
+      return false;
+    }
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const dateTxt = `${CLOCK_DAYS[now.getDay()]} · ${now.getDate()} THG ${now.getMonth() + 1}`;
+    const st = getState();
+    const op = String(st.bootOperator || 'MINH').trim().toUpperCase();
+    const sig = `${hh}:${mm}|${dateTxt}|${op}`;
+    if (window.__AGY_CLOCK_SIG__ !== sig) {
+      window.__AGY_CLOCK_SIG__ = sig;
+      const hEl = el.querySelector('[data-clk="hh"]');
+      const mEl = el.querySelector('[data-clk="mm"]');
+      const dEl = el.querySelector('[data-clk="date"]');
+      const oEl = el.querySelector('[data-clk="op"]');
+      if (hEl) hEl.textContent = hh;
+      if (mEl) mEl.textContent = mm;
+      if (dEl) dEl.textContent = dateTxt;
+      if (oEl) oEl.textContent = op;
+    }
+    return true;
+  }
+
+  function scheduleNextClockTick() {
+    clearClockTimer();
+    if (document.hidden || !document.getElementById(CLOCK_ID)) return;
+    const now = new Date();
+    const delay = Math.max(500, (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50);
+    window.__AGY_CLOCK_TIMER__ = setTimeout(() => {
+      window.__AGY_CLOCK_TIMER__ = 0;
+      if (renderAmbientClockNow()) scheduleNextClockTick();
+    }, delay);
   }
 
   function syncAmbientClock(shell, enabled, focusMode) {
@@ -1637,7 +1751,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       return;
     }
     const hasTurns = Boolean(shell.querySelector('[data-testid="user-message"], [data-testid="agent-response"]'));
-    if (hasTurns) {
+    const onHome = !hasTurns && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
+    if (!onHome) {
       removeAmbientClock();
       return;
     }
@@ -1645,31 +1760,30 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!mainBody) return;
     if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
     let clk = document.getElementById(CLOCK_ID);
-    if (!clk || clk.parentElement !== mainBody) {
+    if (!clk || clk.parentElement !== mainBody || !clk.querySelector('[data-clk="hh"]')) {
       if (clk) clk.remove();
+      window.__AGY_CLOCK_SIG__ = '';
       clk = document.createElement('div');
       clk.id = CLOCK_ID;
-      clk.innerHTML = '<div class="agy-clk-time"></div><div class="agy-clk-sub"></div>';
+      clk.innerHTML =
+        '<div class="agy-clk-time"><span class="agy-clk-num" data-clk="hh"></span><span class="agy-clk-sep">:</span><span class="agy-clk-num" data-clk="mm"></span></div>' +
+        '<div class="agy-clk-meta"><span class="agy-clk-rail"></span><span class="agy-clk-sub"><span class="agy-clk-dot"></span><span data-clk="date"></span><span>·</span><span class="agy-clk-op" data-clk="op"></span></span><span class="agy-clk-rail agy-clk-rail-r"></span></div>';
       mainBody.appendChild(clk);
     }
-    const renderTime = () => {
-      const el = document.getElementById(CLOCK_ID);
-      if (!el) return;
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      const days = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
-      const dateTxt = `${days[now.getDay()]}, ${now.getDate()} THÁNG ${now.getMonth() + 1}`;
-      const st = getState();
-      const op = String(st.bootOperator || 'MINH').trim().toUpperCase();
-      const tEl = el.querySelector('.agy-clk-time');
-      const sEl = el.querySelector('.agy-clk-sub');
-      if (tEl) tEl.textContent = `${hh}:${mm}`;
-      if (sEl) sEl.textContent = `${dateTxt} · ${op}`;
-    };
-    renderTime();
-    if (!window.__AGY_CLOCK_TIMER__) {
-      window.__AGY_CLOCK_TIMER__ = setInterval(renderTime, 15000);
+    renderAmbientClockNow();
+    if (!window.__AGY_CLOCK_TIMER__ && !document.hidden) {
+      scheduleNextClockTick();
+    }
+    if (!window.__AGY_CLOCK_VIS_AC__) {
+      const ac = new AbortController();
+      window.__AGY_CLOCK_VIS_AC__ = ac;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearClockTimer();
+        } else if (renderAmbientClockNow()) {
+          scheduleNextClockTick();
+        }
+      }, { signal: ac.signal });
     }
   }
 
@@ -2910,6 +3024,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const sh = findActiveShell();
     if (sh && st.ambientClock && !st.focusMode && !document.getElementById(CLOCK_ID)) {
       syncAmbientClock(sh, true, false);
+      updateClockPomoSub();
     }
   };
   window.__AGY_SET_AMBIENT_SOUND__ = setAmbientSound;
