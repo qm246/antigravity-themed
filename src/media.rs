@@ -10,7 +10,7 @@ use crate::Result;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1023,16 +1023,51 @@ fn handle_delete_media(
     )
 }
 
+fn etag_matches(if_none_match: &str, etag: &str) -> bool {
+    fn norm(s: &str) -> &str {
+        let t = s.trim();
+        t.strip_prefix("W/").unwrap_or(t)
+    }
+    if if_none_match.trim() == "*" {
+        return true;
+    }
+    let norm_target = norm(etag);
+    if_none_match
+        .split(',')
+        .any(|part| !part.trim().is_empty() && norm(part) == norm_target)
+}
+
 fn serve_file(
     stream: &mut TcpStream,
     file_path: &Path,
     range_hdr: Option<&str>,
+    if_none_match: Option<&str>,
     head_only: bool,
     cors: &str,
 ) -> Result<()> {
     let mut file = File::open(file_path)?;
-    let size = file.metadata()?.len();
+    let meta = file.metadata()?;
+    let size = meta.len();
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let etag = format!("W/\"{size:x}-{mtime_ns:x}\"");
     let mime = mime_for_path(file_path);
+
+    if range_hdr.is_none() {
+        if let Some(inm) = if_none_match {
+            if etag_matches(inm, &etag) {
+                let hdr = format!(
+                    "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n"
+                );
+                stream.write_all(hdr.as_bytes())?;
+                return Ok(());
+            }
+        }
+    }
 
     if let Some(range_val) = range_hdr {
         if let Some(spec) = range_val.trim().strip_prefix("bytes=") {
@@ -1075,7 +1110,7 @@ fn serve_file(
 
             let len = end - start + 1;
             let hdr = format!(
-                "HTTP/1.1 206 Partial Content\r\n{cors}Content-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n"
+                "HTTP/1.1 206 Partial Content\r\n{cors}Content-Range: bytes {start}-{end}/{size}\r\nAccept-Ranges: bytes\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {len}\r\nContent-Type: {mime}\r\n\r\n"
             );
             stream.write_all(hdr.as_bytes())?;
             if !head_only {
@@ -1087,7 +1122,7 @@ fn serve_file(
     }
 
     let hdr = format!(
-        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
+        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
@@ -1097,11 +1132,10 @@ fn serve_file(
 }
 
 fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64) -> Result<()> {
-    let mut reader = BufReader::with_capacity(STREAM_CHUNK, file);
-    let mut buf = vec![0u8; STREAM_CHUNK];
+    let mut buf = [0u8; 32 * 1024];
     while remaining > 0 {
         let want = (remaining as usize).min(buf.len());
-        let n = reader.read(&mut buf[..want])?;
+        let n = file.read(&mut buf[..want])?;
         if n == 0 {
             break;
         }
@@ -1151,6 +1185,7 @@ fn handle_connection(
     let mut content_length: Option<u64> = None;
     let mut is_chunked = false;
     let mut range_hdr: Option<String> = None;
+    let mut if_none_match_hdr: Option<String> = None;
     let mut origin_hdr: Option<String> = None;
     let mut token_hdr: Option<String> = None;
 
@@ -1166,6 +1201,8 @@ fn handle_connection(
                 is_chunked = true;
             } else if key.eq_ignore_ascii_case("range") {
                 range_hdr = Some(val.to_string());
+            } else if key.eq_ignore_ascii_case("if-none-match") {
+                if_none_match_hdr = Some(val.to_string());
             } else if key.eq_ignore_ascii_case("origin") {
                 origin_hdr = Some(val.to_string());
             } else if key.eq_ignore_ascii_case("x-agy-token") {
@@ -1226,7 +1263,11 @@ fn handle_connection(
         return send_json(
             &mut stream,
             "200 OK",
-            &json!({ "ok": true, "lowPower": crate::sys::is_low_power_mode() }),
+            &json!({
+                "ok": true,
+                "lowPower": crate::sys::is_low_power_mode(),
+                "thermalLevel": crate::sys::thermal_pressure_level()
+            }),
             &cors,
         );
     }
@@ -1243,7 +1284,10 @@ fn handle_connection(
                 "memTotalMb": t.mem_total_mb,
                 "batteryPct": t.battery_pct,
                 "charging": t.charging,
-                "lowPower": t.low_power
+                "lowPower": t.low_power,
+                "thermalLevel": t.thermal_level,
+                "netRxKbps": t.net_rx_kbps,
+                "netTxKbps": t.net_tx_kbps
             }),
             &cors,
         );
@@ -1313,7 +1357,14 @@ fn handle_connection(
         };
 
         if let Some(file_path) = resolved {
-            return serve_file(&mut stream, &file_path, range_hdr.as_deref(), head_only, &cors);
+            return serve_file(
+                &mut stream,
+                &file_path,
+                range_hdr.as_deref(),
+                if_none_match_hdr.as_deref(),
+                head_only,
+                &cors,
+            );
         }
     }
 
@@ -1369,6 +1420,18 @@ mod tests {
         assert_eq!(st_ok, 200);
         assert!(hdr_ok.contains("Content-Type: video/mp4"));
         assert_eq!(body_ok, b"0123456789ABCDEF");
+        let etag = hdr_ok
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("ETag header should be present")
+            .trim()
+            .to_string();
+        let (st_304, _, body_304) = http_raw(
+            port,
+            format!("GET /assets/sample.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_304, 304);
+        assert!(body_304.is_empty());
 
         let (st_part, hdr_part, body_part) = http_raw(
             port,

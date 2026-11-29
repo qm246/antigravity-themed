@@ -101,10 +101,13 @@ pub fn compact_js(src: &str) -> String {
                     "nowrap", "pre", "border-box", "scale(", "translate", "scroll", "smooth",
                     "opacity", "background", "color", "border", "box-shadow", "transform",
                     "all", "both", "ease", "polygon(", "url(", "evenodd", "repeat", "column",
-                    "row", "space-between", "stretch", "start", "end", "left", "right", "top",
-                    "bottom", "italic", "underline", "break-word", "anywhere", "inherit",
-                    "currentColor", "clamp(", "attr(", "fit-content", "rotate(", "contrast(",
-                    "saturate(", "infinite", "system-ui", "monospace", "sans-serif", "cursive",
+                    "row", "space-between", "space-around", "space-evenly", "stretch", "start",
+                    "end", "flex-start", "flex-end", "left", "right", "top", "bottom", "italic",
+                    "underline", "break-word", "anywhere", "inherit", "currentColor", "clamp(",
+                    "attr(", "fit-content", "max-content", "min-content", "inline-flex",
+                    "tabular-nums", "drop-shadow(", "cubic-bezier(", "baseline", "rotate(",
+                    "contrast(", "saturate(", "infinite", "system-ui", "monospace", "sans-serif",
+                    "cursive", "text", "clip",
                 ];
                 const CSS_AFTER_COMMA: &[&str] = &[
                     "rgba(", "rgb(", "linear-", "radial-", "transparent", "var(", "calc(",
@@ -282,10 +285,12 @@ pub fn compact_js(src: &str) -> String {
                 i += 1;
             }
             let prev = out.chars().last().unwrap_or('\0');
+            let nxt = if i < n { chars[i].1 } else { '\0' };
             if !matches!(
                 prev,
                 '\0' | '\n' | ';' | '{' | ',' | '(' | '[' | ':' | '?' | '=' | '&' | '|' | '.' | '!' | '~' | '<' | '>' | '*' | '%' | '^'
-            ) {
+            ) && nxt != '}'
+            {
                 out.push('\n');
             }
             continue;
@@ -595,15 +600,26 @@ mod tests {
         );
 
         let compiled = fs::read_to_string(&tmp_out).unwrap();
-        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js"] {
+        let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
+        let use_node = std::process::Command::new("node").arg("--version").output().is_ok();
+        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
             let fp = tmp_dir.join(js_file);
             assert!(fp.is_file(), "Missing emitted JS module: {}", fp.display());
-            let node_status = std::process::Command::new("node")
-                .arg("--check")
-                .arg(&fp)
-                .status()
-                .expect("node --check should execute");
-            assert!(node_status.success(), "node --check failed on {js_file}");
+            if use_node {
+                let st = std::process::Command::new("node")
+                    .arg("--check")
+                    .arg(&fp)
+                    .status()
+                    .expect("node --check should execute");
+                assert!(st.success(), "node --check failed on {js_file}");
+            } else if jsc_path.is_file() {
+                let expr = format!("new Function(read({:?}));", fp.to_string_lossy());
+                let st = std::process::Command::new(jsc_path)
+                    .args(["-e", &expr])
+                    .status()
+                    .expect("jsc syntax check should execute");
+                assert!(st.success(), "jsc syntax check failed on {js_file}");
+            }
         }
         let _ = fs::remove_dir_all(&tmp_dir);
         eprintln!(

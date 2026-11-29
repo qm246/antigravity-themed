@@ -245,7 +245,7 @@
 
   function isVideoBatteryBlocked(st) {
     if (!st.batterySaver) return false;
-    if (window.__AGY_LOW_POWER__) return true;
+    if (window.__AGY_LOW_POWER__ || window.__AGY_THERMAL_HOT__) return true;
     const bi = window.__AGY_BATTERY_INFO__;
     if (!bi || !bi.supported || bi.charging) return false;
     return bi.level <= (Number(st.batteryThreshold) || 30);
@@ -259,20 +259,23 @@
     if (!base) return;
     fetch(`${base}/sys_power`).then((r) => (r.ok ? r.json() : null)).then((info) => {
       if (!info) return;
-      const prev = Boolean(window.__AGY_LOW_POWER__);
-      const next = Boolean(info.lowPower);
-      window.__AGY_LOW_POWER__ = next;
-      if (prev === next) return;
+      const prevBlk = Boolean(window.__AGY_LOW_POWER__ || window.__AGY_THERMAL_HOT__);
+      const nextLow = Boolean(info.lowPower);
+      const nextHot = Number(info.thermalLevel || 0) >= 2;
+      window.__AGY_LOW_POWER__ = nextLow;
+      window.__AGY_THERMAL_HOT__ = nextHot;
+      const nextBlk = nextLow || nextHot;
+      if (prevBlk === nextBlk) return;
       const cur = getState();
       if (!cur.batterySaver) return;
       const vid = $id('agy-live-bg-video');
       if (!vid || !cur.wpEnabled || cur.focusMode || cur.wpMode !== 'video' || !vid.getAttribute('data-src')) return;
-      if (next && !vid.paused) {
+      if (nextBlk && !vid.paused) {
         vid.pause();
-        if (notify) showQuickToast('macOS Low Power Mode: Đã tạm dừng video nền');
-      } else if (!next && !cur.videoPaused && !document.hidden && !isVideoBatteryBlocked(cur) && !isVideoWindowBlocked(cur)) {
+        if (notify) showQuickToast(nextHot ? '🌡 Áp lực nhiệt cao — tạm dừng video nền' : 'macOS Low Power Mode: Đã tạm dừng video nền');
+      } else if (!nextBlk && !cur.videoPaused && !document.hidden && !isVideoBatteryBlocked(cur) && !isVideoWindowBlocked(cur)) {
         vid.play().catch(() => {});
-        if (notify) showQuickToast('Tắt Low Power Mode: Tiếp tục phát video nền');
+        if (notify) showQuickToast('Hệ thống ổn định: Tiếp tục phát video nền');
       }
     }).catch(() => {});
   }

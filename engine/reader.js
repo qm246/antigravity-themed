@@ -1816,8 +1816,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const bolt = t.charging ? ' ⚡' : (t.lowPower ? ' ECO' : '');
       parts.push(`<span>PWR <b${cls}>${t.batteryPct}%${bolt}</b></span>`);
     }
+    if (typeof t.thermalLevel === 'number' && t.thermalLevel >= 2) {
+      parts.push(`<span class="${t.thermalLevel >= 3 ? 'agy-tl-hot' : 'agy-tl-warn'}">${t.thermalLevel >= 3 ? 'THERM CRIT' : 'THERM HIGH'}</span>`);
+    }
     const online = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
-    parts.push(`<span class="${online ? 'agy-tl-ok' : 'agy-tl-warn'}">${online ? 'ONLINE' : 'OFFLINE'}</span>`);
+    const fmtRate = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)}M` : `${kb}K`);
+    if (online && typeof t.netRxKbps === 'number' && typeof t.netTxKbps === 'number' && (t.netRxKbps >= 8 || t.netTxKbps >= 8)) {
+      parts.push(`<span>NET <b class="agy-tl-ok">↓${fmtRate(t.netRxKbps)} ↑${fmtRate(t.netTxKbps)}</b></span>`);
+    } else {
+      parts.push(`<span class="${online ? 'agy-tl-ok' : 'agy-tl-warn'}">${online ? 'ONLINE' : 'OFFLINE'}</span>`);
+    }
     const html = parts.join('<span class="agy-tl-sep">·</span>');
     if (window.__AGY_TELEM_SIG__ !== html) {
       window.__AGY_TELEM_SIG__ = html;

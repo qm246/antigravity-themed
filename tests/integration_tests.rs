@@ -169,15 +169,26 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
         "Built payload must contain zero live backdrop-filter blur rules"
     );
 
-    for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js"] {
+    let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
+    let use_node = Command::new("node").arg("--version").output().is_ok();
+    for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
         let fp = tmp.path().join(js_file);
         assert!(fp.is_file(), "Missing emitted JS module: {js_file}");
-        let node_check = Command::new("node")
-            .arg("--check")
-            .arg(&fp)
-            .status()
-            .expect("execute node --check");
-        assert!(node_check.success(), "node --check failed on {js_file}");
+        if use_node {
+            let st = Command::new("node")
+                .arg("--check")
+                .arg(&fp)
+                .status()
+                .expect("execute node --check");
+            assert!(st.success(), "node --check failed on {js_file}");
+        } else if jsc_path.is_file() {
+            let expr = format!("new Function(read({:?}));", fp.to_string_lossy());
+            let st = Command::new(jsc_path)
+                .args(["-e", &expr])
+                .status()
+                .expect("execute jsc syntax check");
+            assert!(st.success(), "jsc syntax check failed on {js_file}");
+        }
     }
 }
 

@@ -18,6 +18,9 @@ pub struct SystemTelemetry {
     pub battery_pct: Option<u8>,
     pub charging: bool,
     pub low_power: bool,
+    pub thermal_level: u8,
+    pub net_rx_kbps: Option<u32>,
+    pub net_tx_kbps: Option<u32>,
 }
 
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
@@ -242,15 +245,35 @@ pub fn process_memory_stats(pid: u32) -> Option<MemoryStats> {
 
 #[cfg(target_os = "macos")]
 pub fn process_memory_stats(pid: u32) -> Option<MemoryStats> {
-    let out = Command::new("ps")
-        .args(["-o", "rss=", "-p", &pid.to_string()])
-        .output()
-        .ok()?;
-    let kb: u64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
-    Some(MemoryStats {
-        working_set_kb: kb,
-        private_kb: None,
-    })
+    const PROC_PIDTASKINFO: i32 = 4;
+    const TASKINFO_SIZE: usize = 96;
+    extern "C" {
+        fn proc_pidinfo(
+            pid: i32,
+            flavor: i32,
+            arg: u64,
+            buffer: *mut std::ffi::c_void,
+            buffersize: i32,
+        ) -> i32;
+    }
+    let mut buf = [0u8; TASKINFO_SIZE];
+    let ret = unsafe {
+        proc_pidinfo(
+            pid as i32,
+            PROC_PIDTASKINFO,
+            0,
+            buf.as_mut_ptr().cast(),
+            TASKINFO_SIZE as i32,
+        )
+    };
+    if ret as usize >= 16 {
+        let resident_bytes = u64::from_ne_bytes(buf[8..16].try_into().ok()?);
+        return Some(MemoryStats {
+            working_set_kb: resident_bytes / 1024,
+            private_kb: None,
+        });
+    }
+    None
 }
 
 /// Ask Windows to reclaim idle working-set pages immediately after transient payload injection.
@@ -266,35 +289,50 @@ pub fn trim_working_set() {
 pub fn trim_working_set() {}
 
 #[cfg(target_os = "macos")]
-pub fn is_low_power_mode() -> bool {
+fn darwin_notify_state(key: &'static [u8]) -> u64 {
+    use std::collections::HashMap;
     use std::sync::Mutex;
-    use std::time::{Duration, Instant};
 
-    static CACHE: OnceLock<Mutex<Option<(Instant, bool)>>> = OnceLock::new();
-    let lock = CACHE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = lock.lock() {
-        if let Some((at, val)) = *guard {
-            if at.elapsed() < Duration::from_secs(10) {
-                return val;
+    extern "C" {
+        fn notify_register_check(name: *const u8, out_token: *mut i32) -> u32;
+        fn notify_get_state(token: i32, state64: *mut u64) -> u32;
+    }
+
+    static TOKENS: OnceLock<Mutex<HashMap<&'static [u8], i32>>> = OnceLock::new();
+    let lock = TOKENS.get_or_init(|| Mutex::new(HashMap::new()));
+    let tok = {
+        let mut map = match lock.lock() {
+            Ok(g) => g,
+            Err(_) => return 0,
+        };
+        if let Some(&t) = map.get(key) {
+            t
+        } else {
+            let mut t: i32 = -1;
+            let ok = unsafe { notify_register_check(key.as_ptr(), &mut t) == 0 && t >= 0 };
+            if !ok {
+                return 0;
             }
+            map.insert(key, t);
+            t
         }
+    };
+    let mut state: u64 = 0;
+    if unsafe { notify_get_state(tok, &mut state) == 0 } {
+        state
+    } else {
+        0
     }
-    let val = Command::new("/usr/bin/pmset")
-        .arg("-g")
-        .output()
-        .ok()
-        .map(|out| {
-            let text = String::from_utf8_lossy(&out.stdout);
-            text.lines().any(|line| {
-                let mut parts = line.split_whitespace();
-                parts.next() == Some("lowpowermode") && parts.next() == Some("1")
-            })
-        })
-        .unwrap_or(false);
-    if let Ok(mut guard) = lock.lock() {
-        *guard = Some((Instant::now(), val));
-    }
-    val
+}
+
+#[cfg(target_os = "macos")]
+pub fn is_low_power_mode() -> bool {
+    darwin_notify_state(b"com.apple.system.lowpowermode\0") != 0
+}
+
+#[cfg(target_os = "macos")]
+pub fn thermal_pressure_level() -> u8 {
+    darwin_notify_state(b"com.apple.system.thermalpressurelevel\0").min(3) as u8
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -302,6 +340,12 @@ pub fn is_low_power_mode() -> bool {
     false
 }
 
+#[cfg(not(target_os = "macos"))]
+pub fn thermal_pressure_level() -> u8 {
+    0
+}
+
+/// On-demand 30s-cached battery info (avoids linking CoreFoundation/IOKit which adds ~4 MB permanent RSS).
 #[cfg(target_os = "macos")]
 fn cached_battery_info() -> (Option<u8>, bool) {
     use std::sync::Mutex;
@@ -311,7 +355,7 @@ fn cached_battery_info() -> (Option<u8>, bool) {
     let lock = BATT_CACHE.get_or_init(|| Mutex::new(None));
     if let Ok(guard) = lock.lock() {
         if let Some((at, pct, chg)) = *guard {
-            if at.elapsed() < Duration::from_secs(20) {
+            if at.elapsed() < Duration::from_secs(30) {
                 return (pct, chg);
             }
         }
@@ -341,7 +385,10 @@ fn cached_battery_info() -> (Option<u8>, bool) {
                     let low = line.to_ascii_lowercase();
                     if low.contains("discharging") {
                         charging = false;
-                    } else if low.contains("charging") || low.contains("charged") || low.contains("finishing charge") {
+                    } else if low.contains("charging")
+                        || low.contains("charged")
+                        || low.contains("finishing charge")
+                    {
                         charging = true;
                     }
                     break;
@@ -354,6 +401,95 @@ fn cached_battery_info() -> (Option<u8>, bool) {
         *guard = Some((Instant::now(), parsed.0, parsed.1));
     }
     parsed
+}
+
+#[cfg(target_os = "macos")]
+fn sample_net_throughput() -> (Option<u32>, Option<u32>) {
+    use std::collections::HashMap;
+    use std::ffi::{c_void, CStr};
+    use std::sync::Mutex;
+    use std::time::Instant;
+
+    #[repr(C)]
+    struct IfAddrs {
+        ifa_next: *mut IfAddrs,
+        ifa_name: *const std::ffi::c_char,
+        ifa_flags: u32,
+        _pad: u32,
+        ifa_addr: *const u8,
+        ifa_netmask: *const u8,
+        ifa_dstaddr: *const u8,
+        ifa_data: *const u8,
+    }
+
+    const AF_LINK: u8 = 18;
+    const IFF_UP: u32 = 1;
+    const IFF_LOOPBACK: u32 = 8;
+
+    extern "C" {
+        fn getifaddrs(ifap: *mut *mut IfAddrs) -> i32;
+        fn freeifaddrs(ifa: *mut IfAddrs);
+    }
+
+    static PREV_NET: OnceLock<Mutex<Option<(Instant, HashMap<String, (u32, u32)>)>>> = OnceLock::new();
+
+    let mut cur: HashMap<String, (u32, u32)> = HashMap::new();
+    unsafe {
+        let mut head: *mut IfAddrs = std::ptr::null_mut();
+        if getifaddrs(&mut head) != 0 || head.is_null() {
+            return (None, None);
+        }
+        let mut p = head;
+        while !p.is_null() {
+            let item = &*p;
+            let up_non_lo = (item.ifa_flags & IFF_UP) != 0 && (item.ifa_flags & IFF_LOOPBACK) == 0;
+            if up_non_lo && !item.ifa_name.is_null() && !item.ifa_addr.is_null() && !item.ifa_data.is_null() {
+                let sa_family = *item.ifa_addr.add(1);
+                if sa_family == AF_LINK {
+                    if let Ok(name) = CStr::from_ptr(item.ifa_name).to_str() {
+                        if name.starts_with("en") {
+                            let d = item.ifa_data;
+                            let rx = u32::from_ne_bytes(std::slice::from_raw_parts(d.add(40), 4).try_into().unwrap_or([0; 4]));
+                            let tx = u32::from_ne_bytes(std::slice::from_raw_parts(d.add(44), 4).try_into().unwrap_or([0; 4]));
+                            cur.insert(name.to_string(), (rx, tx));
+                        }
+                    }
+                }
+            }
+            p = item.ifa_next;
+        }
+        let _ = std::ptr::null::<c_void>();
+        freeifaddrs(head);
+    }
+
+    let now = Instant::now();
+    let lock = PREV_NET.get_or_init(|| Mutex::new(None));
+    let mut guard = match lock.lock() {
+        Ok(g) => g,
+        Err(_) => return (None, None),
+    };
+    let out = if let Some((prev_at, ref prev_map)) = *guard {
+        let secs = now.duration_since(prev_at).as_secs_f64();
+        if secs >= 0.25 {
+            let mut drx: u64 = 0;
+            let mut dtx: u64 = 0;
+            for (name, &(rx, tx)) in &cur {
+                if let Some(&(prx, ptx)) = prev_map.get(name) {
+                    drx += rx.wrapping_sub(prx) as u64;
+                    dtx += tx.wrapping_sub(ptx) as u64;
+                }
+            }
+            let rx_kbps = ((drx as f64) / 1024.0 / secs).round().min(u32::MAX as f64) as u32;
+            let tx_kbps = ((dtx as f64) / 1024.0 / secs).round().min(u32::MAX as f64) as u32;
+            (Some(rx_kbps), Some(tx_kbps))
+        } else {
+            (None, None)
+        }
+    } else {
+        (None, None)
+    };
+    *guard = Some((now, cur));
+    out
 }
 
 #[cfg(target_os = "macos")]
@@ -470,6 +606,8 @@ pub fn system_telemetry() -> SystemTelemetry {
 
     let (battery_pct, charging) = cached_battery_info();
     let low_power = is_low_power_mode();
+    let thermal_level = thermal_pressure_level();
+    let (net_rx_kbps, net_tx_kbps) = sample_net_throughput();
 
     SystemTelemetry {
         cpu_pct,
@@ -478,6 +616,9 @@ pub fn system_telemetry() -> SystemTelemetry {
         battery_pct,
         charging,
         low_power,
+        thermal_level,
+        net_rx_kbps,
+        net_tx_kbps,
     }
 }
 
@@ -490,6 +631,9 @@ pub fn system_telemetry() -> SystemTelemetry {
         battery_pct: None,
         charging: false,
         low_power: is_low_power_mode(),
+        thermal_level: 0,
+        net_rx_kbps: None,
+        net_tx_kbps: None,
     }
 }
 
