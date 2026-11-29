@@ -462,7 +462,15 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     const canvas = document.getElementById('agy-sketch-reveal-canvas');
     const videoEl = document.getElementById('agy-live-bg-video');
     const imgEl = document.getElementById('agy-live-bg-img');
-    if (!layer || !mediaWrap || !canvas) return;
+    const releaseStage = (stagger) => {
+      if (typeof window.__AGY_RELEASE_HOME_STAGE__ === 'function') {
+        try { window.__AGY_RELEASE_HOME_STAGE__(stagger); } catch (e) {}
+      }
+    };
+    if (!layer || !mediaWrap || !canvas) {
+      releaseStage(false);
+      return;
+    }
 
     const isVideoMode = st.wpMode === 'video';
     if (!st.wpEnabled) {
@@ -470,6 +478,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       canvas.height = 0;
       canvas.style.display = 'none';
       layer.classList.add('agy-bg-hidden');
+      releaseStage(false);
       return;
     }
 
@@ -488,11 +497,15 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       } else {
         layer.classList.add('agy-bg-hidden');
       }
+      releaseStage(false);
       return;
     }
 
     const shell = findActiveShell();
-    if (shell) shell.classList.add('agy-revealing');
+    if (shell) {
+      shell.classList.add('agy-revealing');
+      shell.dataset.agyStageHold = '1';
+    }
     layer.classList.remove('agy-bg-hidden');
     layer.style.background = '#06080e';
     canvas.style.display = 'block';
@@ -505,7 +518,10 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       canvas.height = ch;
     }
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      releaseStage(false);
+      return;
+    }
 
     // Pick live frame or static image for contour extraction with exact cover-crop matching
     const activeMedia = (isVideoMode && videoEl && videoEl.readyState >= 2)
@@ -658,6 +674,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     }
 
     drawStrokesProgress(0.01);
+    let stageReleased = false;
 
     function step(now) {
       const elapsed = now - start;
@@ -668,12 +685,20 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         drawStrokesProgress(1);
         if (fullCacheReady) strokes = null;
         applySeedBloom(bp);
+        if (!stageReleased && bp >= 0.28) {
+          stageReleased = true;
+          releaseStage(true);
+        }
       }
       if (elapsed < sketchDur + bloomDur) {
         window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
       } else {
         window.__AGY_REVEAL_RAF__ = null;
         document.querySelectorAll('.agy-shell.agy-revealing').forEach((el) => el.classList.remove('agy-revealing'));
+        if (!stageReleased) {
+          stageReleased = true;
+          releaseStage(true);
+        }
         if (typeof window.__AGY_REVEAL_CLEANUP__ === 'function') {
           try { window.__AGY_REVEAL_CLEANUP__(); } catch (e) {}
           window.__AGY_REVEAL_CLEANUP__ = null;

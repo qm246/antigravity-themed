@@ -286,10 +286,17 @@ pub fn compact_js(src: &str) -> String {
             }
             let prev = out.chars().last().unwrap_or('\0');
             let nxt = if i < n { chars[i].1 } else { '\0' };
+            let tail = if i < n { &src[chars[i].0..] } else { "" };
+            let cont_after_brace = prev == '}'
+                && (tail.starts_with("else")
+                    || tail.starts_with("catch")
+                    || tail.starts_with("finally")
+                    || matches!(nxt, ';' | ')' | ']' | ','));
             if !matches!(
                 prev,
                 '\0' | '\n' | ';' | '{' | ',' | '(' | '[' | ':' | '?' | '=' | '&' | '|' | '.' | '!' | '~' | '<' | '>' | '*' | '%' | '^'
             ) && nxt != '}'
+                && !cont_after_brace
             {
                 out.push('\n');
             }

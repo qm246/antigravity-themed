@@ -75,13 +75,16 @@ pub const REMOVE_THEME_EXPR: &str =
 pub const SELECTOR_AUDIT_EXPR: &str = r#"(() => {
     const checks = {
         shell: '.agy-shell',
+        sheet: '.agy-sheet',
         sidebar: '.bg-sidebar',
         sidebarNav: '[data-testid="sidebar-navigation-items"]',
         newChatBtn: '[data-testid="new-conversation-button"]',
         modelSelector: '[data-testid="model-selector-trigger"]',
         composer: '.surface-composer',
         titlebar: '[class*="@container/titlebar"]',
+        mainHeader: '[data-main-content-header="true"]',
         mainBody: '[data-main-content-body="true"]',
+        sidePanelStrip: '[data-side-panel-strip="true"]',
     };
     const missing = [];
     let matched = 0;

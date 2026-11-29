@@ -45,6 +45,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
     window.__AGY_BOOT_PLAYED__ = true;
     teardownBootOverlay();
+    const bootShell = typeof ctx.findActiveShell === 'function' ? ctx.findActiveShell() : document.querySelector('.agy-shell');
+    if (bootShell) bootShell.dataset.agyStageHold = '1';
 
     const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
     const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
@@ -777,7 +779,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       if (instant) {
         closeActx();
         teardownBootOverlay();
-        scheduleRevealWhenReady(false);
+        scheduleRevealWhenReady(true);
         return;
       }
       overlay.classList.add('done');

@@ -1499,8 +1499,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ url: targetUrl, preset: 'hevc1080p' })
         });
-        const data = resp.ok ? await resp.json() : null;
-        if (!data || !data.ok) {
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.ok) {
           const msg = (data && data.error) || 'Không thể nén video này';
           if (uploadStatus) uploadStatus.textContent = msg;
           if (showQuickToast) showQuickToast(msg);

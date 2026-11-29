@@ -935,9 +935,32 @@
 
     loadLazyModule('reveal')
       .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, false); })
-      .catch(() => triggerSketchBloomReveal(true));
+      .catch(() => { triggerSketchBloomReveal(true); releaseHomeStage(false); });
   }
   window.__ANTIGRAVITY_REPLAY_REVEAL__ = () => triggerSketchBloomReveal(false);
+
+  function holdHomeStage() {
+    if (window.__AGY_STAGE_T__) { clearTimeout(window.__AGY_STAGE_T__); window.__AGY_STAGE_T__ = 0; }
+    const sh = findActiveShell();
+    if (sh) sh.dataset.agyStageHold = '1';
+  }
+  function releaseHomeStage(stagger = true) {
+    if (window.__AGY_STAGE_T__) { clearTimeout(window.__AGY_STAGE_T__); window.__AGY_STAGE_T__ = 0; }
+    const sh = findActiveShell();
+    if (sh) delete sh.dataset.agyStageHold;
+    if (typeof window.__AGY_REPLAY_CLOCK__ === 'function') {
+      try { window.__AGY_REPLAY_CLOCK__(); } catch (e) {}
+    }
+    if (stagger) {
+      window.__AGY_STAGE_T__ = setTimeout(() => {
+        window.__AGY_STAGE_T__ = 0;
+        syncEmptyGreeting(undefined, true);
+      }, 110);
+    } else {
+      syncEmptyGreeting(undefined, true);
+    }
+  }
+  window.__AGY_RELEASE_HOME_STAGE__ = releaseHomeStage;
 
   function scheduleRevealWhenReady(allowInstant = false) {
     window.__AGY_BOOT_FINISHED__ = true;
@@ -948,14 +971,15 @@
         applyTheme();
       }
     }
-    syncEmptyGreeting(undefined, true);
     const st = getState();
     const shouldInstant = allowInstant || !st.sketchReveal;
     if (shouldInstant) {
       window.__AGY_REVEAL_DONE_ONCE__ = true;
       triggerSketchBloomReveal(true);
+      releaseHomeStage(false);
       return;
     }
+    holdHomeStage();
     const vidEl = $id('agy-live-bg-video');
     const imgEl = $id('agy-live-bg-img');
     const isVideoMode = st.wpMode === 'video' && Boolean(vidEl && vidEl.getAttribute('data-src'));
@@ -1381,6 +1405,7 @@
       return;
     }
     if (!forceReplay) ensureBootPrecurtain();
+    holdHomeStage();
     window.__AGY_BOOT_PLAYED__ = true;
     loadLazyModule('boot')
       .then((fn) => {
@@ -1907,6 +1932,7 @@
       [data-testid="home-greeting"] .home-greeting-title,.agy-shell [data-agy-greeting]{position:relative!important;display:block!important;font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0 0 16px 0!important;}
       [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::after,.agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);${greetFontMap[gf] || greetFontMap.stark}display:block!important;text-align:center!important;max-width:860px;margin:0 auto;white-space:normal!important;}
       [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::before,.agy-shell [data-agy-greeting]::before{content:"";position:absolute;left:50%;bottom:0;width:164px;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(${darkAccentRgb},0.72) 28%,${isLight ? '#0f172a' : '#ffffff'} 50%,rgba(${darkAccentRgb},0.72) 72%,transparent 100%);box-shadow:${isLight ? 'none' : `0 0 10px rgba(${darkAccentRgb},0.55)`};transform-origin:center;animation:agyGreetBeam 0.72s cubic-bezier(0.22,1,0.36,1) 0.16s both;}
+      .agy-shell[data-agy-stage-hold="1"] :is([data-testid="home-greeting"] .home-greeting-title,[data-agy-greeting]){opacity:0!important;}
     ` : '';
     const nextCss = `
       ${wpCss}
@@ -2236,6 +2262,7 @@
       shell.classList.remove('agy-revealing');
       delete shell.dataset.agyHoleActive;
       delete shell.dataset.agySideGlass;
+      delete shell.dataset.agyStageHold;
       ['--agy-hole-clip', '--agy-l-glass-bg', '--agy-sidebar-w', '--agy-hdr-h', '--agy-side-l', '--agy-side-t', '--agy-side-r', '--agy-side-b', '--agy-ai-bg', '--agy-rad', '--agy-rad-sm', '--agy-rad-bub', '--agy-rad-comp', '--agy-rad-card', '--agy-lh'].forEach((p) => shell.style.removeProperty(p));
     }
     if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {

@@ -104,7 +104,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v15:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v16:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -607,6 +607,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       #${RETICLES_ID} i:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 3px; }
       #${RETICLES_ID} i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; border-bottom-left-radius: 3px; }
       #${RETICLES_ID} i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; border-bottom-right-radius: 3px; }
+      .agy-shell[data-agy-stage-hold="1"] :is(#${CLOCK_ID}, #${RETICLES_ID}) {
+        opacity: 0 !important;
+        animation: none !important;
+      }
       @keyframes agyArcSweep {
         0% { background-position: 180% 0; }
         100% { background-position: -80% 0; }
@@ -3230,6 +3234,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const stEl = document.getElementById(STYLE_ID);
     if (stEl) stEl.remove();
     window.__AGY_SYNC_CLOCK_NOW__ = null;
+    window.__AGY_REPLAY_CLOCK__ = null;
     const shell = findActiveShell();
     if (shell) {
       syncCodeBlocks(shell, false);
@@ -3245,6 +3250,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncAmbientClock(sh, true, false);
       updateClockPomoSub();
     }
+  };
+  window.__AGY_REPLAY_CLOCK__ = () => {
+    const st = getState();
+    const sh = findActiveShell();
+    if (!sh || !st.ambientClock || st.focusMode) return;
+    syncAmbientClock(sh, true, false);
+    updateClockPomoSub();
+    [CLOCK_ID, RETICLES_ID].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.animation = 'none';
+      void el.offsetWidth;
+      el.style.animation = '';
+    });
   };
   window.__AGY_SET_AMBIENT_SOUND__ = setAmbientSound;
   window.__AGY_CYCLE_AMBIENT__ = cycleAmbientSound;

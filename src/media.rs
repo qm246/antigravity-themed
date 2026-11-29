@@ -1312,6 +1312,41 @@ fn handle_analyze_media(
     send_json(stream, "200 OK", &result, cors)
 }
 
+struct OptimizeSlotGuard {
+    target: String,
+}
+
+impl OptimizeSlotGuard {
+    fn lock() -> &'static Mutex<Option<String>> {
+        static OPT_SLOT: std::sync::OnceLock<Mutex<Option<String>>> = std::sync::OnceLock::new();
+        OPT_SLOT.get_or_init(|| Mutex::new(None))
+    }
+
+    fn try_acquire(file_name: &str) -> std::result::Result<Self, String> {
+        let mut guard = Self::lock().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(ref active) = *guard {
+            if active == file_name {
+                return Err("Video này đang được nén, vui lòng đợi xong".into());
+            }
+            return Err(format!("Đang nén video khác ({active}), hãy đợi vài giây"));
+        }
+        *guard = Some(file_name.to_string());
+        Ok(Self {
+            target: file_name.to_string(),
+        })
+    }
+}
+
+impl Drop for OptimizeSlotGuard {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = Self::lock().lock() {
+            if guard.as_deref() == Some(self.target.as_str()) {
+                *guard = None;
+            }
+        }
+    }
+}
+
 fn handle_optimize_media(
     stream: &mut TcpStream,
     leftover: Vec<u8>,
@@ -1359,6 +1394,10 @@ fn handle_optimize_media(
     }
     let Some(resolved) = resolve_safe_subpath(&paths.user_media_dir, &file_name) else {
         return send_json(stream, "404 Not Found", &json!({ "error": "Video not found" }), cors);
+    };
+    let _opt_slot = match OptimizeSlotGuard::try_acquire(&file_name) {
+        Ok(g) => g,
+        Err(msg) => return send_json(stream, "409 Conflict", &json!({ "error": msg }), cors),
     };
     let orig_bytes = fs::metadata(&resolved)?.len();
     let _ = stream.set_write_timeout(Some(Duration::from_secs(120)));
@@ -2188,5 +2227,15 @@ mod tests {
         let dark_dim = dark["profile"]["dimming"].as_u64().unwrap();
         assert!(dark_dim < bright_dim, "dark scene dim ({dark_dim}) should be lower than bright ({bright_dim})");
         assert_eq!(dark["profile"]["uiPalette"].as_str(), Some("storm_indigo"));
+    }
+
+    #[test]
+    fn optimize_slot_guard_prevents_concurrent_runs() {
+        let g1 = OptimizeSlotGuard::try_acquire("clip_a.mp4").expect("first acquire should succeed");
+        assert!(OptimizeSlotGuard::try_acquire("clip_a.mp4").is_err(), "duplicate same-file run must block");
+        assert!(OptimizeSlotGuard::try_acquire("clip_b.mp4").is_err(), "concurrent encode must block");
+        drop(g1);
+        let g2 = OptimizeSlotGuard::try_acquire("clip_b.mp4").expect("acquire after RAII drop should succeed");
+        drop(g2);
     }
 }

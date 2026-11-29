@@ -247,9 +247,57 @@ pub fn process_memory_stats(pid: u32) -> Option<MemoryStats> {
 }
 
 #[cfg(target_os = "macos")]
+#[repr(C)]
+struct ProcTaskInfo {
+    pti_virtual_size: u64,
+    pti_resident_size: u64,
+    _rest: [u8; 80],
+}
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct RusageInfoV4 {
+    _head: [u8; 72],
+    ri_phys_footprint: u64,
+    _tail: [u8; 216],
+}
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct VmStatistics64 {
+    free_count: u32,
+    active_count: u32,
+    inactive_count: u32,
+    wire_count: u32,
+    _mid1: [u32; 18],
+    purgeable_count: u32,
+    _mid2: [u32; 9],
+    compressor_page_count: u32,
+    _mid3: [u32; 2],
+    internal_page_count: u32,
+    _tail: [u32; 2],
+}
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct IfData {
+    _head: [u8; 40],
+    ifi_ibytes: u32,
+    ifi_obytes: u32,
+    _tail: [u8; 48],
+}
+
+#[cfg(target_os = "macos")]
+const _: () = {
+    assert!(std::mem::size_of::<ProcTaskInfo>() == 96);
+    assert!(std::mem::size_of::<RusageInfoV4>() == 296);
+    assert!(std::mem::size_of::<VmStatistics64>() == 152);
+    assert!(std::mem::size_of::<IfData>() == 96);
+};
+
+#[cfg(target_os = "macos")]
 pub fn process_memory_stats(pid: u32) -> Option<MemoryStats> {
     const PROC_PIDTASKINFO: i32 = 4;
-    const TASKINFO_SIZE: usize = 96;
     extern "C" {
         fn proc_pidinfo(
             pid: i32,
@@ -259,20 +307,20 @@ pub fn process_memory_stats(pid: u32) -> Option<MemoryStats> {
             buffersize: i32,
         ) -> i32;
     }
-    let mut buf = [0u8; TASKINFO_SIZE];
+    let mut ti = std::mem::MaybeUninit::<ProcTaskInfo>::zeroed();
     let ret = unsafe {
         proc_pidinfo(
             pid as i32,
             PROC_PIDTASKINFO,
             0,
-            buf.as_mut_ptr().cast(),
-            TASKINFO_SIZE as i32,
+            ti.as_mut_ptr().cast(),
+            std::mem::size_of::<ProcTaskInfo>() as i32,
         )
     };
     if ret as usize >= 16 {
-        let resident_bytes = u64::from_ne_bytes(buf[8..16].try_into().ok()?);
+        let ti = unsafe { ti.assume_init() };
         return Some(MemoryStats {
-            working_set_kb: resident_bytes / 1024,
+            working_set_kb: ti.pti_resident_size / 1024,
             private_kb: None,
         });
     }
@@ -451,10 +499,8 @@ fn sample_net_throughput() -> (Option<u32>, Option<u32>) {
                 if sa_family == AF_LINK {
                     if let Ok(name) = CStr::from_ptr(item.ifa_name).to_str() {
                         if name.starts_with("en") {
-                            let d = item.ifa_data;
-                            let rx = u32::from_ne_bytes(std::slice::from_raw_parts(d.add(40), 4).try_into().unwrap_or([0; 4]));
-                            let tx = u32::from_ne_bytes(std::slice::from_raw_parts(d.add(44), 4).try_into().unwrap_or([0; 4]));
-                            cur.insert(name.to_string(), (rx, tx));
+                            let d = std::ptr::read_unaligned(item.ifa_data.cast::<IfData>());
+                            cur.insert(name.to_string(), (d.ifi_ibytes, d.ifi_obytes));
                         }
                     }
                 }
@@ -502,8 +548,6 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
     use std::time::{Duration, Instant};
 
     const RUSAGE_INFO_V4: i32 = 4;
-    const RUSAGE_V4_SIZE: usize = 296;
-    const OFF_PHYS_FOOTPRINT: usize = 72;
     const PATH_BUF_LEN: usize = 4096;
 
     extern "C" {
@@ -536,7 +580,7 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
     };
 
     let mut path_buf = [0u8; PATH_BUF_LEN];
-    let mut ri_buf = [0u8; RUSAGE_V4_SIZE];
+    let mut ri = std::mem::MaybeUninit::<RusageInfoV4>::zeroed();
     let mut agy_bytes: u64 = 0;
     let mut agy_cnt: u16 = 0;
     for &pid in &pids[..n] {
@@ -547,11 +591,10 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
         if plen > 0 {
             let pslice = &path_buf[..(plen as usize).min(PATH_BUF_LEN)];
             if pslice.windows(b"Antigravity.app".len()).any(|w| w == b"Antigravity.app") {
-                if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, ri_buf.as_mut_ptr().cast()) } == 0 {
-                    if let Ok(arr) = ri_buf[OFF_PHYS_FOOTPRINT..OFF_PHYS_FOOTPRINT + 8].try_into() {
-                        agy_bytes += u64::from_ne_bytes(arr);
-                        agy_cnt = agy_cnt.saturating_add(1);
-                    }
+                if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, ri.as_mut_ptr().cast()) } == 0 {
+                    let info = unsafe { ri.assume_init_ref() };
+                    agy_bytes += info.ri_phys_footprint;
+                    agy_cnt = agy_cnt.saturating_add(1);
                 }
             }
         }
@@ -667,14 +710,17 @@ pub fn system_telemetry() -> SystemTelemetry {
     unsafe {
         let _ = host_page_size(host, &mut page_size);
     }
-    let mut vm_raw = [0u32; HOST_VM_INFO64_COUNT as usize];
+    let mut vm = std::mem::MaybeUninit::<VmStatistics64>::zeroed();
     let mut vm_cnt = HOST_VM_INFO64_COUNT;
-    let mem_used_mb = if unsafe { host_statistics64(host, HOST_VM_INFO64, vm_raw.as_mut_ptr(), &mut vm_cnt) } == 0 {
-        let wired = vm_raw[3] as u64;
-        let purgeable = vm_raw[22] as u64;
-        let compressor = vm_raw[32] as u64;
-        let internal = vm_raw[35] as u64;
-        let used_pages = internal.saturating_sub(purgeable) + wired + compressor;
+    let mem_used_mb = if unsafe {
+        host_statistics64(host, HOST_VM_INFO64, vm.as_mut_ptr().cast(), &mut vm_cnt)
+    } == 0
+    {
+        let vm = unsafe { vm.assume_init() };
+        let used_pages = (vm.internal_page_count as u64)
+            .saturating_sub(vm.purgeable_count as u64)
+            + (vm.wire_count as u64)
+            + (vm.compressor_page_count as u64);
         (used_pages * (page_size as u64)) / (1024 * 1024)
     } else {
         0
