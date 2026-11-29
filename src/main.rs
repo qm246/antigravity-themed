@@ -1,5 +1,6 @@
 use agy_theme::builder::{build_payload, list_themes, BuildOptions};
 use agy_theme::cdp::verify_live;
+use agy_theme::config::{list_config_snapshots, rollback_config_snapshot};
 use agy_theme::daemon::{run as run_daemon, DaemonOptions};
 use agy_theme::installer::{install, print_status, run_doctor, start_daemon, stop_daemon, uninstall};
 use agy_theme::paths::AppPaths;
@@ -29,6 +30,7 @@ COMMANDS:
   uninstall   Remove auto-start, stop daemon, and restore Antigravity default UI
   verify      Live CDP inspection (themeActive, zero live blur, zero :has(), sidebar trigger)
   doctor      Audit daemon health, token/CORS lock, media weight & macOS launcher icon [--sync-icon]
+  rollback    Restore previous theme_config.json snapshot from Time-Machine [--list | <id>]
   themes      List all configured presets in themes/themes.json
 
 GLOBAL OPTIONS:
@@ -178,6 +180,36 @@ fn run_cli() -> Result<ExitCode, String> {
             let sync_icon = rest.iter().any(|a| a == "--sync-icon");
             let ok = run_doctor(&paths, sync_icon).map_err(|e| e.to_string())?;
             Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
+        }
+        "rollback" => {
+            if rest.iter().any(|a| a == "--list" || a == "-l") {
+                let snaps = list_config_snapshots(&paths.config_json);
+                if snaps.is_empty() {
+                    println!("[rollback] No config snapshots saved yet.");
+                } else {
+                    println!("[rollback] Available snapshots ({}):", snaps.len());
+                    for s in snaps {
+                        println!(
+                            "  - {}  mode={}  palette={}  dim={}%  ({} B)",
+                            s.id,
+                            s.wp_mode,
+                            s.ui_palette,
+                            s.dimming.unwrap_or(0),
+                            s.size_bytes
+                        );
+                    }
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            let target_id = rest.first().map(String::as_str);
+            let (restored_id, cfg) =
+                rollback_config_snapshot(&paths.config_json, target_id).map_err(|e| e.to_string())?;
+            println!(
+                "[rollback] Restored snapshot {restored_id} (palette={}, mode={}).",
+                cfg.get("uiPalette").and_then(|v| v.as_str()).unwrap_or("auto"),
+                cfg.get("wpMode").and_then(|v| v.as_str()).unwrap_or("image")
+            );
+            Ok(ExitCode::SUCCESS)
         }
         "themes" => {
             let list = list_themes(&paths.themes_json).map_err(|e| e.to_string())?;

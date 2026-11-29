@@ -1248,7 +1248,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <div class="agy-st-sec-title" style="margin: 0;">Sao lưu &amp; Chia sẻ cấu hình (JSON)</div>
                 <div style="font-size: 11.5px; color: #94a3b8;">Xuất hoặc nhập nhanh toàn bộ thông số theme hiện tại.</div>
               </div>
-              <div style="display: flex; gap: 8px;">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button id="agy-rollback-btn" type="button" title="Khôi phục bản cấu hình trước đó từ Rust Config Time-Machine" style="padding: 5px 12px; border-radius: 7px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.34); color: #7dd3fc; font-size: 11.5px; font-weight: 500; cursor: pointer;">↩ Rollback</button>
                 <button id="agy-export-btn" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Export JSON</button>
                 <button id="agy-import-toggle" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Import JSON</button>
               </div>
@@ -1471,7 +1472,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme(patch, { crossfade: true });
         const a = data.analysis || {};
         if (showQuickToast) {
-          showQuickToast(`✦ Rust Auto-Tune: ${a.mood || 'Synced'} · Dim ${data.profile.dimming}% · Card ${data.profile.aiCardOpacity}%`);
+          const wcag = a.wcagGrade ? ` · WCAG ${a.wcagGrade}${a.textContrast ? ` (${a.textContrast}:1)` : ''}` : '';
+          showQuickToast(`✦ Auto-Tune: ${a.mood || 'Synced'} · Dim ${data.profile.dimming}%${wcag}`);
         }
         renderThemePanels(container);
       } catch (err) {
@@ -2350,6 +2352,47 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const rollbackBtn = container.querySelector('#agy-rollback-btn');
+    if (rollbackBtn) {
+      const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+      if (base) {
+        fetch(`${base}/config_history`, { headers: mediaAuthHeaders() })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d && d.ok && Array.isArray(d.snapshots) && rollbackBtn.isConnected) {
+              rollbackBtn.textContent = d.snapshots.length > 0 ? `↩ Rollback (${d.snapshots.length})` : '↩ Rollback';
+            }
+          })
+          .catch(() => {});
+      }
+      rollbackBtn.addEventListener('click', async () => {
+        if (!base) {
+          if (showQuickToast) showQuickToast('Rust daemon chưa kết nối');
+          return;
+        }
+        rollbackBtn.disabled = true;
+        try {
+          const resp = await fetch(`${base}/rollback_config`, {
+            method: 'POST',
+            headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: '{}'
+          });
+          const data = await resp.json().catch(() => null);
+          if (!resp.ok || !data || !data.ok || !data.config) {
+            if (showQuickToast) showQuickToast((data && data.error) || 'Chưa có snapshot để khôi phục');
+            return;
+          }
+          applyTheme(data.config, { skipSave: true, crossfade: true });
+          if (showQuickToast) showQuickToast('↩ Đã khôi phục cấu hình trước đó (Time-Machine)');
+          renderThemePanels(container);
+        } catch (err) {
+          if (showQuickToast) showQuickToast('Lỗi kết nối khi Rollback');
+        } finally {
+          if (rollbackBtn.isConnected) rollbackBtn.disabled = false;
+        }
+      });
+    }
+
     const exportBtn = container.querySelector('#agy-export-btn');
     const importToggle = container.querySelector('#agy-import-toggle');
     const importBox = container.querySelector('#agy-import-box');
@@ -2614,24 +2657,33 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
           </button>
         `;
-        const previewInner = isVideoTab
-          ? `
-            <video class="agy-saved-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
-            <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)); pointer-events: none;"></div>
-            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;">VIDEO</span>
-          `
-          : `
-            <div style="position: absolute; inset: 0; background-image: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)), url('${sanitizeCssUrl(resolvedUrl)}'); background-size: cover; background-position: center; pointer-events: none;"></div>
-            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a;">ẢNH</span>
-          `;
-
         const itemKey = canonicalMediaKey(item.url);
         const hasProf = Boolean(itemKey && curSt.mediaProfiles && curSt.mediaProfiles[itemKey]);
         const srvList = window.__AGY_USER_MEDIA__ ? (isVideoTab ? window.__AGY_USER_MEDIA__.videos : window.__AGY_USER_MEDIA__.images) : [];
         const srvMeta = Array.isArray(srvList) ? srvList.find((x) => canonicalMediaKey(x.url) === itemKey) : null;
         const sizeBytes = srvMeta && Number(srvMeta.size) > 0 ? Number(srvMeta.size) : 0;
         const sizeMb = sizeBytes ? (sizeBytes / (1024 * 1024)) : 0;
-        const isHeavyVid = Boolean(isVideoTab && itemKey.startsWith('user_media/') && sizeMb >= 12);
+        const vMeta = srvMeta && srvMeta.videoMeta ? srvMeta.videoMeta : null;
+        const isHeavyVid = Boolean(isVideoTab && itemKey.startsWith('user_media/') && (sizeMb >= 12 || (vMeta && vMeta.heavy)));
+        const vidSpecParts = [];
+        if (vMeta && vMeta.resLabel) vidSpecParts.push(vMeta.resLabel);
+        if (vMeta && vMeta.fps > 0) vidSpecParts.push(`${vMeta.fps}fps`);
+        if (vMeta && vMeta.codec) vidSpecParts.push(vMeta.codec);
+        const vidBadgeText = vidSpecParts.length ? vidSpecParts.join(' · ') : 'VIDEO';
+        const vidBadgeColor = isHeavyVid
+          ? 'border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a;'
+          : 'border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;';
+        const previewInner = isVideoTab
+          ? `
+            <video class="agy-saved-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
+            <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)); pointer-events: none;"></div>
+            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 9.5px; font-weight: 600; letter-spacing: 0.35px; padding: 2px 6.5px; border-radius: 9999px; background: rgba(15, 23, 42, 0.80); font-family: 'SF Mono', ui-monospace, monospace; ${vidBadgeColor}">${escapeHtml(vidBadgeText)}</span>
+          `
+          : `
+            <div style="position: absolute; inset: 0; background-image: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)), url('${sanitizeCssUrl(resolvedUrl)}'); background-size: cover; background-position: center; pointer-events: none;"></div>
+            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a;">ẢNH</span>
+          `;
+
         const sizeLabel = sizeBytes
           ? ` · <span style="color:${sizeMb >= 15 ? '#fbbf24' : '#94a3b8'};">${sizeMb.toFixed(1)} MB</span>`
           : '';
@@ -2765,6 +2817,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     renderPresetsSection();
+
+    if (window.__AGY_MODAL_AC__ && !container.dataset.agySseMediaBound) {
+      container.dataset.agySseMediaBound = '1';
+      window.addEventListener('agy:media-changed', () => {
+        if (document.body.contains(container)) {
+          renderPresetsSection();
+          if (showQuickToast) showQuickToast('✦ Thư viện media vừa đồng bộ');
+        }
+      }, { signal: window.__AGY_MODAL_AC__.signal });
+    }
 
     (async () => {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';

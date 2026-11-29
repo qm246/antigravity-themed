@@ -26,6 +26,17 @@ pub struct SystemTelemetry {
     pub daemon_ram_kb: u64,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalPortInfo {
+    pub port: u16,
+    pub pid: u32,
+    pub process: String,
+    pub addr: String,
+    pub service: String,
+    pub proto: String,
+}
+
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 static WAKE_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 
@@ -288,11 +299,39 @@ struct IfData {
 }
 
 #[cfg(target_os = "macos")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct ProcFdInfo {
+    proc_fd: i32,
+    proc_fdtype: u32,
+}
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct SocketFdInfo {
+    _head0: [u8; 184],
+    soi_family: i32,
+    _mid0: [u8; 68],
+    soi_kind: i32,
+    _mid1: [u8; 8],
+    insi_lport: i32,
+    _mid2: [u8; 16],
+    insi_vflag: u8,
+    _mid3: [u8; 23],
+    insi_laddr6: [u8; 16],
+    _mid4: [u8; 16],
+    tcpsi_state: i32,
+    _tail: [u8; 444],
+}
+
+#[cfg(target_os = "macos")]
 const _: () = {
     assert!(std::mem::size_of::<ProcTaskInfo>() == 96);
     assert!(std::mem::size_of::<RusageInfoV4>() == 296);
     assert!(std::mem::size_of::<VmStatistics64>() == 152);
     assert!(std::mem::size_of::<IfData>() == 96);
+    assert!(std::mem::size_of::<ProcFdInfo>() == 8);
+    assert!(std::mem::size_of::<SocketFdInfo>() == 792);
 };
 
 #[cfg(target_os = "macos")]
@@ -769,6 +808,206 @@ pub fn system_telemetry() -> SystemTelemetry {
     }
 }
 
+fn infer_service_label(port: u16, proc_name: &str, media_port: u16) -> String {
+    if media_port > 0 && port == media_port {
+        return "AGY Media".into();
+    }
+    let low = proc_name.to_ascii_lowercase();
+    if low.contains("antigravity") {
+        return "Antigravity".into();
+    }
+    if port == 8080 && (low.contains("java") || low.contains("burp")) {
+        return "Burp Proxy".into();
+    }
+    match port {
+        22 => "SSH".into(),
+        80 | 8080 | 8081 | 8000 | 8888 => "HTTP Dev".into(),
+        443 | 8443 => "HTTPS".into(),
+        3000 | 3001 | 4173 | 4200 | 5173 | 5174 => "Web Dev".into(),
+        5000 | 5001 => "API/Flask".into(),
+        5432 => "PostgreSQL".into(),
+        3306 => "MySQL".into(),
+        6379 => "Redis".into(),
+        9222 | 9229 => "Debugger".into(),
+        11434 => "Ollama".into(),
+        27017 => "MongoDB".into(),
+        _ => {
+            if low.contains("python") {
+                "Python".into()
+            } else if low.contains("node") || low.contains("bun") || low.contains("deno") {
+                "Node/JS".into()
+            } else if low.contains("docker") || low.contains("orbstack") {
+                "Container".into()
+            } else if low.contains("java") {
+                "Java".into()
+            } else if low.contains("cargo") || low.contains("agy-theme") {
+                "Rust".into()
+            } else {
+                "TCP".into()
+            }
+        }
+    }
+}
+
+/// Pure-libproc local TCP LISTEN radar (zero frameworks, zero lsof subprocesses, 3s TTL cache).
+#[cfg(target_os = "macos")]
+pub fn list_local_listening_ports(media_port: u16) -> Vec<LocalPortInfo> {
+    use std::collections::HashSet;
+    use std::ffi::{c_void, CStr};
+    use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    const PROC_PIDLISTFDS: i32 = 1;
+    const PROC_PIDFDSOCKETINFO: i32 = 3;
+    const PROX_FDTYPE_SOCKET: u32 = 2;
+    const SOCKINFO_TCP: i32 = 2;
+    const TSI_S_LISTEN: i32 = 1;
+    const AF_INET: i32 = 2;
+    const INI_IPV4: u8 = 1;
+
+    extern "C" {
+        fn proc_listallpids(buffer: *mut i32, buffersize: i32) -> i32;
+        fn proc_name(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+        fn proc_pidpath(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+        fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, buffer: *mut c_void, buffersize: i32) -> i32;
+        fn proc_pidfdinfo(pid: i32, fd: i32, flavor: i32, buffer: *mut c_void, buffersize: i32) -> i32;
+    }
+
+    static PORT_CACHE: OnceLock<Mutex<Option<(Instant, u16, Vec<LocalPortInfo>)>>> = OnceLock::new();
+    let lock = PORT_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, mp, ref cached)) = *guard {
+            if mp == media_port && at.elapsed() < Duration::from_secs(3) {
+                return cached.clone();
+            }
+        }
+    }
+
+    let mut pids = vec![0i32; 4096];
+    let pbytes = unsafe {
+        proc_listallpids(pids.as_mut_ptr(), (pids.len() * std::mem::size_of::<i32>()) as i32)
+    };
+    let npids = if pbytes > 0 {
+        ((pbytes as usize) / std::mem::size_of::<i32>()).min(pids.len())
+    } else {
+        0
+    };
+
+    let mut fds = vec![ProcFdInfo { proc_fd: 0, proc_fdtype: 0 }; 512];
+    let mut name_buf = [0u8; 256];
+    let mut path_buf = [0u8; 1024];
+    let mut sinfo = std::mem::MaybeUninit::<SocketFdInfo>::zeroed();
+    let mut seen: HashSet<(u16, u32)> = HashSet::new();
+    let mut out: Vec<LocalPortInfo> = Vec::new();
+
+    for &pid in &pids[..npids] {
+        if pid <= 0 {
+            continue;
+        }
+        let fd_bytes = unsafe {
+            proc_pidinfo(
+                pid,
+                PROC_PIDLISTFDS,
+                0,
+                fds.as_mut_ptr().cast(),
+                (fds.len() * std::mem::size_of::<ProcFdInfo>()) as i32,
+            )
+        };
+        if fd_bytes <= 0 {
+            continue;
+        }
+        let nfds = ((fd_bytes as usize) / std::mem::size_of::<ProcFdInfo>()).min(fds.len());
+        let mut proc_label: Option<String> = None;
+
+        for fd in &fds[..nfds] {
+            if fd.proc_fdtype != PROX_FDTYPE_SOCKET {
+                continue;
+            }
+            let ret = unsafe {
+                proc_pidfdinfo(
+                    pid,
+                    fd.proc_fd,
+                    PROC_PIDFDSOCKETINFO,
+                    sinfo.as_mut_ptr().cast(),
+                    std::mem::size_of::<SocketFdInfo>() as i32,
+                )
+            };
+            if ret != std::mem::size_of::<SocketFdInfo>() as i32 {
+                continue;
+            }
+            let si = unsafe { sinfo.assume_init_ref() };
+            if si.soi_kind != SOCKINFO_TCP || si.tcpsi_state != TSI_S_LISTEN {
+                continue;
+            }
+            let port = u16::from_be((si.insi_lport & 0xffff) as u16);
+            if port == 0 || !seen.insert((port, pid as u32)) {
+                continue;
+            }
+
+            let is_v4 = (si.insi_vflag & INI_IPV4) != 0 || si.soi_family == AF_INET;
+            let (addr, proto) = if is_v4 {
+                let a = Ipv4Addr::new(
+                    si.insi_laddr6[12],
+                    si.insi_laddr6[13],
+                    si.insi_laddr6[14],
+                    si.insi_laddr6[15],
+                );
+                (a.to_string(), "tcp4".to_string())
+            } else {
+                let a = Ipv6Addr::from(si.insi_laddr6);
+                (a.to_string(), "tcp6".to_string())
+            };
+
+            let pname = proc_label.get_or_insert_with(|| {
+                let nlen = unsafe { proc_name(pid, name_buf.as_mut_ptr(), name_buf.len() as u32) };
+                if nlen > 0 {
+                    let end = (nlen as usize).min(name_buf.len() - 1);
+                    name_buf[end] = 0;
+                    if let Ok(s) = unsafe { CStr::from_ptr(name_buf.as_ptr().cast()) }.to_str() {
+                        if !s.is_empty() {
+                            return s.to_string();
+                        }
+                    }
+                }
+                let plen = unsafe { proc_pidpath(pid, path_buf.as_mut_ptr(), path_buf.len() as u32) };
+                if plen > 0 {
+                    let s = String::from_utf8_lossy(&path_buf[..(plen as usize).min(path_buf.len())]);
+                    if let Some(base) = s.rsplit('/').next() {
+                        if !base.is_empty() {
+                            return base.to_string();
+                        }
+                    }
+                }
+                format!("pid-{pid}")
+            });
+
+            let service = infer_service_label(port, pname, media_port);
+            out.push(LocalPortInfo {
+                port,
+                pid: pid as u32,
+                process: pname.clone(),
+                addr,
+                service,
+                proto,
+            });
+        }
+    }
+
+    out.sort_by_key(|p| (p.port, p.pid));
+    out.truncate(32);
+
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), media_port, out.clone()));
+    }
+    out
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn list_local_listening_ports(_media_port: u16) -> Vec<LocalPortInfo> {
+    Vec::new()
+}
+
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {
@@ -850,6 +1089,21 @@ mod tests {
             assert!(try_lock_exclusive(&f2));
             drop(f2);
             let _ = std::fs::remove_file(&lock_path);
+        }
+
+        #[cfg(target_os = "macos")]
+        {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind ephemeral tcp");
+            let bound_port = listener.local_addr().unwrap().port();
+            let ports = list_local_listening_ports(bound_port);
+            let found = ports.iter().find(|p| p.port == bound_port && p.pid == pid);
+            assert!(
+                found.is_some(),
+                "libproc port radar should detect our listening socket on port {bound_port}, got {:?}",
+                ports
+            );
+            assert_eq!(found.unwrap().service, "AGY Media");
+            drop(listener);
         }
     }
 }

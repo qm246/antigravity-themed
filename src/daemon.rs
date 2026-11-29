@@ -1,5 +1,8 @@
 use crate::builder::{build_payload, BuildOptions};
-use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget};
+use crate::cdp::{
+    connect_ws, detect_critical_drift, fetch_targets, filter_antigravity_pages, CdpTarget,
+    SELECTOR_AUDIT_EXPR,
+};
 use crate::config::{append_log, read_config, save_config_merge};
 use crate::media::{generate_auth_token, scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
@@ -248,6 +251,9 @@ fn run_session_loop(
     let mut next_id: u64 = 1;
     let mut doc_script_id: Option<String> = None;
     let mut pending_doc_script_call_id: Option<u64> = None;
+    let mut pending_drift_call_id: Option<u64> = None;
+    let mut next_drift_audit_at: Option<Instant> = Some(Instant::now() + Duration::from_secs(4));
+    let mut drift_safe_active = false;
 
     let send_cdp = |ws: &mut WsClient,
                     next_id: &mut u64,
@@ -355,6 +361,7 @@ fn run_session_loop(
                     {
                         return;
                     }
+                    next_drift_audit_at = Some(Instant::now() + Duration::from_secs(4));
                 }
                 Ok(SessionCmd::SyncConfig(cfg_json)) => {
                     let expr = format!(
@@ -379,6 +386,20 @@ fn run_session_loop(
             }
         }
 
+        if let Some(due) = next_drift_audit_at {
+            if Instant::now() >= due && pending_drift_call_id.is_none() {
+                next_drift_audit_at = None;
+                if let Ok(cid) = send_cdp(
+                    &mut ws,
+                    &mut next_id,
+                    "Runtime.evaluate",
+                    json!({ "expression": SELECTOR_AUDIT_EXPR, "returnByValue": true, "awaitPromise": false }),
+                ) {
+                    pending_drift_call_id = Some(cid);
+                }
+            }
+        }
+
         match ws.read_event() {
             Ok(WsEvent::Text(txt)) => {
                 let Ok(msg) = serde_json::from_str::<Value>(&txt) else {
@@ -391,6 +412,40 @@ fn run_session_loop(
                         if let Some(ident) = msg.pointer("/result/identifier").and_then(Value::as_str)
                         {
                             doc_script_id = Some(ident.to_string());
+                        }
+                    } else if pending_drift_call_id == Some(id) {
+                        pending_drift_call_id = None;
+                        if let Some(audit) = msg.pointer("/result/result/value") {
+                            let drifted = detect_critical_drift(audit);
+                            if !drifted.is_empty() {
+                                drift_safe_active = true;
+                                append_log(
+                                    &paths.log_file,
+                                    &format!(
+                                        "UI Drift detected on {} — missing core anchors {:?}; enabling Safe Mode.",
+                                        target.id, drifted
+                                    ),
+                                    echo_stdout,
+                                );
+                                let arr_json = serde_json::to_string(&drifted).unwrap_or_else(|_| "[]".into());
+                                let expr = format!(
+                                    "window.__AGY_DRIFT_GUARD__ && window.__AGY_DRIFT_GUARD__({arr_json});"
+                                );
+                                let _ = send_cdp(
+                                    &mut ws,
+                                    &mut next_id,
+                                    "Runtime.evaluate",
+                                    json!({ "expression": expr, "awaitPromise": false }),
+                                );
+                            } else if drift_safe_active {
+                                drift_safe_active = false;
+                                let _ = send_cdp(
+                                    &mut ws,
+                                    &mut next_id,
+                                    "Runtime.evaluate",
+                                    json!({ "expression": "window.__AGY_DRIFT_GUARD__ && window.__AGY_DRIFT_GUARD__([]);", "awaitPromise": false }),
+                                );
+                            }
                         }
                     }
                     continue;
@@ -442,16 +497,18 @@ fn run_session_loop(
                             .pointer("/params/frame/parentId")
                             .map(Value::is_null)
                             .unwrap_or(true);
-                    if is_top_frame
-                        && inject_full(
+                    if is_top_frame {
+                        if inject_full(
                             &mut ws,
                             &mut next_id,
                             &mut doc_script_id,
                             &mut pending_doc_script_call_id,
                         )
                         .is_err()
-                    {
-                        return;
+                        {
+                            return;
+                        }
+                        next_drift_audit_at = Some(Instant::now() + Duration::from_secs(4));
                     }
                 }
             }

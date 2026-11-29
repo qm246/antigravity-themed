@@ -1855,12 +1855,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function scheduleTelemetryPoll() {
     clearTelemetryTimer();
     if (document.hidden || !document.getElementById(CLOCK_ID)) return;
+    const delay = window.__AGY_SSE_OPEN__ ? 15000 : 6000;
     window.__AGY_TELEM_TIMER__ = setTimeout(() => {
       window.__AGY_TELEM_TIMER__ = 0;
       if (document.hidden || !document.getElementById(CLOCK_ID)) return;
-      fetchTelemetryOnce();
+      if (!window.__AGY_SSE_OPEN__) fetchTelemetryOnce();
       scheduleTelemetryPoll();
-    }, 6000);
+    }, delay);
   }
 
   function renderAmbientClockNow() {
@@ -1950,13 +1951,17 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!window.__AGY_CLOCK_VIS_AC__) {
       const ac = new AbortController();
       window.__AGY_CLOCK_VIS_AC__ = ac;
+      window.addEventListener('agy:telemetry', (e) => {
+        if (!document.hidden && e && e.detail) renderTelemetryDom(e.detail);
+      }, { signal: ac.signal });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           clearClockTimer();
           clearTelemetryTimer();
         } else if (renderAmbientClockNow()) {
           scheduleNextClockTick();
-          fetchTelemetryOnce();
+          if (!window.__AGY_SSE_OPEN__) fetchTelemetryOnce();
+          else if (window.__AGY_LAST_TELEM__) renderTelemetryDom(window.__AGY_LAST_TELEM__);
           scheduleTelemetryPoll();
         }
       }, { signal: ac.signal });

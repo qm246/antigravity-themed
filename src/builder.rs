@@ -94,29 +94,35 @@ pub fn compact_js(src: &str) -> String {
                         .map(|(_, ent)| ent.len() <= 8 && ent.ends_with(';') && ent[..ent.len() - 1].chars().all(|c| c.is_ascii_alphanumeric() || c == '#'))
                         .unwrap_or(false);
                 const CSS_AFTER_COLON: &[&str] = &[
-                    "none", "auto", "transparent", "solid", "block", "flex", "inline", "grid",
-                    "fixed", "relative", "absolute", "hidden", "visible", "pointer", "center",
-                    "cover", "contain", "no-repeat", "rgba(", "rgb(", "linear-", "radial-",
-                    "var(", "calc(", "inset", "bold", "normal", "uppercase", "ellipsis",
-                    "nowrap", "pre", "border-box", "scale(", "translate", "scroll", "smooth",
-                    "opacity", "background", "color", "border", "box-shadow", "transform",
-                    "all", "both", "ease", "polygon(", "url(", "evenodd", "repeat", "column",
-                    "row", "space-between", "space-around", "space-evenly", "stretch", "start",
-                    "end", "flex-start", "flex-end", "left", "right", "top", "bottom", "italic",
-                    "underline", "break-word", "anywhere", "inherit", "currentColor", "clamp(",
-                    "attr(", "fit-content", "max-content", "min-content", "inline-flex",
-                    "tabular-nums", "drop-shadow(", "cubic-bezier(", "baseline", "rotate(",
-                    "contrast(", "saturate(", "infinite", "system-ui", "monospace", "sans-serif",
-                    "cursive", "text", "clip",
+                    "none", "auto", "transparent", "solid", "dashed", "dotted", "block", "flex",
+                    "inline", "grid", "fixed", "relative", "absolute", "sticky", "static",
+                    "hidden", "visible", "pointer", "default", "zoom-in", "center", "cover",
+                    "contain", "no-repeat", "rgba(", "rgb(", "hsl(", "linear-", "radial-",
+                    "var(", "calc(", "inset", "bold", "normal", "uppercase", "lowercase",
+                    "ellipsis", "nowrap", "wrap", "pre", "border-box", "content-box", "scale(",
+                    "translate", "scroll", "smooth", "opacity", "background", "color", "border",
+                    "box-shadow", "transform", "all", "both", "ease", "linear", "forwards",
+                    "backwards", "alternate", "paused", "running", "polygon(", "url(", "evenodd",
+                    "repeat", "column", "row", "space-between", "space-around", "space-evenly",
+                    "stretch", "start", "end", "flex-start", "flex-end", "left", "right", "top",
+                    "bottom", "italic", "underline", "break-word", "anywhere", "inherit",
+                    "initial", "unset", "currentColor", "clamp(", "attr(", "fit-content",
+                    "max-content", "min-content", "inline-flex", "tabular-nums", "drop-shadow(",
+                    "cubic-bezier(", "baseline", "rotate(", "contrast(", "saturate(", "blur(",
+                    "brightness(", "grayscale(", "minmax(", "layout", "style", "paint", "strict",
+                    "isolate", "infinite", "system-ui", "monospace", "ui-monospace", "sans-serif",
+                    "cursive", "text", "clip", "'SF", "\"SF",
                 ];
                 const CSS_AFTER_COMMA: &[&str] = &[
-                    "rgba(", "rgb(", "linear-", "radial-", "transparent", "var(", "calc(",
+                    "rgba(", "rgb(", "hsl(", "linear-", "radial-", "transparent", "var(", "calc(",
                     "opacity", "background", "color", "border", "box-shadow", "transform",
-                    "inset", "none", "auto", "url(",
+                    "inset", "none", "auto", "url(", "body.", "body:", "body[", "html",
+                    "ui-monospace", "monospace", "sans-serif", "system-ui", "-apple-system",
+                    "Menlo", "Consolas", "Monaco",
                 ];
                 let is_css_val_sep = (prev == ','
                     && (nxt.is_ascii_digit()
-                        || matches!(nxt, '.' | '-' | '#' | '$' | '[')
+                        || matches!(nxt, '.' | '-' | '#' | '$' | '[' | ':' | '@')
                         || CSS_AFTER_COMMA.iter().any(|kw| tail.starts_with(kw))))
                     || (prev == ':'
                         && (nxt.is_ascii_digit()
@@ -396,7 +402,9 @@ pub fn resolve_asset_value(value: &Value, themes_dir: &Path) -> Result<Value> {
 
     if ext == "svg" {
         let svg_text = fs::read_to_string(&asset_path)?;
-        return Ok(Value::String(percent_encode_svg(&svg_text)));
+        if svg_text.len() <= 1024 {
+            return Ok(Value::String(percent_encode_svg(&svg_text)));
+        }
     }
 
     // Keep rasters and videos as clean relative paths for Lazy HTTP serving via Rust Media Server.

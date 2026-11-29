@@ -380,7 +380,34 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
               if (key) profiles[key] = d.profile;
               applyTheme({ ...d.profile, mediaProfiles: profiles });
               const a = d.analysis || {};
-              showQuickToast(`✦ Auto-Tune: ${a.mood || 'Custom'} · Dim ${d.profile.dimming}% · Card ${d.profile.aiCardOpacity}%`);
+              const wcag = a.wcagGrade ? ` · WCAG ${a.wcagGrade}${a.textContrast ? ` (${a.textContrast}:1)` : ''}` : '';
+              showQuickToast(`✦ Auto-Tune: ${a.mood || 'Custom'} · Dim ${d.profile.dimming}%${wcag}`);
+            })
+            .catch(() => showQuickToast('Lỗi kết nối Rust daemon'));
+        }
+      },
+      {
+        icon: '↩',
+        title: 'Rollback Config (Khôi phục snapshot trước từ Time-Machine)',
+        meta: 'Time-Machine',
+        kw: 'rollback undo restore khoi phuc backup snapshot config rust',
+        run: () => {
+          const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+          if (!base) {
+            showQuickToast('Rust daemon chưa kết nối');
+            return;
+          }
+          const hdrs = { 'Content-Type': 'application/json' };
+          if (window.__AGY_MEDIA_TOKEN__) hdrs['X-Agy-Token'] = String(window.__AGY_MEDIA_TOKEN__);
+          fetch(`${base}/rollback_config`, { method: 'POST', headers: hdrs, body: '{}' })
+            .then((r) => r.json().catch(() => null).then((d) => ({ ok: r.ok, d })))
+            .then(({ ok, d }) => {
+              if (!ok || !d || !d.ok || !d.config) {
+                showQuickToast((d && d.error) || 'Chưa có snapshot cấu hình để khôi phục');
+                return;
+              }
+              applyTheme(d.config, { skipSave: true, crossfade: true });
+              showQuickToast('↩ Đã khôi phục cấu hình trước đó (Time-Machine)');
             })
             .catch(() => showQuickToast('Lỗi kết nối Rust daemon'));
         }
@@ -454,6 +481,24 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       });
     });
 
+    (window.__AGY_LOCAL_PORTS__ || []).forEach((p) => {
+      if (!p || !p.port) return;
+      const url = `http://127.0.0.1:${p.port}`;
+      items.push({
+        icon: '◉',
+        title: `Port :${p.port} — ${p.service || 'TCP'} (${p.process || 'proc'})`,
+        meta: `PID ${p.pid} · Copy URL`,
+        kw: `port radar listen tcp local ${p.port} ${p.process || ''} ${p.service || ''} ${p.addr || ''}`,
+        run: () => {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(url).then(() => showQuickToast(`◉ Đã copy ${url}`)).catch(() => showQuickToast(url));
+          } else {
+            showQuickToast(url);
+          }
+        }
+      });
+    });
+
     if (!q) return items.slice(0, 14);
     const toks = q.split(/\s+/).filter(Boolean);
     return items.filter((it) => {
@@ -482,6 +527,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       <span style="font-size:10px;color:#71717a;font-family:'SF Mono',ui-monospace,monospace;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.10);">ESC</span>
     </div>
     <div id="agy-pal-list" style="max-height:330px;overflow-y:auto;padding:6px;"></div>
+    <div id="agy-pal-ports" style="display:none;align-items:center;gap:6px;padding:6px 14px;border-top:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.015);overflow-x:auto;white-space:nowrap;font-family:'SF Mono',ui-monospace,monospace;font-size:10px;color:#94a3b8;"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.07);font-size:10.5px;color:#71717a;">
       <span>↑↓ chọn · Enter áp dụng</span>
       <span id="agy-pal-telem" style="font-family:'SF Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;color:rgba(203,213,225,0.72);"></span>
@@ -505,14 +551,48 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   };
   if (telemEl && window.__AGY_LAST_TELEM__) telemEl.textContent = formatPalTelem(window.__AGY_LAST_TELEM__);
   const mediaBase = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
-  if (mediaBase && telemEl) {
+  const portsEl = box.querySelector('#agy-pal-ports');
+  const renderPortBar = (ports) => {
+    if (!portsEl || !portsEl.isConnected || !Array.isArray(ports) || ports.length === 0) return;
+    const shown = ports.slice(0, 8);
+    portsEl.style.display = 'flex';
+    portsEl.innerHTML = `<span style="color:${accent};letter-spacing:0.12em;font-weight:600;flex-shrink:0;">PORTS</span>` + shown.map((p) =>
+      `<button type="button" data-port="${p.port}" title="${escapeHtml(`${p.service} · ${p.process} (PID ${p.pid}) @ ${p.addr}:${p.port} — Click để copy URL`)}" style="padding:2px 6.5px;border-radius:5px;border:1px solid rgba(255,255,255,0.11);background:rgba(255,255,255,0.04);color:#cbd5e1;font-family:inherit;font-size:10px;cursor:pointer;flex-shrink:0;">:${p.port} <span style="color:#64748b;">${escapeHtml(String(p.service || p.process || '').slice(0, 12))}</span></button>`
+    ).join('');
+    portsEl.querySelectorAll('button[data-port]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const u = `http://127.0.0.1:${b.dataset.port}`;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(u).then(() => showQuickToast(`◉ Đã copy ${u}`)).catch(() => showQuickToast(u));
+        } else {
+          showQuickToast(u);
+        }
+      });
+    });
+  };
+  if (Array.isArray(window.__AGY_LOCAL_PORTS__) && window.__AGY_LOCAL_PORTS__.length) {
+    renderPortBar(window.__AGY_LOCAL_PORTS__);
+  }
+  if (mediaBase) {
     const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
-    fetch(`${mediaBase}/sys_telemetry`, { headers: hdrs })
+    if (telemEl) {
+      fetch(`${mediaBase}/sys_telemetry`, { headers: hdrs })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.ok && telemEl.isConnected) {
+            window.__AGY_LAST_TELEM__ = d;
+            telemEl.textContent = formatPalTelem(d);
+          }
+        })
+        .catch(() => {});
+    }
+    fetch(`${mediaBase}/local_ports`, { headers: hdrs })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && d.ok && telemEl.isConnected) {
-          window.__AGY_LAST_TELEM__ = d;
-          telemEl.textContent = formatPalTelem(d);
+        if (d && d.ok && Array.isArray(d.ports) && box.isConnected) {
+          window.__AGY_LOCAL_PORTS__ = d.ports;
+          renderPortBar(d.ports);
+          if (input && input.value.trim()) render();
         }
       })
       .catch(() => {});

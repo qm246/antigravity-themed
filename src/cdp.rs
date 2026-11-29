@@ -86,17 +86,44 @@ pub const SELECTOR_AUDIT_EXPR: &str = r#"(() => {
         mainBody: '[data-main-content-body="true"]',
         sidePanelStrip: '[data-side-panel-strip="true"]',
     };
+    const coreKeys = ['shell', 'sheet', 'sidebar', 'titlebar', 'mainBody'];
     const missing = [];
+    const missingCore = [];
     let matched = 0;
     const total = Object.keys(checks).length;
     for (const [name, sel] of Object.entries(checks)) {
         if (document.querySelector(sel)) matched++;
-        else missing.push(`${name} (${sel})`);
+        else {
+            missing.push(`${name} (${sel})`);
+            if (coreKeys.includes(name)) missingCore.push(name);
+        }
     }
+    const ready = document.readyState === 'complete' && Boolean(document.body && document.body.children.length > 0);
     const styleText = document.getElementById('antigravity-custom-theme-active')?.textContent || '';
     const hidePromoRule = styleText.includes('model-selector-plan-footer');
-    return { matched, total, missing, hidePromoRule };
+    return { matched, total, missing, missingCore, ready, hidePromoRule };
 })()"#;
+
+/// Returns missing core anchors if an Antigravity UI drift requires Safe Mode (>= 2 core anchors missing on a loaded page).
+pub fn detect_critical_drift(audit: &Value) -> Vec<String> {
+    if !audit.get("ready").and_then(Value::as_bool).unwrap_or(false) {
+        return Vec::new();
+    }
+    let missing_core: Vec<String> = audit
+        .get("missingCore")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    if missing_core.len() >= 2 {
+        missing_core
+    } else {
+        Vec::new()
+    }
+}
 
 /// Zero-dependency HTTP/1.1 GET for local CDP endpoints (`http://127.0.0.1:<port>/json`).
 pub fn fetch_targets(port: u16, timeout: Duration) -> Result<Vec<CdpTarget>> {
@@ -540,5 +567,17 @@ mod tests {
         .unwrap();
         assert_eq!(val.get("ok"), Some(&Value::Bool(true)));
         srv.join().unwrap();
+    }
+
+    #[test]
+    fn detects_critical_ui_drift_only_when_ready_and_multiple_core_missing() {
+        let not_ready = json!({ "ready": false, "missingCore": ["shell", "sheet", "sidebar"] });
+        assert!(detect_critical_drift(&not_ready).is_empty());
+
+        let one_missing = json!({ "ready": true, "missingCore": ["titlebar"] });
+        assert!(detect_critical_drift(&one_missing).is_empty());
+
+        let drifted = json!({ "ready": true, "missingCore": ["shell", "mainBody"] });
+        assert_eq!(detect_critical_drift(&drifted), vec!["shell", "mainBody"]);
     }
 }
