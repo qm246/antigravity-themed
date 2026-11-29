@@ -783,6 +783,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <input id="agy-autoprofile-toggle" type="checkbox" ${st.autoMediaProfile ? 'checked' : ''} />
                   Nhớ theo Video
                 </label>
+                <button id="agy-rust-autotune-btn" type="button" title="Dùng Rust phân tích màu nhấn &amp; độ sáng tâm hình nền đang bật để tự phối Profile chuẩn" style="padding: 4px 10px; border-radius: 7px; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.38); color: #7dd3fc; font-size: 11.5px; font-weight: 500; cursor: pointer;">
+                  ✦ Auto-Tune (Rust)
+                </button>
                 <button id="agy-save-media-profile-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.14)' : 'rgba(255,255,255,0.08)'}; border: 1px solid ${hasCurrentMediaProfile ? 'rgba(52,211,153,0.38)' : 'rgba(255,255,255,0.16)'}; color: ${hasCurrentMediaProfile ? '#6ee7b7' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
                   ${hasCurrentMediaProfile ? '★ Cập nhật Profile nền' : '☆ Lưu Profile nền'}
                 </button>
@@ -1424,6 +1427,123 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       autoProfToggle.addEventListener('change', (e) => {
         applyTheme({ autoMediaProfile: e.target.checked });
       });
+    }
+
+    async function runRustAutoTune(targetUrl, btnEl, kindHint) {
+      const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+      const cur = getState();
+      const url = targetUrl || (cur.wpMode === 'video' ? (cur.customVideo || '') : (cur.customWp || ''));
+      if (!base || !url) {
+        if (showQuickToast) showQuickToast('Hãy chọn 1 ảnh/video cá nhân trước khi Auto-Tune');
+        return;
+      }
+      const prevTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ Phân tích...';
+      }
+      try {
+        const resp = await fetch(`${base}/analyze_media`, {
+          method: 'POST',
+          headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ url })
+        });
+        const data = resp.ok ? await resp.json() : null;
+        if (!data || !data.ok || !data.profile) {
+          const msg = (data && data.error) || 'Không thể phân tích hình nền này';
+          if (showQuickToast) showQuickToast(msg);
+          return;
+        }
+        const key = canonicalMediaKey(url);
+        const latest = getState();
+        const nextProfiles = { ...(latest.mediaProfiles || {}) };
+        if (key) nextProfiles[key] = data.profile;
+        const patch = { ...data.profile, mediaProfiles: nextProfiles };
+        if (kindHint === 'video') {
+          patch.wpMode = 'video';
+          patch.customVideo = url;
+          patch.wpEnabled = true;
+        } else if (kindHint === 'image') {
+          patch.wpMode = 'image';
+          patch.customWp = url;
+          patch.wpEnabled = true;
+        }
+        applyTheme(patch, { crossfade: true });
+        const a = data.analysis || {};
+        if (showQuickToast) {
+          showQuickToast(`✦ Rust Auto-Tune: ${a.mood || 'Synced'} · Dim ${data.profile.dimming}% · Card ${data.profile.aiCardOpacity}%`);
+        }
+        renderThemePanels(container);
+      } catch (err) {
+        if (showQuickToast) showQuickToast('Lỗi kết nối Rust daemon khi Auto-Tune');
+      } finally {
+        if (btnEl && btnEl.isConnected) {
+          btnEl.disabled = false;
+          btnEl.textContent = prevTxt;
+        }
+      }
+    }
+
+    async function runRustOptimizeVideo(targetUrl, btnEl) {
+      const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+      if (!base || !targetUrl) return;
+      const prevTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳ Nén...';
+      }
+      if (uploadStatus) uploadStatus.textContent = 'Đang nén video bằng Apple VideoToolbox (HEVC)...';
+      try {
+        const resp = await fetch(`${base}/optimize_media`, {
+          method: 'POST',
+          headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ url: targetUrl, preset: 'hevc1080p' })
+        });
+        const data = resp.ok ? await resp.json() : null;
+        if (!data || !data.ok) {
+          const msg = (data && data.error) || 'Không thể nén video này';
+          if (uploadStatus) uploadStatus.textContent = msg;
+          if (showQuickToast) showQuickToast(msg);
+          return;
+        }
+        if (data.media) {
+          window.__AGY_USER_MEDIA__ = data.media;
+        }
+        if (data.optimized) {
+          const mbOld = (data.origBytes / (1024 * 1024)).toFixed(1);
+          const mbNew = (data.newBytes / (1024 * 1024)).toFixed(1);
+          const msg = `⚡ Đã nén: ${mbOld} MB → ${mbNew} MB (-${data.savedPct}%)`;
+          if (uploadStatus) uploadStatus.textContent = msg;
+          if (showQuickToast) showQuickToast(msg);
+          const cur = getState();
+          if (isSameMediaUrl(cur.customVideo, targetUrl)) {
+            const vid = document.getElementById('agy-live-bg-video');
+            if (vid) {
+              const srcBase = resolveMediaUrl(targetUrl);
+              vid.src = `${srcBase}${srcBase.includes('?') ? '&' : '?'}opt=${Date.now()}`;
+              vid.load();
+              if (!cur.videoPaused) vid.play().catch(() => {});
+            }
+          }
+        } else {
+          const msg = 'Video đã tối ưu sẵn, giữ nguyên bản gốc ✓';
+          if (uploadStatus) uploadStatus.textContent = msg;
+          if (showQuickToast) showQuickToast(msg);
+        }
+        renderPresetsSection();
+      } catch (err) {
+        if (uploadStatus) uploadStatus.textContent = 'Lỗi kết nối khi nén video';
+      } finally {
+        if (btnEl && btnEl.isConnected) {
+          btnEl.disabled = false;
+          btnEl.textContent = prevTxt;
+        }
+      }
+    }
+
+    const rustTuneBtn = container.querySelector('#agy-rust-autotune-btn');
+    if (rustTuneBtn) {
+      rustTuneBtn.addEventListener('click', () => runRustAutoTune('', rustTuneBtn, ''));
     }
 
     const saveMediaProfBtn = container.querySelector('#agy-save-media-profile-btn');
@@ -2507,6 +2627,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
         const itemKey = canonicalMediaKey(item.url);
         const hasProf = Boolean(itemKey && curSt.mediaProfiles && curSt.mediaProfiles[itemKey]);
+        const srvList = window.__AGY_USER_MEDIA__ ? (isVideoTab ? window.__AGY_USER_MEDIA__.videos : window.__AGY_USER_MEDIA__.images) : [];
+        const srvMeta = Array.isArray(srvList) ? srvList.find((x) => canonicalMediaKey(x.url) === itemKey) : null;
+        const sizeBytes = srvMeta && Number(srvMeta.size) > 0 ? Number(srvMeta.size) : 0;
+        const sizeMb = sizeBytes ? (sizeBytes / (1024 * 1024)) : 0;
+        const isHeavyVid = Boolean(isVideoTab && itemKey.startsWith('user_media/') && sizeMb >= 12);
+        const sizeLabel = sizeBytes
+          ? ` · <span style="color:${sizeMb >= 15 ? '#fbbf24' : '#94a3b8'};">${sizeMb.toFixed(1)} MB</span>`
+          : '';
+        const cardActionsHtml = `
+          <div style="display: inline-flex; align-items: center; gap: 5px;">
+            <button type="button" class="agy-saved-tune-btn" data-url="${escapeHtml(item.url)}" data-kind="${isVideoTab ? 'video' : 'image'}" title="Rust Auto-Tune màu &amp; độ sáng cho nền này" style="padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(56,189,248,0.34); background: rgba(56,189,248,0.12); color: #7dd3fc; font-size: 10.5px; font-weight: 500; cursor: pointer;">✦ Tune</button>
+            ${isHeavyVid ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" title="Nén nhẹ video bằng Apple Silicon VideoToolbox (HEVC 1080p)" style="padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(251,191,36,0.38); background: rgba(251,191,36,0.14); color: #fde68a; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ Nén</button>` : ''}
+            <div class="agy-card-check-slot">${isSelected ? CHECK_SVG : ''}</div>
+          </div>
+        `;
         return `
           <div class="agy-saved-media-card" data-url="${escapeHtml(item.url)}" data-kind="${isVideoTab ? 'video' : 'image'}" style="border-radius: 12px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)'}; background: ${cardIdleBg}; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color 0.15s ease;">
             <div style="height: 68px; width: 100%; position: relative; display: flex; align-items: flex-end; padding: 8px 14px; background: rgba(18, 20, 28, 0.9);">
@@ -2514,9 +2649,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               ${deleteBtnHtml}
               <span style="position: relative; z-index: 3; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;">${escapeHtml(displayName)}</span>
             </div>
-            <div style="padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: #a1a1aa;">${isVideoTab ? 'Video đã lưu' : 'Ảnh tĩnh đã lưu'}${hasProf ? ' · <span style="color:#6ee7b7;">★ Có Profile</span>' : ''}</span>
-              <div class="agy-card-check-slot">${isSelected ? CHECK_SVG : ''}</div>
+            <div style="padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+              <span style="font-size: 11.5px; color: #a1a1aa; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${hasProf ? '<span style="color:#6ee7b7;">★ Profile</span>' : (isVideoTab ? 'Video' : 'Ảnh')}${sizeLabel}</span>
+              ${cardActionsHtml}
             </div>
           </div>
         `;
@@ -2586,6 +2721,25 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           }
           renderThemePanels(container);
           triggerRevealOnReady(kind);
+        });
+      });
+
+      host.querySelectorAll('.agy-saved-tune-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const url = btn.dataset.url || '';
+          const kind = btn.dataset.kind || 'video';
+          if (url) runRustAutoTune(url, btn, kind);
+        });
+      });
+
+      host.querySelectorAll('.agy-saved-opt-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const url = btn.dataset.url || '';
+          if (url) runRustOptimizeVideo(url, btn);
         });
       });
 

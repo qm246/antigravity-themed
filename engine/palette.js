@@ -353,6 +353,39 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => mountBootSequence(true)
       },
       {
+        icon: '✦',
+        title: 'Rust Auto-Tune Profile cho hình nền đang bật',
+        meta: 'Auto Color/Dim',
+        kw: 'rust auto tune profile mau nen analyze optimize dep dong bo',
+        run: () => {
+          const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+          const stNow = getState();
+          const url = stNow.wpMode === 'video' ? (stNow.customVideo || '') : (stNow.customWp || '');
+          if (!base || !url) {
+            showQuickToast('Hãy chọn 1 ảnh/video cá nhân trước khi Auto-Tune');
+            return;
+          }
+          const hdrs = { 'Content-Type': 'application/json' };
+          if (window.__AGY_MEDIA_TOKEN__) hdrs['X-Agy-Token'] = String(window.__AGY_MEDIA_TOKEN__);
+          showQuickToast('✦ Rust đang phân tích màu & ánh sáng nền...');
+          fetch(`${base}/analyze_media`, { method: 'POST', headers: hdrs, body: JSON.stringify({ url }) })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (!d || !d.ok || !d.profile) {
+                showQuickToast('Không thể phân tích hình nền này');
+                return;
+              }
+              const key = canonicalMediaKey(url);
+              const profiles = { ...(getState().mediaProfiles || {}) };
+              if (key) profiles[key] = d.profile;
+              applyTheme({ ...d.profile, mediaProfiles: profiles });
+              const a = d.analysis || {};
+              showQuickToast(`✦ Auto-Tune: ${a.mood || 'Custom'} · Dim ${d.profile.dimming}% · Card ${d.profile.aiCardOpacity}%`);
+            })
+            .catch(() => showQuickToast('Lỗi kết nối Rust daemon'));
+        }
+      },
+      {
         icon: '⚙',
         title: 'Mở Custom Theme Studio đầy đủ',
         meta: 'Studio',
@@ -461,8 +494,12 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   const formatPalTelem = (t) => {
     if (!t) return '';
     const bits = [];
+    if (t.agyRamMb > 0) {
+      const agyStr = t.agyRamMb >= 1024 ? `${(t.agyRamMb / 1024).toFixed(2)}G` : `${t.agyRamMb}M`;
+      bits.push(`AGY ${agyStr}${t.agyProcCount ? `(${t.agyProcCount})` : ''}`);
+    }
+    if (t.daemonRamKb > 0) bits.push(`DMN ${(t.daemonRamKb / 1024).toFixed(1)}M`);
     if (typeof t.cpuPct === 'number') bits.push(`CPU ${t.cpuPct}%`);
-    if (t.memTotalMb > 0 && t.memUsedMb > 0) bits.push(`MEM ${(t.memUsedMb / 1024).toFixed(1)}/${Math.round(t.memTotalMb / 1024)}G`);
     if (typeof t.batteryPct === 'number') bits.push(`PWR ${t.batteryPct}%${t.charging ? '⚡' : ''}`);
     return bits.join(' · ');
   };

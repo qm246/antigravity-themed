@@ -21,6 +21,9 @@ pub struct SystemTelemetry {
     pub thermal_level: u8,
     pub net_rx_kbps: Option<u32>,
     pub net_tx_kbps: Option<u32>,
+    pub agy_ram_mb: u64,
+    pub agy_proc_count: u16,
+    pub daemon_ram_kb: u64,
 }
 
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
@@ -493,6 +496,79 @@ fn sample_net_throughput() -> (Option<u32>, Option<u32>) {
 }
 
 #[cfg(target_os = "macos")]
+fn cached_antigravity_footprint() -> (u64, u16, u64) {
+    use std::ffi::c_void;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    const RUSAGE_INFO_V4: i32 = 4;
+    const RUSAGE_V4_SIZE: usize = 296;
+    const OFF_PHYS_FOOTPRINT: usize = 72;
+    const PATH_BUF_LEN: usize = 4096;
+
+    extern "C" {
+        fn proc_listallpids(buffer: *mut i32, buffersize: i32) -> i32;
+        fn proc_pidpath(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut c_void) -> i32;
+    }
+
+    static AGY_CACHE: OnceLock<Mutex<Option<(Instant, u64, u16, u64)>>> = OnceLock::new();
+    let lock = AGY_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, mb, cnt, dkb)) = *guard {
+            if at.elapsed() < Duration::from_secs(5) {
+                return (mb, cnt, dkb);
+            }
+        }
+    }
+
+    let mut pids = vec![0i32; 4096];
+    let bytes = unsafe {
+        proc_listallpids(
+            pids.as_mut_ptr(),
+            (pids.len() * std::mem::size_of::<i32>()) as i32,
+        )
+    };
+    let n = if bytes > 0 {
+        ((bytes as usize) / std::mem::size_of::<i32>()).min(pids.len())
+    } else {
+        0
+    };
+
+    let mut path_buf = [0u8; PATH_BUF_LEN];
+    let mut ri_buf = [0u8; RUSAGE_V4_SIZE];
+    let mut agy_bytes: u64 = 0;
+    let mut agy_cnt: u16 = 0;
+    for &pid in &pids[..n] {
+        if pid <= 0 {
+            continue;
+        }
+        let plen = unsafe { proc_pidpath(pid, path_buf.as_mut_ptr(), PATH_BUF_LEN as u32) };
+        if plen > 0 {
+            let pslice = &path_buf[..(plen as usize).min(PATH_BUF_LEN)];
+            if pslice.windows(b"Antigravity.app".len()).any(|w| w == b"Antigravity.app") {
+                if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, ri_buf.as_mut_ptr().cast()) } == 0 {
+                    if let Ok(arr) = ri_buf[OFF_PHYS_FOOTPRINT..OFF_PHYS_FOOTPRINT + 8].try_into() {
+                        agy_bytes += u64::from_ne_bytes(arr);
+                        agy_cnt = agy_cnt.saturating_add(1);
+                    }
+                }
+            }
+        }
+    }
+
+    let daemon_kb = process_memory_stats(std::process::id())
+        .map(|m| m.working_set_kb)
+        .unwrap_or(0);
+    let agy_mb = agy_bytes / (1024 * 1024);
+
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), agy_mb, agy_cnt, daemon_kb));
+    }
+    (agy_mb, agy_cnt, daemon_kb)
+}
+
+#[cfg(target_os = "macos")]
 pub fn system_telemetry() -> SystemTelemetry {
     use std::sync::Mutex;
 
@@ -608,6 +684,7 @@ pub fn system_telemetry() -> SystemTelemetry {
     let low_power = is_low_power_mode();
     let thermal_level = thermal_pressure_level();
     let (net_rx_kbps, net_tx_kbps) = sample_net_throughput();
+    let (agy_ram_mb, agy_proc_count, daemon_ram_kb) = cached_antigravity_footprint();
 
     SystemTelemetry {
         cpu_pct,
@@ -619,11 +696,17 @@ pub fn system_telemetry() -> SystemTelemetry {
         thermal_level,
         net_rx_kbps,
         net_tx_kbps,
+        agy_ram_mb,
+        agy_proc_count,
+        daemon_ram_kb,
     }
 }
 
 #[cfg(not(target_os = "macos"))]
 pub fn system_telemetry() -> SystemTelemetry {
+    let daemon_ram_kb = process_memory_stats(std::process::id())
+        .map(|m| m.working_set_kb)
+        .unwrap_or(0);
     SystemTelemetry {
         cpu_pct: None,
         mem_used_mb: 0,
@@ -634,6 +717,9 @@ pub fn system_telemetry() -> SystemTelemetry {
         thermal_level: 0,
         net_rx_kbps: None,
         net_tx_kbps: None,
+        agy_ram_mb: 0,
+        agy_proc_count: 0,
+        daemon_ram_kb,
     }
 }
 

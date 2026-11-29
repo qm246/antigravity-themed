@@ -899,6 +899,595 @@ fn handle_save_poster(
     )
 }
 
+fn rgb_to_hsv(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let d = max - min;
+    let s = if max > 1e-6 { d / max } else { 0.0 };
+    let h = if d < 1e-6 {
+        0.0
+    } else if (max - r).abs() < 1e-6 {
+        60.0 * (((g - b) / d).rem_euclid(6.0))
+    } else if (max - g).abs() < 1e-6 {
+        60.0 * (((b - r) / d) + 2.0)
+    } else {
+        60.0 * (((r - g) / d) + 4.0)
+    };
+    (h, s, max)
+}
+
+fn hsv_to_rgb(h: f64, s: f64, v: f64) -> (u8, u8, u8) {
+    let c = v * s;
+    let x = c * (1.0 - (((h / 60.0).rem_euclid(2.0)) - 1.0).abs());
+    let m = v - c;
+    let (r1, g1, b1) = match (h.rem_euclid(360.0) / 60.0) as u32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    (
+        ((r1 + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((g1 + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((b1 + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+fn analyze_bmp_bytes(raw: &[u8]) -> Option<Value> {
+    if raw.len() < 54 || &raw[0..2] != b"BM" {
+        return None;
+    }
+    let px_off = u32::from_le_bytes(raw[10..14].try_into().ok()?) as usize;
+    let width = i32::from_le_bytes(raw[18..22].try_into().ok()?);
+    let height_raw = i32::from_le_bytes(raw[22..26].try_into().ok()?);
+    let bpp = u16::from_le_bytes(raw[28..30].try_into().ok()?) as usize;
+    if width <= 0 || height_raw == 0 || (bpp != 24 && bpp != 32) {
+        return None;
+    }
+    let w = width as usize;
+    let h = height_raw.unsigned_abs() as usize;
+    let top_down = height_raw < 0;
+    let bytes_per_px = bpp / 8;
+    let stride = (w * bytes_per_px + 3) & !3;
+    if px_off + stride * h > raw.len() {
+        return None;
+    }
+
+    const BINS: usize = 36;
+    let mut bin_w = [0.0f64; BINS];
+    let mut bin_r = [0.0f64; BINS];
+    let mut bin_g = [0.0f64; BINS];
+    let mut bin_b = [0.0f64; BINS];
+
+    let mut sum_luma = 0.0f64;
+    let mut sum_sat = 0.0f64;
+    let mut center_luma_sum = 0.0f64;
+    let mut center_bright = 0u64;
+    let mut center_cnt = 0u64;
+    let mut cool_weight = 0.0f64;
+    let total_px = (w * h) as f64;
+
+    let cx0 = (w as f64 * 0.24) as usize;
+    let cx1 = (w as f64 * 0.76) as usize;
+    let cy0 = (h as f64 * 0.20) as usize;
+    let cy1 = (h as f64 * 0.78) as usize;
+
+    for y in 0..h {
+        let src_row = if top_down { y } else { h - 1 - y };
+        let row_off = px_off + src_row * stride;
+        let in_cy = y >= cy0 && y < cy1;
+        for x in 0..w {
+            let p = row_off + x * bytes_per_px;
+            let b = raw[p] as f64 / 255.0;
+            let g = raw[p + 1] as f64 / 255.0;
+            let r = raw[p + 2] as f64 / 255.0;
+            let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            let (hue, sat, val) = rgb_to_hsv(r, g, b);
+            sum_luma += luma;
+            sum_sat += sat;
+            if in_cy && x >= cx0 && x < cx1 {
+                center_luma_sum += luma;
+                center_cnt += 1;
+                if luma > 0.56 {
+                    center_bright += 1;
+                }
+            }
+            if sat >= 0.16 && val >= 0.14 {
+                let mid_val_boost = (1.0 - (val - 0.68).abs().min(0.55)).max(0.25);
+                let weight = sat * sat * mid_val_boost;
+                let idx = ((hue / 10.0).floor() as usize) % BINS;
+                bin_w[idx] += weight;
+                bin_r[idx] += r * weight;
+                bin_g[idx] += g * weight;
+                bin_b[idx] += b * weight;
+                if (175.0..=265.0).contains(&hue) {
+                    cool_weight += weight;
+                }
+            }
+        }
+    }
+
+    let avg_luma = sum_luma / total_px.max(1.0);
+    let avg_sat = sum_sat / total_px.max(1.0);
+    let center_luma = if center_cnt > 0 {
+        center_luma_sum / (center_cnt as f64)
+    } else {
+        avg_luma
+    };
+    let bright_core = if center_cnt > 0 {
+        (center_bright as f64) / (center_cnt as f64)
+    } else {
+        0.0
+    };
+
+    // Smooth across ±1 adjacent hue bins to avoid noisy single-bin spikes.
+    let mut best_bin = 0usize;
+    let mut best_score = 0.0f64;
+    for i in 0..BINS {
+        let prev = (i + BINS - 1) % BINS;
+        let next = (i + 1) % BINS;
+        let sc = bin_w[i] + 0.45 * (bin_w[prev] + bin_w[next]);
+        if sc > best_score {
+            best_score = sc;
+            best_bin = i;
+        }
+    }
+
+    let is_achromatic = best_score < total_px * 0.006;
+    let (ui_palette, custom_accent_hex, accent_hex, bubble_name, input_style, mood) = if is_achromatic {
+        if cool_weight > total_px * 0.002 {
+            ("gothic_mist", "", "#94a3b8".to_string(), "Gothic Fog", "gothic_slate", "Misty Steel")
+        } else {
+            ("obsidian_ash", "", "#cbd5e1".to_string(), "Obsidian Stealth", "pitch_stealth", "Monochrome Noir")
+        }
+    } else {
+        let prev = (best_bin + BINS - 1) % BINS;
+        let next = (best_bin + 1) % BINS;
+        let wsum = bin_w[best_bin] + bin_w[prev] + bin_w[next];
+        let ar = (bin_r[best_bin] + bin_r[prev] + bin_r[next]) / wsum.max(1e-6);
+        let ag = (bin_g[best_bin] + bin_g[prev] + bin_g[next]) / wsum.max(1e-6);
+        let ab = (bin_b[best_bin] + bin_b[prev] + bin_b[next]) / wsum.max(1e-6);
+        let (h, s, v) = rgb_to_hsv(ar, ag, ab);
+        let (rr, gg, bb) = hsv_to_rgb(h, s.clamp(0.56, 0.84), v.clamp(0.82, 0.96));
+        let hex = format!("#{rr:02x}{gg:02x}{bb:02x}");
+        if (220.0..=265.0).contains(&h) && center_luma < 0.26 {
+            ("storm_indigo", "", "#818cf8".to_string(), "Midnight Ink", "smoked_float", "Cobalt Night")
+        } else {
+            let inp = if center_luma < 0.22 { "smoked_float" } else { "obsidian_glass" };
+            let m = if (145.0..=188.0).contains(&h) {
+                "Mystic Jade"
+            } else if (188.0..=220.0).contains(&h) {
+                "Ice Cyan"
+            } else if (18.0..=58.0).contains(&h) {
+                "Warm Amber"
+            } else if !(58.0..=320.0).contains(&h) {
+                "Crimson Dusk"
+            } else {
+                "Chromatic Dark"
+            };
+            ("custom", "USE_HEX", hex, "Frosted Obsidian", inp, m)
+        }
+    };
+
+    let custom_hex_out = if custom_accent_hex == "USE_HEX" {
+        accent_hex.as_str()
+    } else {
+        ""
+    };
+    let dimming = (38.0 + center_luma * 44.0 + bright_core * 26.0)
+        .round()
+        .clamp(42.0, 72.0) as u32;
+    let ai_card_opacity = (79.0 + center_luma * 14.0 + bright_core * 11.0)
+        .round()
+        .clamp(80.0, 90.0) as u32;
+    let vignette = (34.0 + center_luma * 22.0 + bright_core * 14.0)
+        .round()
+        .clamp(34.0, 54.0) as u32;
+    let glow_intensity = (18.0 + avg_sat * 20.0 + bright_core * 12.0)
+        .round()
+        .clamp(16.0, 34.0) as u32;
+    let video_contrast = if bright_core > 0.14 {
+        97
+    } else if avg_luma < 0.18 {
+        102
+    } else {
+        100
+    };
+    let video_saturate = if bright_core > 0.16 {
+        96
+    } else if avg_sat < 0.28 {
+        105
+    } else {
+        102
+    };
+    let ui_radius = if center_luma < 0.22 { 12 } else { 11 };
+
+    Some(json!({
+        "profile": {
+            "uiPalette": ui_palette,
+            "adaptiveHex": "",
+            "customAccentHex": custom_hex_out,
+            "bubbleName": bubble_name,
+            "inputStyle": input_style,
+            "dimming": dimming,
+            "vignette": vignette,
+            "aiCardOpacity": ai_card_opacity,
+            "glowIntensity": glow_intensity,
+            "videoSpeed": 0.85,
+            "bgPos": "center center",
+            "bgZoom": 100,
+            "uiRadius": ui_radius,
+            "codeFont": "sf_mono",
+            "zebraTables": true,
+            "videoContrast": video_contrast,
+            "videoSaturate": video_saturate,
+            "smoothLoop": true
+        },
+        "analysis": {
+            "accentHex": accent_hex,
+            "centerLumaPct": (center_luma * 100.0).round() as u32,
+            "avgLumaPct": (avg_luma * 100.0).round() as u32,
+            "brightCorePct": (bright_core * 100.0).round() as u32,
+            "mood": mood
+        }
+    }))
+}
+
+fn handle_analyze_media(
+    stream: &mut TcpStream,
+    leftover: Vec<u8>,
+    query: &str,
+    content_length: Option<u64>,
+    is_chunked: bool,
+    paths: &AppPaths,
+    cors: &str,
+) -> Result<()> {
+    let mut reader = BodyReader {
+        stream,
+        leftover,
+        pos: 0,
+    };
+    let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+        Ok(b) => b,
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "error": msg }), cors),
+    };
+    let mut target_input = parse_query_param(query, "url")
+        .or_else(|| parse_query_param(query, "name"))
+        .unwrap_or_default();
+    if target_input.is_empty() && !body_bytes.is_empty() {
+        if let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&body_bytes) {
+            target_input = map
+                .get("url")
+                .or_else(|| map.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+        }
+    }
+
+    let trimmed = target_input.trim();
+    let stripped = trimmed
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|s| s.split_once('/').map(|x| x.1))
+        .unwrap_or(trimmed)
+        .trim_start_matches('/');
+    let clean_rel = stripped.split('?').next().unwrap_or(stripped);
+
+    let src_file = if let Some(rel) = clean_rel.strip_prefix("user_media/") {
+        let decoded = percent_decode(rel, false);
+        resolve_safe_subpath(&paths.user_media_dir, &decoded)
+    } else if let Some(rel) = clean_rel.strip_prefix("assets/") {
+        let decoded = percent_decode(rel, false);
+        resolve_safe_subpath(&paths.themes_assets_dir, &decoded)
+    } else {
+        let fname = normalize_user_media_file_name(clean_rel);
+        if fname.is_empty() {
+            None
+        } else {
+            resolve_safe_subpath(&paths.user_media_dir, &fname)
+        }
+    };
+
+    let Some(media_path) = src_file else {
+        return send_json(stream, "404 Not Found", &json!({ "error": "Media file not found" }), cors);
+    };
+
+    let file_name = media_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    let is_video = get_media_kind(file_name) == Some("video");
+
+    let mut temp_files: Vec<PathBuf> = Vec::new();
+    let image_to_decode: Option<PathBuf> = if is_video {
+        let stem = poster_stem_for_file(file_name);
+        let poster_path = paths.user_media_dir.join(".posters").join(format!("{stem}.webp"));
+        if poster_path.is_file() {
+            Some(poster_path)
+        } else {
+            #[cfg(target_os = "macos")]
+            {
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis();
+                let ql_dir = std::env::temp_dir().join(format!("agy_ql_{ts}_{}", std::process::id()));
+                let _ = fs::create_dir_all(&ql_dir);
+                let _ = std::process::Command::new("/usr/bin/qlmanage")
+                    .args(["-t", "-s", "256", "-o", &ql_dir.to_string_lossy(), &media_path.to_string_lossy()])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+                let found = fs::read_dir(&ql_dir)
+                    .ok()
+                    .and_then(|mut it| it.find_map(|e| e.ok().map(|x| x.path()).filter(|p| p.is_file())));
+                if let Some(p) = found {
+                    temp_files.push(p.clone());
+                    temp_files.push(ql_dir);
+                    Some(p)
+                } else {
+                    let _ = fs::remove_dir_all(&ql_dir);
+                    None
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                None
+            }
+        }
+    } else {
+        Some(media_path.clone())
+    };
+
+    let Some(img_path) = image_to_decode else {
+        return send_json(
+            stream,
+            "422 Unprocessable Entity",
+            &json!({ "error": "Chưa có poster cho video này — hãy mở video 1 lần rồi thử lại" }),
+            cors,
+        );
+    };
+
+    let bmp_bytes: Option<Vec<u8>> = if img_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("bmp"))
+        .unwrap_or(false)
+    {
+        fs::read(&img_path).ok()
+    } else {
+        #[cfg(target_os = "macos")]
+        {
+            let ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let tmp_bmp = std::env::temp_dir().join(format!("agy_tune_{ts}_{}.bmp", std::process::id()));
+            let ok = std::process::Command::new("/usr/bin/sips")
+                .args([
+                    "-Z",
+                    "96",
+                    "-s",
+                    "format",
+                    "bmp",
+                    &img_path.to_string_lossy(),
+                    "--out",
+                    &tmp_bmp.to_string_lossy(),
+                ])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            let bytes = if ok { fs::read(&tmp_bmp).ok() } else { None };
+            let _ = fs::remove_file(&tmp_bmp);
+            bytes
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
+    };
+
+    for p in temp_files {
+        if p.is_dir() {
+            let _ = fs::remove_dir_all(&p);
+        } else {
+            let _ = fs::remove_file(&p);
+        }
+    }
+
+    let Some(raw) = bmp_bytes else {
+        return send_json(stream, "500 Internal Server Error", &json!({ "error": "Failed to decode media frame" }), cors);
+    };
+    let Some(mut result) = analyze_bmp_bytes(&raw) else {
+        return send_json(stream, "422 Unprocessable Entity", &json!({ "error": "Unsupported image format" }), cors);
+    };
+    if let Some(obj) = result.as_object_mut() {
+        obj.insert("ok".into(), Value::Bool(true));
+        obj.insert("url".into(), Value::String(clean_rel.to_string()));
+    }
+    send_json(stream, "200 OK", &result, cors)
+}
+
+fn handle_optimize_media(
+    stream: &mut TcpStream,
+    leftover: Vec<u8>,
+    query: &str,
+    content_length: Option<u64>,
+    is_chunked: bool,
+    paths: &AppPaths,
+    md5_cache: &Md5Cache,
+    cors: &str,
+) -> Result<()> {
+    let mut reader = BodyReader {
+        stream,
+        leftover,
+        pos: 0,
+    };
+    let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+        Ok(b) => b,
+        Err(msg) => return send_json(stream, "413 Payload Too Large", &json!({ "error": msg }), cors),
+    };
+    let mut target_input = parse_query_param(query, "url")
+        .or_else(|| parse_query_param(query, "name"))
+        .unwrap_or_default();
+    let mut preset_key = parse_query_param(query, "preset").unwrap_or_else(|| "hevc1080p".into());
+    if !body_bytes.is_empty() {
+        if let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&body_bytes) {
+            if target_input.is_empty() {
+                target_input = map
+                    .get("url")
+                    .or_else(|| map.get("name"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+            }
+            if let Some(p) = map.get("preset").and_then(Value::as_str) {
+                if !p.trim().is_empty() {
+                    preset_key = p.trim().to_string();
+                }
+            }
+        }
+    }
+
+    let file_name = normalize_user_media_file_name(&target_input);
+    if file_name.is_empty() || get_media_kind(&file_name) != Some("video") {
+        return send_json(stream, "400 Bad Request", &json!({ "error": "Invalid video target" }), cors);
+    }
+    let Some(resolved) = resolve_safe_subpath(&paths.user_media_dir, &file_name) else {
+        return send_json(stream, "404 Not Found", &json!({ "error": "Video not found" }), cors);
+    };
+    let orig_bytes = fs::metadata(&resolved)?.len();
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(120)));
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (&preset_key, md5_cache, orig_bytes);
+        return send_json(
+            stream,
+            "501 Not Implemented",
+            &json!({ "error": "Hardware video optimization requires macOS avconvert" }),
+            cors,
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if !Path::new("/usr/bin/avconvert").is_file() {
+            return send_json(
+                stream,
+                "501 Not Implemented",
+                &json!({ "error": "/usr/bin/avconvert not found" }),
+                cors,
+            );
+        }
+        let presets: &[&str] = match preset_key.as_str() {
+            "1080p" => &["Preset1920x1080"],
+            "hevc4k" => &["PresetHEVC3840x2160", "PresetHEVC1920x1080"],
+            _ => &["PresetHEVC1920x1080", "Preset1920x1080"],
+        };
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let tmp_out = paths
+            .user_media_dir
+            .join(format!(".opt_tmp_{ts}_{}.mp4", std::process::id()));
+
+        let mut used_preset = "";
+        let mut encoded_ok = false;
+        for &p in presets {
+            let _ = fs::remove_file(&tmp_out);
+            let status = std::process::Command::new("/usr/bin/avconvert")
+                .args([
+                    "--source",
+                    &resolved.to_string_lossy(),
+                    "--output",
+                    &tmp_out.to_string_lossy(),
+                    "--preset",
+                    p,
+                    "--replace",
+                ])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if status.map(|s| s.success()).unwrap_or(false) {
+                if fs::metadata(&tmp_out).map(|m| m.len() > 0).unwrap_or(false) {
+                    used_preset = p;
+                    encoded_ok = true;
+                    break;
+                }
+            }
+        }
+
+        if !encoded_ok {
+            let _ = fs::remove_file(&tmp_out);
+            return send_json(
+                stream,
+                "500 Internal Server Error",
+                &json!({ "error": "avconvert failed to encode video" }),
+                cors,
+            );
+        }
+
+        let new_bytes = fs::metadata(&tmp_out).map(|m| m.len()).unwrap_or(orig_bytes);
+        if new_bytes == 0 || new_bytes >= orig_bytes {
+            let _ = fs::remove_file(&tmp_out);
+            return send_json(
+                stream,
+                "200 OK",
+                &json!({
+                    "ok": true,
+                    "optimized": false,
+                    "reason": "already_optimal",
+                    "origBytes": orig_bytes,
+                    "newBytes": orig_bytes,
+                    "savedBytes": 0,
+                    "savedPct": 0,
+                    "preset": used_preset
+                }),
+                cors,
+            );
+        }
+
+        let new_md5 = crate::md5::md5_file_streaming(&tmp_out)?;
+        fs::rename(&tmp_out, &resolved)?;
+        if let Ok(meta) = fs::metadata(&resolved) {
+            let mut guard = md5_cache.lock().unwrap();
+            guard.insert(
+                resolved.to_string_lossy().into_owned(),
+                (meta.len(), modified_ms(&meta), new_md5),
+            );
+        }
+        let saved_bytes = orig_bytes.saturating_sub(new_bytes);
+        let saved_pct = if orig_bytes > 0 {
+            ((saved_bytes as f64 * 100.0) / (orig_bytes as f64)).round() as u32
+        } else {
+            0
+        };
+        let media = scan_user_media(paths, md5_cache);
+        send_json(
+            stream,
+            "200 OK",
+            &json!({
+                "ok": true,
+                "optimized": true,
+                "url": format!("user_media/{}", percent_encode_component(&file_name)),
+                "origBytes": orig_bytes,
+                "newBytes": new_bytes,
+                "savedBytes": saved_bytes,
+                "savedPct": saved_pct,
+                "preset": used_preset,
+                "media": media
+            }),
+            cors,
+        )
+    }
+}
+
 fn handle_delete_media(
     stream: &mut TcpStream,
     leftover: Vec<u8>,
@@ -1231,7 +1820,9 @@ fn handle_connection(
         || (method == "POST"
             && (pathname == "/upload"
                 || pathname == "/delete_media"
-                || pathname == "/save_poster"));
+                || pathname == "/save_poster"
+                || pathname == "/analyze_media"
+                || pathname == "/optimize_media"));
     if is_protected {
         if let Some(ref origin) = origin_hdr {
             if !is_allowed_origin(origin, media_port) {
@@ -1287,7 +1878,10 @@ fn handle_connection(
                 "lowPower": t.low_power,
                 "thermalLevel": t.thermal_level,
                 "netRxKbps": t.net_rx_kbps,
-                "netTxKbps": t.net_tx_kbps
+                "netTxKbps": t.net_tx_kbps,
+                "agyRamMb": t.agy_ram_mb,
+                "agyProcCount": t.agy_proc_count,
+                "daemonRamKb": t.daemon_ram_kb
             }),
             &cors,
         );
@@ -1335,6 +1929,31 @@ fn handle_connection(
             content_length,
             is_chunked,
             paths,
+            &cors,
+        );
+    }
+
+    if method == "POST" && pathname == "/analyze_media" {
+        return handle_analyze_media(
+            &mut stream,
+            leftover,
+            query,
+            content_length,
+            is_chunked,
+            paths,
+            &cors,
+        );
+    }
+
+    if method == "POST" && pathname == "/optimize_media" {
+        return handle_optimize_media(
+            &mut stream,
+            leftover,
+            query,
+            content_length,
+            is_chunked,
+            paths,
+            md5_cache,
             &cors,
         );
     }
@@ -1529,5 +2148,45 @@ mod tests {
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn analyzes_bmp_color_and_luminance_profiles() {
+        fn make_bmp(w: u32, h: u32, r: u8, g: u8, b: u8) -> Vec<u8> {
+            let stride = ((w * 3) + 3) & !3;
+            let px_size = stride * h;
+            let file_size = 54 + px_size;
+            let mut out = vec![0u8; file_size as usize];
+            out[0] = b'B';
+            out[1] = b'M';
+            out[2..6].copy_from_slice(&file_size.to_le_bytes());
+            out[10..14].copy_from_slice(&54u32.to_le_bytes());
+            out[14..18].copy_from_slice(&40u32.to_le_bytes());
+            out[18..22].copy_from_slice(&(w as i32).to_le_bytes());
+            out[22..26].copy_from_slice(&(h as i32).to_le_bytes());
+            out[26..28].copy_from_slice(&1u16.to_le_bytes());
+            out[28..30].copy_from_slice(&24u16.to_le_bytes());
+            for y in 0..h {
+                for x in 0..w {
+                    let p = (54 + y * stride + x * 3) as usize;
+                    out[p] = b;
+                    out[p + 1] = g;
+                    out[p + 2] = r;
+                }
+            }
+            out
+        }
+
+        // Bright glowing ice-cyan scene -> high dimming & custom cyan accent
+        let bright = analyze_bmp_bytes(&make_bmp(24, 16, 90, 220, 255)).expect("analyze bright cyan");
+        let bright_dim = bright["profile"]["dimming"].as_u64().unwrap();
+        assert!(bright_dim >= 60, "bright scene should get >=60% dim, got {bright_dim}");
+        assert_eq!(bright["profile"]["uiPalette"].as_str(), Some("custom"));
+
+        // Dark calm cobalt night sky -> lower dimming & storm_indigo
+        let dark = analyze_bmp_bytes(&make_bmp(24, 16, 20, 32, 82)).expect("analyze dark cobalt");
+        let dark_dim = dark["profile"]["dimming"].as_u64().unwrap();
+        assert!(dark_dim < bright_dim, "dark scene dim ({dark_dim}) should be lower than bright ({bright_dim})");
+        assert_eq!(dark["profile"]["uiPalette"].as_str(), Some("storm_indigo"));
     }
 }
