@@ -183,13 +183,13 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       },
       {
         icon: '◷',
-        title: cur.ambientClock ? 'Tắt Ambient Zen Clock (Trang New Chat)' : 'Bật Ambient Zen Clock (Đồng hồ tối giản trên New Chat)',
+        title: cur.ambientClock ? 'Tắt Stark HUD Clock & Telemetry (Trang New Chat)' : 'Bật Stark HUD Clock & Telemetry (Đồng hồ + CPU/RAM/Pin)',
         meta: cur.ambientClock ? 'Đang bật' : 'Đang tắt',
-        kw: 'ambient clock dong ho new chat zen lock screen',
+        kw: 'ambient clock stark hud telemetry cpu ram pin dong ho new chat jarvis',
         run: () => {
           const next = !cur.ambientClock;
           applyTheme({ ambientClock: next });
-          showQuickToast(next ? 'Ambient Zen Clock: BẬT' : 'Ambient Zen Clock: TẮT');
+          showQuickToast(next ? 'Stark HUD Clock & Telemetry: BẬT' : 'Stark HUD Clock & Telemetry: TẮT');
         }
       },
       {
@@ -336,20 +336,20 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       },
       {
         icon: '✦',
-        title: cur.thinkingGlow ? 'Tắt Viền Thở AI đang chạy' : 'Bật Viền Thở AI đang chạy (Thinking Edge)',
+        title: cur.thinkingGlow ? 'Tắt Arc-Reactor Thinking Core (Viền & Tia năng lượng)' : 'Bật Arc-Reactor Thinking Core (Viền & Tia năng lượng AI)',
         meta: cur.thinkingGlow ? 'Đang bật' : 'Đang tắt',
-        kw: 'thinking glow composer vien tho',
+        kw: 'thinking glow arc reactor jarvis composer vien tho',
         run: () => {
           const next = !cur.thinkingGlow;
           applyTheme({ thinkingGlow: next });
-          showQuickToast(next ? 'Thinking Edge: BẬT' : 'Thinking Edge: TẮT');
+          showQuickToast(next ? 'Arc-Reactor Thinking Core: BẬT' : 'Arc-Reactor Thinking Core: TẮT');
         }
       },
       {
         icon: '↻',
-        title: 'Chạy lại màn hình khởi động Endfield',
-        meta: 'Boot Intro',
-        kw: 'replay boot intro endfield khoi dong',
+        title: 'Chạy lại J.A.R.V.I.S. Holographic Boot Intro',
+        meta: 'J.A.R.V.I.S.',
+        kw: 'replay boot intro jarvis stark khoi dong',
         run: () => mountBootSequence(true)
       },
       {
@@ -431,25 +431,55 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
 
   const backdrop = document.createElement('div');
   backdrop.id = EXISTING_ID;
-  backdrop.style.cssText = 'position:fixed;inset:0;z-index:2147482500;background:rgba(2,3,6,0.62);display:flex;align-items:flex-start;justify-content:center;padding-top:14vh;font-family:system-ui,-apple-system,sans-serif;';
+  backdrop.style.cssText = 'position:fixed;inset:0;z-index:2147482500;background:rgba(2,4,9,0.64);display:flex;align-items:flex-start;justify-content:center;padding-top:13vh;font-family:system-ui,-apple-system,sans-serif;';
 
+  const opName = escapeHtml(String(st.bootOperator || 'MINH').trim().toUpperCase());
   const box = document.createElement('div');
-  box.style.cssText = `width:min(520px,92vw);background:rgba(9,11,17,0.97);border:1px solid rgba(255,255,255,0.16);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,0.85),0 0 0 1px rgba(255,255,255,0.04);overflow:hidden;color:#f1f5f9;`;
+  box.style.cssText = `position:relative;width:min(540px,92vw);background:rgba(7,10,17,0.97);border:1px solid rgba(255,255,255,0.14);border-radius:14px;box-shadow:0 26px 76px rgba(0,0,0,0.88),0 0 0 1px rgba(255,255,255,0.04),0 0 28px ${uiTh.glow || 'rgba(56,189,248,0.16)'};overflow:hidden;color:#f1f5f9;`;
 
   box.innerHTML = `
-    <div style="display:flex;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid rgba(255,255,255,0.09);">
+    <div style="height:1.5px;background:linear-gradient(90deg,transparent 0%,${accent} 50%,transparent 100%);opacity:0.85;"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 15px 0;font-family:'SF Mono',ui-monospace,monospace;font-size:9.5px;letter-spacing:0.16em;color:rgba(148,163,184,0.72);">
+      <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:5px;height:5px;border-radius:999px;background:${accent};box-shadow:0 0 8px ${accent};"></span>J.A.R.V.I.S. COMMAND DECK · <span style="color:${accent};font-weight:600;">${opName}</span></span>
+      <span style="opacity:0.75;">⌃⌥K</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 15px 11px;border-bottom:1px solid rgba(255,255,255,0.08);">
       <span style="color:${accent};font-size:14px;">✦</span>
-      <input id="agy-pal-input" type="text" placeholder="Gõ lệnh: focus, pause, next, dim 65, tên preset hoặc video..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none;outline:none;color:#f8fafc;font-size:13.5px;" />
-      <span style="font-size:10.5px;color:#71717a;font-family:ui-monospace,monospace;">ESC</span>
+      <input id="agy-pal-input" type="text" placeholder="Gõ lệnh: jarvis, focus, pause, next, dim 65, tên preset hoặc video..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none!important;outline:none!important;box-shadow:none!important;color:#f8fafc;font-size:13.5px;" />
+      <span style="font-size:10px;color:#71717a;font-family:'SF Mono',ui-monospace,monospace;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.10);">ESC</span>
     </div>
     <div id="agy-pal-list" style="max-height:330px;overflow-y:auto;padding:6px;"></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.07);font-size:11px;color:#71717a;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.07);font-size:10.5px;color:#71717a;">
       <span>↑↓ chọn · Enter áp dụng</span>
-      <span style="font-family:ui-monospace,monospace;">⌃⌥K Quick Palette</span>
+      <span id="agy-pal-telem" style="font-family:'SF Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;color:rgba(203,213,225,0.72);"></span>
     </div>
   `;
   backdrop.appendChild(box);
   document.body.appendChild(backdrop);
+
+  const telemEl = box.querySelector('#agy-pal-telem');
+  const formatPalTelem = (t) => {
+    if (!t) return '';
+    const bits = [];
+    if (typeof t.cpuPct === 'number') bits.push(`CPU ${t.cpuPct}%`);
+    if (t.memTotalMb > 0 && t.memUsedMb > 0) bits.push(`MEM ${(t.memUsedMb / 1024).toFixed(1)}/${Math.round(t.memTotalMb / 1024)}G`);
+    if (typeof t.batteryPct === 'number') bits.push(`PWR ${t.batteryPct}%${t.charging ? '⚡' : ''}`);
+    return bits.join(' · ');
+  };
+  if (telemEl && window.__AGY_LAST_TELEM__) telemEl.textContent = formatPalTelem(window.__AGY_LAST_TELEM__);
+  const mediaBase = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+  if (mediaBase && telemEl) {
+    const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+    fetch(`${mediaBase}/sys_telemetry`, { headers: hdrs })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.ok && telemEl.isConnected) {
+          window.__AGY_LAST_TELEM__ = d;
+          telemEl.textContent = formatPalTelem(d);
+        }
+      })
+      .catch(() => {});
+  }
 
   const input = box.querySelector('#agy-pal-input');
   const listEl = box.querySelector('#agy-pal-list');

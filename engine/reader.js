@@ -23,6 +23,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const EDGE_TOP_ID = 'agy-edge-top';
   const EDGE_BOT_ID = 'agy-edge-bot';
   const CLOCK_ID = 'agy-ambient-clock';
+  const RETICLES_ID = 'agy-home-reticles';
   const HUD_ID = 'agy-micro-hud';
   const LB_ID = 'agy-img-lightbox';
   const FINDER_ID = 'agy-chat-finder';
@@ -30,14 +31,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
   const POMO_STORE_KEY = 'agy_pomo_v1';
 
-  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__'].forEach((k) => {
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__'].forEach((k) => {
     if (window[k]) {
       try { window[k].abort(); } catch (e) {}
       window[k] = null;
     }
   });
-  ['__AGY_CLOCK_TIMER__', '__AGY_POMO_TIMER__'].forEach((k) => {
+  ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__'].forEach((k) => {
     if (window[k]) {
+      clearTimeout(window[k]);
       clearInterval(window[k]);
       window[k] = 0;
     }
@@ -57,8 +59,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_MAP_SIG__ = '';
   window.__AGY_MAP_FAST__ = '';
   window.__AGY_HUD_SIG__ = '';
+  window.__AGY_CLOCK_SIG__ = '';
+  window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -100,7 +104,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v14:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
+    const styleKey = `v15:${accent}:${craftOn ? 1 : 0}:${isLight ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -546,6 +550,29 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         color: ${accent};
         font-weight: 600;
       }
+      #${CLOCK_ID} .agy-clk-telem {
+        margin-top: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 2.5px 11px;
+        border-radius: 999px;
+        background: ${isLight ? 'rgba(255, 255, 255, 0.56)' : 'rgba(6, 10, 18, 0.44)'};
+        border: 1px solid rgba(${accentRgb}, ${isLight ? '0.20' : '0.18'});
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 9.5px;
+        font-weight: 500;
+        letter-spacing: 0.11em;
+        font-variant-numeric: tabular-nums;
+        color: ${isLight ? 'rgba(15, 23, 42, 0.72)' : 'rgba(226, 232, 240, 0.78)'};
+        text-shadow: ${isLight ? 'none' : '0 1px 8px rgba(0, 0, 0, 0.85)'};
+      }
+      #${CLOCK_ID} .agy-clk-telem:empty { display: none; }
+      #${CLOCK_ID} .agy-clk-telem b { font-weight: 600; color: ${isLight ? '#0f172a' : '#f8fafc'}; }
+      #${CLOCK_ID} .agy-clk-telem .agy-tl-sep { opacity: 0.36; }
+      #${CLOCK_ID} .agy-clk-telem .agy-tl-ok { color: ${accent}; }
+      #${CLOCK_ID} .agy-clk-telem .agy-tl-warn { color: #fbbf24; }
+      #${CLOCK_ID} .agy-clk-telem .agy-tl-hot { color: #fb7185; }
       #${CLOCK_ID} .agy-clk-pomo {
         margin-top: 8px;
         padding: 3px 11px;
@@ -560,10 +587,53 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         font-variant-numeric: tabular-nums;
         box-shadow: ${isLight ? '0 2px 8px rgba(15, 23, 42, 0.08)' : `0 4px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(${accentRgb}, 0.14)`};
       }
+      #${RETICLES_ID} {
+        position: absolute;
+        inset: 14px;
+        z-index: 2;
+        pointer-events: none;
+        opacity: ${isLight ? '0.22' : '0.26'};
+        animation: agyClkIn 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #${RETICLES_ID} i {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        border-color: rgba(${accentRgb}, ${isLight ? '0.68' : '0.82'});
+        border-style: solid;
+        border-width: 0;
+      }
+      #${RETICLES_ID} i:nth-child(1) { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; border-top-left-radius: 3px; }
+      #${RETICLES_ID} i:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 3px; }
+      #${RETICLES_ID} i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; border-bottom-left-radius: 3px; }
+      #${RETICLES_ID} i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; border-bottom-right-radius: 3px; }
+      @keyframes agyArcSweep {
+        0% { background-position: 180% 0; }
+        100% { background-position: -80% 0; }
+      }
+      .agy-shell[data-agy-thinking="1"] .surface-composer-card {
+        position: relative !important;
+      }
+      .agy-shell[data-agy-thinking="1"] .surface-composer-card::before {
+        content: "" !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 12px !important;
+        right: 12px !important;
+        height: 1.5px !important;
+        border-radius: 999px !important;
+        pointer-events: none !important;
+        z-index: 6 !important;
+        background: linear-gradient(90deg, transparent 0%, rgba(${accentRgb}, 0.20) 24%, rgba(${accentRgb}, 0.92) 48%, #ffffff 52%, rgba(${accentRgb}, 0.92) 56%, rgba(${accentRgb}, 0.20) 76%, transparent 100%) !important;
+        background-size: 220% 100% !important;
+        box-shadow: 0 0 10px rgba(${accentRgb}, 0.65) !important;
+        animation: agyArcSweep 1.75s linear infinite !important;
+      }
       @media (max-height: 640px) {
-        #${CLOCK_ID} { top: 20px; }
+        #${CLOCK_ID} { top: 18px; }
         #${CLOCK_ID} .agy-clk-time { font-size: clamp(36px, 4.4vw, 48px); }
         #${CLOCK_ID} .agy-clk-meta { margin-top: 6px; }
+        #${CLOCK_ID} .agy-clk-telem { margin-top: 5px; font-size: 9px; }
       }
       #${HUD_ID} {
         position: absolute;
@@ -592,6 +662,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       #${HUD_ID}:focus-within {
         opacity: 1 !important;
         border-color: rgba(${accentRgb}, 0.55);
+      }
+      .agy-sheet[data-side-panel-docked="true"] #${HUD_ID}:not(:hover):not(:focus-within) {
+        padding: 3px;
+        opacity: 0.44;
+      }
+      .agy-sheet[data-side-panel-docked="true"] #${HUD_ID}:not(:hover):not(:focus-within) > :not([data-hud="zen"]):not([data-hud="pomo"].agy-hud-on) {
+        display: none;
       }
       #${HUD_ID} button {
         height: 22px;
@@ -1696,15 +1773,82 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  function clearTelemetryTimer() {
+    if (window.__AGY_TELEM_TIMER__) {
+      clearTimeout(window.__AGY_TELEM_TIMER__);
+      clearInterval(window.__AGY_TELEM_TIMER__);
+      window.__AGY_TELEM_TIMER__ = 0;
+    }
+  }
+
   function removeAmbientClock() {
     clearClockTimer();
+    clearTelemetryTimer();
     if (window.__AGY_CLOCK_VIS_AC__) {
       try { window.__AGY_CLOCK_VIS_AC__.abort(); } catch (e) {}
       window.__AGY_CLOCK_VIS_AC__ = null;
     }
     window.__AGY_CLOCK_SIG__ = '';
+    window.__AGY_TELEM_SIG__ = '';
     const c = document.getElementById(CLOCK_ID);
     if (c) c.remove();
+    const rt = document.getElementById(RETICLES_ID);
+    if (rt) rt.remove();
+  }
+
+  function renderTelemetryDom(t) {
+    const el = document.querySelector(`#${CLOCK_ID} .agy-clk-telem`);
+    if (!el || !t) return;
+    const parts = [];
+    if (typeof t.cpuPct === 'number') {
+      const cls = t.cpuPct >= 80 ? ' class="agy-tl-hot"' : (t.cpuPct >= 60 ? ' class="agy-tl-warn"' : '');
+      parts.push(`<span>CPU <b${cls}>${t.cpuPct}%</b></span>`);
+    }
+    if (t.memTotalMb > 0 && t.memUsedMb > 0) {
+      const uGb = (t.memUsedMb / 1024).toFixed(1);
+      const tGb = Math.round(t.memTotalMb / 1024);
+      const pct = t.memUsedMb / t.memTotalMb;
+      const cls = pct >= 0.9 ? ' class="agy-tl-hot"' : (pct >= 0.78 ? ' class="agy-tl-warn"' : '');
+      parts.push(`<span>MEM <b${cls}>${uGb}/${tGb}G</b></span>`);
+    }
+    if (typeof t.batteryPct === 'number') {
+      const cls = (!t.charging && t.batteryPct <= 20) ? ' class="agy-tl-warn"' : (t.charging ? ' class="agy-tl-ok"' : '');
+      const bolt = t.charging ? ' ⚡' : (t.lowPower ? ' ECO' : '');
+      parts.push(`<span>PWR <b${cls}>${t.batteryPct}%${bolt}</b></span>`);
+    }
+    const online = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+    parts.push(`<span class="${online ? 'agy-tl-ok' : 'agy-tl-warn'}">${online ? 'ONLINE' : 'OFFLINE'}</span>`);
+    const html = parts.join('<span class="agy-tl-sep">·</span>');
+    if (window.__AGY_TELEM_SIG__ !== html) {
+      window.__AGY_TELEM_SIG__ = html;
+      el.innerHTML = html;
+    }
+  }
+
+  function fetchTelemetryOnce() {
+    if (document.hidden || !document.getElementById(CLOCK_ID)) return;
+    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+    if (!base) return;
+    const headers = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+    fetch(`${base}/sys_telemetry`, { headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.ok) return;
+        window.__AGY_LAST_TELEM__ = data;
+        renderTelemetryDom(data);
+      })
+      .catch(() => {});
+  }
+
+  function scheduleTelemetryPoll() {
+    clearTelemetryTimer();
+    if (document.hidden || !document.getElementById(CLOCK_ID)) return;
+    window.__AGY_TELEM_TIMER__ = setTimeout(() => {
+      window.__AGY_TELEM_TIMER__ = 0;
+      if (document.hidden || !document.getElementById(CLOCK_ID)) return;
+      fetchTelemetryOnce();
+      scheduleTelemetryPoll();
+    }, 6000);
   }
 
   function renderAmbientClockNow() {
@@ -1760,19 +1904,36 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!mainBody) return;
     if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
     let clk = document.getElementById(CLOCK_ID);
-    if (!clk || clk.parentElement !== mainBody || !clk.querySelector('[data-clk="hh"]')) {
+    let created = false;
+    if (!clk || clk.parentElement !== mainBody || !clk.querySelector('.agy-clk-telem')) {
       if (clk) clk.remove();
       window.__AGY_CLOCK_SIG__ = '';
+      window.__AGY_TELEM_SIG__ = '';
+      created = true;
       clk = document.createElement('div');
       clk.id = CLOCK_ID;
       clk.innerHTML =
         '<div class="agy-clk-time"><span class="agy-clk-num" data-clk="hh"></span><span class="agy-clk-sep">:</span><span class="agy-clk-num" data-clk="mm"></span></div>' +
-        '<div class="agy-clk-meta"><span class="agy-clk-rail"></span><span class="agy-clk-sub"><span class="agy-clk-dot"></span><span data-clk="date"></span><span>·</span><span class="agy-clk-op" data-clk="op"></span></span><span class="agy-clk-rail agy-clk-rail-r"></span></div>';
+        '<div class="agy-clk-meta"><span class="agy-clk-rail"></span><span class="agy-clk-sub"><span class="agy-clk-dot"></span><span data-clk="date"></span><span>·</span><span class="agy-clk-op" data-clk="op"></span></span><span class="agy-clk-rail agy-clk-rail-r"></span></div>' +
+        '<div class="agy-clk-telem"></div>';
       mainBody.appendChild(clk);
     }
+    let rt = document.getElementById(RETICLES_ID);
+    if (!rt || rt.parentElement !== mainBody) {
+      if (rt) rt.remove();
+      rt = document.createElement('div');
+      rt.id = RETICLES_ID;
+      rt.innerHTML = '<i></i><i></i><i></i><i></i>';
+      mainBody.appendChild(rt);
+    }
     renderAmbientClockNow();
-    if (!window.__AGY_CLOCK_TIMER__ && !document.hidden) {
-      scheduleNextClockTick();
+    if (window.__AGY_LAST_TELEM__) renderTelemetryDom(window.__AGY_LAST_TELEM__);
+    if (!document.hidden) {
+      if (!window.__AGY_CLOCK_TIMER__) scheduleNextClockTick();
+      if (created || !window.__AGY_TELEM_TIMER__) {
+        fetchTelemetryOnce();
+        scheduleTelemetryPoll();
+      }
     }
     if (!window.__AGY_CLOCK_VIS_AC__) {
       const ac = new AbortController();
@@ -1780,8 +1941,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           clearClockTimer();
+          clearTelemetryTimer();
         } else if (renderAmbientClockNow()) {
           scheduleNextClockTick();
+          fetchTelemetryOnce();
+          scheduleTelemetryPoll();
         }
       }, { signal: ac.signal });
     }
@@ -2940,10 +3104,57 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     updateMicroHud(created);
   }
 
+  function playStarkChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctxA = new AC();
+      if (ctxA.state === 'suspended') {
+        try { ctxA.close(); } catch (e) {}
+        return;
+      }
+      const nowA = ctxA.currentTime;
+      const tone = (f0, f1, delay, dur, vol) => {
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0, nowA + delay);
+        if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, nowA + delay + dur);
+        gain.gain.setValueAtTime(0.0001, nowA + delay);
+        gain.gain.linearRampToValueAtTime(vol, nowA + delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, nowA + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(nowA + delay);
+        osc.stop(nowA + delay + dur + 0.02);
+      };
+      tone(587.33, 587.33, 0, 0.14, 0.011);
+      tone(880.0, 932.33, 0.09, 0.22, 0.013);
+      setTimeout(() => { try { ctxA.close(); } catch (e) {} }, 420);
+    } catch (e) {}
+  }
+
+  function syncThinkingFeedback(shell, st) {
+    const thinking = shell.dataset.agyThinking === '1';
+    const now = Date.now();
+    if (thinking) {
+      if (!window.__AGY_THINK_START__) window.__AGY_THINK_START__ = now;
+    } else if (window.__AGY_THINK_START__) {
+      const dur = now - window.__AGY_THINK_START__;
+      window.__AGY_THINK_START__ = 0;
+      const lastChime = window.__AGY_LAST_CHIME_TS__ || 0;
+      if (dur >= 5000 && (now - lastChime) >= 5000 && st.bootSfx && !st.taskVoiceEnabled) {
+        window.__AGY_LAST_CHIME_TS__ = now;
+        playStarkChime();
+      }
+    }
+  }
+
   function syncAll() {
     const shell = findActiveShell();
     const st = getState();
     if (!shell) return;
+    syncThinkingFeedback(shell, st);
     const mainBody = getMainBody(shell);
     const now = Date.now();
     const curPath = location.pathname;

@@ -1190,7 +1190,7 @@ fn handle_connection(
     let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
     let pathname = percent_decode(raw_path, false);
 
-    let is_protected = (method == "GET" && pathname == "/user_media_list")
+    let is_protected = (method == "GET" && (pathname == "/user_media_list" || pathname == "/sys_telemetry"))
         || (method == "POST"
             && (pathname == "/upload"
                 || pathname == "/delete_media"
@@ -1227,6 +1227,24 @@ fn handle_connection(
             &mut stream,
             "200 OK",
             &json!({ "ok": true, "lowPower": crate::sys::is_low_power_mode() }),
+            &cors,
+        );
+    }
+
+    if method == "GET" && pathname == "/sys_telemetry" {
+        let t = crate::sys::system_telemetry();
+        return send_json(
+            &mut stream,
+            "200 OK",
+            &json!({
+                "ok": true,
+                "cpuPct": t.cpu_pct,
+                "memUsedMb": t.mem_used_mb,
+                "memTotalMb": t.mem_total_mb,
+                "batteryPct": t.battery_pct,
+                "charging": t.charging,
+                "lowPower": t.low_power
+            }),
             &cors,
         );
     }

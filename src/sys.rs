@@ -10,6 +10,16 @@ pub struct MemoryStats {
     pub private_kb: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct SystemTelemetry {
+    pub cpu_pct: Option<u8>,
+    pub mem_used_mb: u64,
+    pub mem_total_mb: u64,
+    pub battery_pct: Option<u8>,
+    pub charging: bool,
+    pub low_power: bool,
+}
+
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 static WAKE_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 
@@ -292,6 +302,197 @@ pub fn is_low_power_mode() -> bool {
     false
 }
 
+#[cfg(target_os = "macos")]
+fn cached_battery_info() -> (Option<u8>, bool) {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    static BATT_CACHE: OnceLock<Mutex<Option<(Instant, Option<u8>, bool)>>> = OnceLock::new();
+    let lock = BATT_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, pct, chg)) = *guard {
+            if at.elapsed() < Duration::from_secs(20) {
+                return (pct, chg);
+            }
+        }
+    }
+    let parsed = Command::new("/usr/bin/pmset")
+        .args(["-g", "batt"])
+        .output()
+        .ok()
+        .map(|out| {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let mut pct: Option<u8> = None;
+            let mut charging = text.contains("'AC Power'");
+            for line in text.lines() {
+                if let Some(pos) = line.find('%') {
+                    let prefix = &line[..pos];
+                    let digits: String = prefix
+                        .chars()
+                        .rev()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect::<String>()
+                        .chars()
+                        .rev()
+                        .collect();
+                    if let Ok(v) = digits.parse::<u8>() {
+                        pct = Some(v.min(100));
+                    }
+                    let low = line.to_ascii_lowercase();
+                    if low.contains("discharging") {
+                        charging = false;
+                    } else if low.contains("charging") || low.contains("charged") || low.contains("finishing charge") {
+                        charging = true;
+                    }
+                    break;
+                }
+            }
+            (pct, charging)
+        })
+        .unwrap_or((None, false));
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), parsed.0, parsed.1));
+    }
+    parsed
+}
+
+#[cfg(target_os = "macos")]
+pub fn system_telemetry() -> SystemTelemetry {
+    use std::sync::Mutex;
+
+    const HOST_CPU_LOAD_INFO: i32 = 3;
+    const HOST_CPU_LOAD_INFO_COUNT: u32 = 4;
+    const HOST_VM_INFO64: i32 = 4;
+    const HOST_VM_INFO64_COUNT: u32 = 38;
+
+    extern "C" {
+        fn mach_host_self() -> u32;
+        fn host_page_size(host: u32, page_size: *mut usize) -> i32;
+        fn host_statistics(host: u32, flavor: i32, info: *mut u32, count: *mut u32) -> i32;
+        fn host_statistics64(host: u32, flavor: i32, info: *mut u32, count: *mut u32) -> i32;
+        fn sysctlbyname(
+            name: *const u8,
+            oldp: *mut std::ffi::c_void,
+            oldlenp: *mut usize,
+            newp: *const std::ffi::c_void,
+            newlen: usize,
+        ) -> i32;
+        fn getloadavg(loadavg: *mut f64, nelem: i32) -> i32;
+    }
+
+    static HOST_PORT: OnceLock<u32> = OnceLock::new();
+    static MEM_TOTAL_MB: OnceLock<u64> = OnceLock::new();
+    static NCPU: OnceLock<u32> = OnceLock::new();
+    static PREV_CPU: OnceLock<Mutex<Option<[u32; 4]>>> = OnceLock::new();
+
+    let host = *HOST_PORT.get_or_init(|| unsafe { mach_host_self() });
+
+    let mem_total_mb = *MEM_TOTAL_MB.get_or_init(|| {
+        let mut bytes: u64 = 0;
+        let mut sz = std::mem::size_of::<u64>();
+        let ok = unsafe {
+            sysctlbyname(
+                b"hw.memsize\0".as_ptr(),
+                (&mut bytes as *mut u64).cast(),
+                &mut sz,
+                std::ptr::null(),
+                0,
+            )
+        };
+        if ok == 0 {
+            bytes / (1024 * 1024)
+        } else {
+            0
+        }
+    });
+
+    let ncpu = *NCPU.get_or_init(|| {
+        let mut c: u32 = 1;
+        let mut sz = std::mem::size_of::<u32>();
+        let ok = unsafe {
+            sysctlbyname(
+                b"hw.ncpu\0".as_ptr(),
+                (&mut c as *mut u32).cast(),
+                &mut sz,
+                std::ptr::null(),
+                0,
+            )
+        };
+        if ok == 0 && c > 0 { c } else { 1 }
+    });
+
+    // Real-time CPU % from Mach host_statistics delta (falls back to 1-min loadavg on very first sample)
+    let mut cpu_ticks = [0u32; 4];
+    let mut cpu_cnt = HOST_CPU_LOAD_INFO_COUNT;
+    let cpu_pct = if unsafe { host_statistics(host, HOST_CPU_LOAD_INFO, cpu_ticks.as_mut_ptr(), &mut cpu_cnt) } == 0 {
+        let lock = PREV_CPU.get_or_init(|| Mutex::new(None));
+        let prev = lock.lock().ok().and_then(|mut g| g.replace(cpu_ticks));
+        if let Some(p) = prev {
+            let du = cpu_ticks[0].wrapping_sub(p[0]) as u64;
+            let ds = cpu_ticks[1].wrapping_sub(p[1]) as u64;
+            let di = cpu_ticks[2].wrapping_sub(p[2]) as u64;
+            let dn = cpu_ticks[3].wrapping_sub(p[3]) as u64;
+            let total = du + ds + di + dn;
+            if total > 0 {
+                Some((((du + ds + dn) * 100) / total).min(100) as u8)
+            } else {
+                Some(0)
+            }
+        } else {
+            let mut avg = [0.0f64; 1];
+            if unsafe { getloadavg(avg.as_mut_ptr(), 1) } == 1 {
+                Some(((avg[0] / (ncpu as f64)) * 100.0).round().clamp(0.0, 100.0) as u8)
+            } else {
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    // Exact Activity Monitor "Memory Used" = (internal - purgeable) + wired + compressor
+    let mut page_size: usize = 16384;
+    unsafe {
+        let _ = host_page_size(host, &mut page_size);
+    }
+    let mut vm_raw = [0u32; HOST_VM_INFO64_COUNT as usize];
+    let mut vm_cnt = HOST_VM_INFO64_COUNT;
+    let mem_used_mb = if unsafe { host_statistics64(host, HOST_VM_INFO64, vm_raw.as_mut_ptr(), &mut vm_cnt) } == 0 {
+        let wired = vm_raw[3] as u64;
+        let purgeable = vm_raw[22] as u64;
+        let compressor = vm_raw[32] as u64;
+        let internal = vm_raw[35] as u64;
+        let used_pages = internal.saturating_sub(purgeable) + wired + compressor;
+        (used_pages * (page_size as u64)) / (1024 * 1024)
+    } else {
+        0
+    };
+
+    let (battery_pct, charging) = cached_battery_info();
+    let low_power = is_low_power_mode();
+
+    SystemTelemetry {
+        cpu_pct,
+        mem_used_mb,
+        mem_total_mb,
+        battery_pct,
+        charging,
+        low_power,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn system_telemetry() -> SystemTelemetry {
+    SystemTelemetry {
+        cpu_pct: None,
+        mem_used_mb: 0,
+        mem_total_mb: 0,
+        battery_pct: None,
+        charging: false,
+        low_power: is_low_power_mode(),
+    }
+}
+
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {
@@ -344,6 +545,13 @@ mod tests {
         assert!(!is_pid_alive(0));
         let mem = process_memory_stats(pid).expect("memory stats for current process");
         assert!(mem.working_set_kb > 0);
+        #[cfg(target_os = "macos")]
+        {
+            let t = system_telemetry();
+            assert!(t.mem_total_mb > 0);
+            assert!(t.mem_used_mb > 0);
+            assert!(t.mem_used_mb <= t.mem_total_mb);
+        }
         trim_working_set();
 
         #[cfg(unix)]
