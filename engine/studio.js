@@ -1069,8 +1069,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile" title="Hiển thị đồng hồ mảnh kiểu macOS Lock Screen trên màn hình New Conversation">
-                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ambient Zen Clock</div><div style="font-size: 10.5px; color: #94a3b8;">Đồng hồ tối giản trang New Chat (tự ẩn khi nhắn)</div></div>
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ambient Zen Clock</div><div style="font-size: 10.5px; color: #94a3b8;">Đồng hồ + Telemetry Inspector (bấm pill để soi RAM)</div></div>
                 <input id="agy-clock-toggle" type="checkbox" ${st.ambientClock ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Hiệu ứng chiều sâu 120Hz nhẹ theo con trỏ chuột trên màn hình Home (tự ngắt khi vào chat)">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Home Parallax (120Hz)</div><div style="font-size: 10.5px; color: #94a3b8;">Chiều sâu nền &amp; khung ngắm GPU (chỉ trang Home)</div></div>
+                <input id="agy-parallax-toggle" type="checkbox" ${st.homeParallax ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile" title="Tự dịu nền tối và giảm nhẹ tốc độ video khi đang gõ prompt">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Auto-Calm khi gõ</div><div style="font-size: 10.5px; color: #94a3b8;">Hãm nhẹ video &amp; dịu tối lúc nhập prompt</div></div>
@@ -1097,7 +1101,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-thinking-toggle" type="checkbox" ${st.thinkingGlow ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
-                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Dịu mắt đêm (22h–6h)</div><div style="font-size: 10.5px; color: #94a3b8;">Tự +8% Dim &amp; -10% bão hòa sau 22:00</div></div>
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự dịu Sáng / Tối / Đêm</div><div style="font-size: 10.5px; color: #94a3b8;">19h: +5% Dim · 22h–6h: +10% Dim &amp; tông ấm dịu mắt</div></div>
                 <input id="agy-nightdim-toggle" type="checkbox" ${st.nightDim ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
@@ -1109,7 +1113,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-zebra-toggle" type="checkbox" ${st.zebraTables ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
-                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tạm dừng khi mất focus</div><div style="font-size: 10.5px; color: #94a3b8;">Dừng video sau 1.5s khi chuyển app khác</div></div>
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tạm dừng &amp; Ngủ đông khi ẩn</div><div style="font-size: 10.5px; color: #94a3b8;">Dừng sau 1.5s · Giải phóng Decoder GPU sau 90s ẩn</div></div>
                 <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
@@ -1715,6 +1719,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (clockToggle) {
       clockToggle.addEventListener('change', (e) => {
         applyTheme({ ambientClock: e.target.checked });
+      });
+    }
+    const parallaxToggle = container.querySelector('#agy-parallax-toggle');
+    if (parallaxToggle) {
+      parallaxToggle.addEventListener('change', (e) => {
+        applyTheme({ homeParallax: e.target.checked });
       });
     }
     const microHudToggle = container.querySelector('#agy-microhud-toggle');
@@ -2411,7 +2421,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2487,6 +2497,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         autoCalm: true,
         uiCraft: true,
         ambientClock: true,
+        homeParallax: true,
         microHud: true,
         ambientSound: 'off',
         ambientVol: 28,

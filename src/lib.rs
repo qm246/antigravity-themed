@@ -6,6 +6,7 @@ pub mod installer;
 pub mod md5;
 pub mod media;
 pub mod paths;
+pub mod sketch;
 pub mod sys;
 pub mod ws;
 

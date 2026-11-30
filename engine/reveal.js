@@ -441,6 +441,57 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     return strokes;
   }
 
+  function decodeAgysBinary(buf) {
+    if (!buf || buf.byteLength < 6) return null;
+    const u8 = new Uint8Array(buf);
+    if (u8[0] !== 65 || u8[1] !== 71 || u8[2] !== 89 || u8[3] !== 83) return null; // "AGYS"
+    const dv = new DataView(buf);
+    const count = dv.getUint16(4, true);
+    let off = 6;
+    const strokes = [];
+    for (let i = 0; i < count; i++) {
+      if (off + 3 > buf.byteLength) return null;
+      const wByte = dv.getUint8(off);
+      const nv = dv.getUint16(off + 1, true);
+      off += 3;
+      const byteLen = nv * 4;
+      if (off + byteLen > buf.byteLength) return null;
+      const pts = new Float32Array(nv * 2);
+      for (let k = 0; k < nv; k++) {
+        pts[k * 2] = dv.getUint16(off, true) / 65535;
+        pts[k * 2 + 1] = dv.getUint16(off + 2, true) / 65535;
+        off += 4;
+      }
+      pts.w = Math.max(0.18, Math.min(1, wByte / 255));
+      strokes.push(pts);
+    }
+    return strokes.length >= 16 ? strokes : null;
+  }
+
+  async function fetchRustContours(rawSrc, viewAspect, objPosStr) {
+    const base = window.__AGY_MEDIA_BASE_URL__
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!base || !rawSrc) return null;
+    let rel = String(rawSrc).trim();
+    if (rel.startsWith(base + '/')) rel = rel.slice(base.length + 1);
+    const cleanRel = rel.split('?')[0].replace(/^\/+/, '');
+    if (!/^(?:user_media|assets)\//i.test(cleanRel)) return null;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, 420) : 0;
+    try {
+      const url = `${base}/sketch_contours?src=${encodeURIComponent(cleanRel)}&aspect=${viewAspect.toFixed(2)}&pos=${encodeURIComponent(objPosStr || '50% 50%')}`;
+      const resp = await fetch(url, ac ? { signal: ac.signal } : undefined);
+      if (!resp.ok) return null;
+      const ab = await resp.arrayBuffer();
+      return decodeAgysBinary(ab);
+    } catch (e) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function createBloomSeeds() {
     const baseRegions = [
       [54, 42], [26, 28], [74, 66], [24, 72],
@@ -520,188 +571,216 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       return;
     }
 
-    // Pick live frame or static image for contour extraction with exact cover-crop matching
+    // Paint dark canvas base immediately so async Rust contour fetch has zero flash
+    ctx.fillStyle = '#06080e';
+    ctx.fillRect(0, 0, cw, ch);
+
     const activeMedia = (isVideoMode && videoEl && videoEl.readyState >= 2)
       ? videoEl
       : (imgEl && imgEl.complete && imgEl.naturalWidth > 0 ? imgEl : null);
-    const objPos = activeMedia ? (getComputedStyle(activeMedia).objectPosition || '50% 50%') : '50% 50%';
-    let strokes = activeMedia ? extractStrokesJS(activeMedia, rect.width || window.innerWidth, rect.height || window.innerHeight, objPos, 1380) : extractStrokesJS({});
-    const seeds = createBloomSeeds();
+    const objPos = activeMedia ? (getComputedStyle(activeMedia).objectPosition || '50% 50%') : (st.bgPos && st.bgPos !== 'auto' ? st.bgPos : '50% 50%');
+    const viewW = rect.width || window.innerWidth;
+    const viewH = rect.height || window.innerHeight;
+    const viewAspect = Math.max(0.4, Math.min(3.5, viewW / Math.max(1, viewH)));
+    const rawSrc = isVideoMode
+      ? (videoEl ? (videoEl.getAttribute('data-src') || videoEl.currentSrc || '') : '')
+      : (imgEl ? (imgEl.getAttribute('data-src') || imgEl.currentSrc || '') : '');
+    const myGen = (window.__AGY_REVEAL_GEN__ = (window.__AGY_REVEAL_GEN__ || 0) + 1);
 
-    let cacheCanvas = document.createElement('canvas');
-    cacheCanvas.width = cw;
-    cacheCanvas.height = ch;
-    let cacheCtx = cacheCanvas.getContext('2d');
-    if (cacheCtx) {
-      cacheCtx.fillStyle = '#06080e';
-      cacheCtx.fillRect(0, 0, cw, ch);
-      cacheCtx.lineCap = 'round';
-      cacheCtx.lineJoin = 'round';
-    }
-    let drawnSettled = 0;
-    let fullCacheReady = false;
+    function startRevealAnimation(initialStrokes) {
+      if (myGen !== window.__AGY_REVEAL_GEN__ || !canvas.isConnected) return;
+      let strokes = initialStrokes;
+      const seeds = createBloomSeeds();
 
-    window.__AGY_REVEAL_CLEANUP__ = () => {
-      strokes = null;
-      if (cacheCanvas) {
-        cacheCanvas.width = 0;
-        cacheCanvas.height = 0;
-        cacheCanvas = null;
-        cacheCtx = null;
+      let cacheCanvas = document.createElement('canvas');
+      cacheCanvas.width = cw;
+      cacheCanvas.height = ch;
+      let cacheCtx = cacheCanvas.getContext('2d');
+      if (cacheCtx) {
+        cacheCtx.fillStyle = '#06080e';
+        cacheCtx.fillRect(0, 0, cw, ch);
+        cacheCtx.lineCap = 'round';
+        cacheCtx.lineJoin = 'round';
       }
-      if (canvas) {
-        canvas.width = 0;
-        canvas.height = 0;
-        canvas.style.display = 'none';
-      }
-    };
+      let drawnSettled = 0;
+      let fullCacheReady = false;
 
-    mediaWrap.style.webkitMaskImage = 'none';
-    mediaWrap.style.maskImage = 'none';
-    if (isVideoMode && videoEl && videoEl.paused && videoEl.src && !st.videoPaused && !document.hidden) {
-      videoEl.play().catch(() => {});
-    }
-
-    const sketchDur = 2100;
-    const bloomDur = 2150;
-    const start = performance.now();
-
-    function strokeOnePath(targetCtx, pts, wFactor, isFresh) {
-      if (!pts || pts.length < 4) return;
-      const vertCount = pts.length >> 1;
-      const alpha = isFresh ? 0.96 : (0.48 + 0.40 * wFactor);
-      targetCtx.strokeStyle = isFresh ? `rgba(255, 255, 255, ${alpha})` : `rgba(232, 239, 252, ${alpha.toFixed(2)})`;
-      targetCtx.lineWidth = (0.64 + 0.78 * wFactor) * dpr;
-      targetCtx.beginPath();
-      targetCtx.moveTo(pts[0] * cw, pts[1] * ch);
-      if (vertCount === 2) {
-        targetCtx.lineTo(pts[2] * cw, pts[3] * ch);
-      } else {
-        for (let k = 1; k < vertCount - 1; k++) {
-          const xk = pts[k * 2] * cw;
-          const yk = pts[k * 2 + 1] * ch;
-          const mx = (xk + pts[k * 2 + 2] * cw) * 0.5;
-          const my = (yk + pts[k * 2 + 3] * ch) * 0.5;
-          targetCtx.quadraticCurveTo(xk, yk, mx, my);
+      window.__AGY_REVEAL_CLEANUP__ = () => {
+        window.__AGY_REVEAL_GEN__ = (window.__AGY_REVEAL_GEN__ || 0) + 1;
+        strokes = null;
+        if (cacheCanvas) {
+          cacheCanvas.width = 0;
+          cacheCanvas.height = 0;
+          cacheCanvas = null;
+          cacheCtx = null;
         }
-        const lastOff = (vertCount - 1) * 2;
-        targetCtx.lineTo(pts[lastOff] * cw, pts[lastOff + 1] * ch);
-      }
-      targetCtx.stroke();
-    }
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+          canvas.style.display = 'none';
+        }
+      };
 
-    function drawStrokesProgress(p) {
-      const total = strokes ? strokes.length : 0;
-      const count = p >= 1 ? total : Math.max(1, Math.floor(total * p));
-      if (cacheCtx && cacheCanvas) {
-        if (p >= 1) {
-          if (!fullCacheReady && strokes) {
-            for (let i = drawnSettled; i < total; i++) {
-              const pts = strokes[i];
-              const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
-              strokeOnePath(cacheCtx, pts, wFactor, false);
+      mediaWrap.style.webkitMaskImage = 'none';
+      mediaWrap.style.maskImage = 'none';
+      if (isVideoMode && videoEl && videoEl.paused && videoEl.src && !st.videoPaused && !document.hidden) {
+        videoEl.play().catch(() => {});
+      }
+
+      const sketchDur = 2100;
+      const bloomDur = 2150;
+      const start = performance.now();
+
+      function strokeOnePath(targetCtx, pts, wFactor, isFresh) {
+        if (!pts || pts.length < 4) return;
+        const vertCount = pts.length >> 1;
+        const alpha = isFresh ? 0.96 : (0.48 + 0.40 * wFactor);
+        targetCtx.strokeStyle = isFresh ? `rgba(255, 255, 255, ${alpha})` : `rgba(232, 239, 252, ${alpha.toFixed(2)})`;
+        targetCtx.lineWidth = (0.64 + 0.78 * wFactor) * dpr;
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[0] * cw, pts[1] * ch);
+        if (vertCount === 2) {
+          targetCtx.lineTo(pts[2] * cw, pts[3] * ch);
+        } else {
+          for (let k = 1; k < vertCount - 1; k++) {
+            const xk = pts[k * 2] * cw;
+            const yk = pts[k * 2 + 1] * ch;
+            const mx = (xk + pts[k * 2 + 2] * cw) * 0.5;
+            const my = (yk + pts[k * 2 + 3] * ch) * 0.5;
+            targetCtx.quadraticCurveTo(xk, yk, mx, my);
+          }
+          const lastOff = (vertCount - 1) * 2;
+          targetCtx.lineTo(pts[lastOff] * cw, pts[lastOff + 1] * ch);
+        }
+        targetCtx.stroke();
+      }
+
+      function drawStrokesProgress(p) {
+        const total = strokes ? strokes.length : 0;
+        const count = p >= 1 ? total : Math.max(1, Math.floor(total * p));
+        if (cacheCtx && cacheCanvas) {
+          if (p >= 1) {
+            if (!fullCacheReady && strokes) {
+              for (let i = drawnSettled; i < total; i++) {
+                const pts = strokes[i];
+                const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
+                strokeOnePath(cacheCtx, pts, wFactor, false);
+              }
+              drawnSettled = total;
+              fullCacheReady = true;
             }
-            drawnSettled = total;
-            fullCacheReady = true;
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.drawImage(cacheCanvas, 0, 0);
+            return;
+          }
+          if (!strokes) return;
+          const settleLimit = Math.max(0, count - 18);
+          while (drawnSettled < settleLimit) {
+            const pts = strokes[drawnSettled];
+            const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
+            strokeOnePath(cacheCtx, pts, wFactor, false);
+            drawnSettled++;
           }
           ctx.clearRect(0, 0, cw, ch);
           ctx.drawImage(cacheCanvas, 0, 0);
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (let i = drawnSettled; i < count; i++) {
+            const pts = strokes[i];
+            const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
+            strokeOnePath(ctx, pts, wFactor, true);
+          }
+          ctx.restore();
           return;
         }
-        if (!strokes) return;
-        const settleLimit = Math.max(0, count - 18);
-        while (drawnSettled < settleLimit) {
-          const pts = strokes[drawnSettled];
-          const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
-          strokeOnePath(cacheCtx, pts, wFactor, false);
-          drawnSettled++;
-        }
+
         ctx.clearRect(0, 0, cw, ch);
-        ctx.drawImage(cacheCanvas, 0, 0);
+        ctx.fillStyle = '#06080e';
+        ctx.fillRect(0, 0, cw, ch);
+        if (!strokes) return;
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        for (let i = drawnSettled; i < count; i++) {
+        for (let i = 0; i < count; i++) {
           const pts = strokes[i];
           const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
-          strokeOnePath(ctx, pts, wFactor, true);
+          strokeOnePath(ctx, pts, wFactor, i > count - 18);
         }
         ctx.restore();
-        return;
       }
 
-      ctx.clearRect(0, 0, cw, ch);
-      ctx.fillStyle = '#06080e';
-      ctx.fillRect(0, 0, cw, ch);
-      if (!strokes) return;
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (let i = 0; i < count; i++) {
-        const pts = strokes[i];
-        const wFactor = (pts && typeof pts.w === 'number') ? pts.w : 0.6;
-        strokeOnePath(ctx, pts, wFactor, i > count - 18);
-      }
-      ctx.restore();
-    }
-
-    function applySeedBloom(bp) {
-      const diag = Math.hypot(cw, ch);
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < seeds.length; i++) {
-        const sd = seeds[i];
-        const raw = (bp - sd.delay) / (1 - sd.delay);
-        if (raw <= 0) continue;
-        const lp = Math.min(1, raw * sd.speed);
-        const eased = lp < 0.5 ? 2 * lp * lp : 1 - Math.pow(-2 * lp + 2, 2) / 2;
-        const rad = eased * diag * 0.46;
-        const cx = (sd.x / 100) * cw;
-        const cy = (sd.y / 100) * ch;
-        const g = ctx.createRadialGradient(cx, cy, Math.max(0, rad * 0.45), cx, cy, Math.max(1, rad));
-        g.addColorStop(0, 'rgba(0,0,0,1)');
-        g.addColorStop(0.7, 'rgba(0,0,0,0.85)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    drawStrokesProgress(0.01);
-
-    function step(now) {
-      const elapsed = now - start;
-      if (elapsed <= sketchDur) {
-        drawStrokesProgress(Math.min(1, elapsed / sketchDur));
-      } else {
-        const bp = Math.min(1, (elapsed - sketchDur) / bloomDur);
-        drawStrokesProgress(1);
-        if (fullCacheReady) strokes = null;
-        applySeedBloom(bp);
-      }
-      if (elapsed < sketchDur + bloomDur) {
-        window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
-      } else {
-        window.__AGY_REVEAL_RAF__ = null;
-        document.querySelectorAll('.agy-shell.agy-revealing').forEach((el) => el.classList.remove('agy-revealing'));
-        if (document.documentElement.dataset.agyStageHold || (shell && shell.dataset.agyStageHold)) releaseStage(false);
-        if (typeof window.__AGY_REVEAL_CLEANUP__ === 'function') {
-          try { window.__AGY_REVEAL_CLEANUP__(); } catch (e) {}
-          window.__AGY_REVEAL_CLEANUP__ = null;
+      function applySeedBloom(bp) {
+        const diag = Math.hypot(cw, ch);
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < seeds.length; i++) {
+          const sd = seeds[i];
+          const raw = (bp - sd.delay) / (1 - sd.delay);
+          if (raw <= 0) continue;
+          const lp = Math.min(1, raw * sd.speed);
+          const eased = lp < 0.5 ? 2 * lp * lp : 1 - Math.pow(-2 * lp + 2, 2) / 2;
+          const rad = eased * diag * 0.46;
+          const cx = (sd.x / 100) * cw;
+          const cy = (sd.y / 100) * ch;
+          const g = ctx.createRadialGradient(cx, cy, Math.max(0, rad * 0.45), cx, cy, Math.max(1, rad));
+          g.addColorStop(0, 'rgba(0,0,0,1)');
+          g.addColorStop(0.7, 'rgba(0,0,0,0.85)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.fill();
         }
-        mediaWrap.style.webkitMaskImage = 'none';
-        mediaWrap.style.maskImage = 'none';
-        layer.style.background = 'transparent';
-        if (!isVideoMode || !videoEl || !videoEl.getAttribute('data-src')) {
-          layer.classList.add('agy-bg-hidden');
+        ctx.restore();
+      }
+
+      drawStrokesProgress(0.01);
+
+      function step(now) {
+        const elapsed = now - start;
+        if (elapsed <= sketchDur) {
+          drawStrokesProgress(Math.min(1, elapsed / sketchDur));
+        } else {
+          const bp = Math.min(1, (elapsed - sketchDur) / bloomDur);
+          drawStrokesProgress(1);
+          if (fullCacheReady) strokes = null;
+          applySeedBloom(bp);
+        }
+        if (elapsed < sketchDur + bloomDur) {
+          window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
+        } else {
+          window.__AGY_REVEAL_RAF__ = null;
+          document.querySelectorAll('.agy-shell.agy-revealing').forEach((el) => el.classList.remove('agy-revealing'));
+          if (document.documentElement.dataset.agyStageHold || (shell && shell.dataset.agyStageHold)) releaseStage(false);
+          if (typeof window.__AGY_REVEAL_CLEANUP__ === 'function') {
+            try { window.__AGY_REVEAL_CLEANUP__(); } catch (e) {}
+            window.__AGY_REVEAL_CLEANUP__ = null;
+          }
+          mediaWrap.style.webkitMaskImage = 'none';
+          mediaWrap.style.maskImage = 'none';
+          layer.style.background = 'transparent';
+          if (!isVideoMode || !videoEl || !videoEl.getAttribute('data-src')) {
+            layer.classList.add('agy-bg-hidden');
+          }
         }
       }
+
+      window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
     }
 
-    window.__AGY_REVEAL_RAF__ = requestAnimationFrame(step);
+    // Prefer Rust pre-computed AGYS binary contours (0 main-thread Sobel stall); fall back to JS cleanly if unavailable
+    fetchRustContours(rawSrc, viewAspect, objPos).then((rustStrokes) => {
+      if (myGen !== window.__AGY_REVEAL_GEN__) return;
+      if (rustStrokes && rustStrokes.length >= 16) {
+        window.__AGY_LAST_SKETCH_SRC__ = 'rust';
+        startRevealAnimation(rustStrokes);
+      } else {
+        window.__AGY_LAST_SKETCH_SRC__ = 'js';
+        const fallback = activeMedia ? extractStrokesJS(activeMedia, viewW, viewH, objPos, 1380) : extractStrokesJS({});
+        startRevealAnimation(fallback);
+      }
+    });
   }
   return triggerSketchBloomReveal(instant);
 };

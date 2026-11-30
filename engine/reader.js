@@ -23,6 +23,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const EDGE_BOT_ID = 'agy-edge-bot';
   const CLOCK_ID = 'agy-ambient-clock';
   const RETICLES_ID = 'agy-home-reticles';
+  const INSPECTOR_ID = 'agy-sys-inspector';
   const HUD_ID = 'agy-micro-hud';
   const LB_ID = 'agy-img-lightbox';
   const FINDER_ID = 'agy-chat-finder';
@@ -30,12 +31,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
   const POMO_STORE_KEY = 'agy_pomo_v1';
 
-  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__'].forEach((k) => {
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__', '__AGY_INSP_AC__', '__AGY_PARALLAX_AC__'].forEach((k) => {
     if (window[k]) {
       try { window[k].abort(); } catch (e) {}
       window[k] = null;
     }
   });
+  if (window.__AGY_PARALLAX_RAF__) {
+    cancelAnimationFrame(window.__AGY_PARALLAX_RAF__);
+    window.__AGY_PARALLAX_RAF__ = 0;
+  }
   ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__'].forEach((k) => {
     if (window[k]) {
       clearTimeout(window[k]);
@@ -61,7 +66,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -103,7 +108,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v17:${accent}:${craftOn ? 1 : 0}`;
+    const styleKey = `v18:${accent}:${craftOn ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -444,8 +449,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         font-variant-numeric: tabular-nums;
         color: rgba(226, 232, 240, 0.78);
         text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
-        transition: border-color 0.45s ease;
+        pointer-events: auto !important;
+        cursor: pointer !important;
+        transition: border-color 0.24s ease, background 0.2s ease, transform 0.18s ease;
         animation: agyTelemPop 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.20s both;
+      }
+      #${CLOCK_ID} .agy-clk-telem:hover,
+      #${CLOCK_ID} .agy-clk-telem[data-insp-open="1"] {
+        background: rgba(9, 14, 24, 0.78);
+        border-color: rgba(var(--agy-react-rgb, ${accentRgb}), 0.56);
+        color: #f8fafc;
       }
       #${CLOCK_ID} .agy-clk-telem:empty { display: none; }
       #${CLOCK_ID} .agy-clk-telem b { font-weight: 600; color: #f8fafc; }
@@ -453,6 +466,62 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       #${CLOCK_ID} .agy-clk-telem .agy-tl-ok { color: rgb(var(--agy-react-rgb, ${accentRgb})); transition: color 0.45s ease; }
       #${CLOCK_ID} .agy-clk-telem .agy-tl-warn { color: #fbbf24; }
       #${CLOCK_ID} .agy-clk-telem .agy-tl-hot { color: #fb7185; }
+      #${INSPECTOR_ID} {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(372px, calc(100% - 32px));
+        z-index: 38;
+        border-radius: 13px;
+        background: rgba(7, 10, 18, 0.96);
+        border: 1px solid rgba(var(--agy-react-rgb, ${accentRgb}), 0.34);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 60px rgba(0, 0, 0, 0.86), 0 0 22px rgba(var(--agy-react-rgb, ${accentRgb}), 0.14);
+        color: #e2e8f0;
+        font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        overflow: hidden;
+        animation: agyTelemPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #${INSPECTOR_ID} .agy-insp-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        background: rgba(12, 16, 28, 0.78);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      #${INSPECTOR_ID} .agy-insp-bar-track {
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+      #${INSPECTOR_ID} .agy-insp-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: rgb(var(--agy-react-rgb, ${accentRgb}));
+        transition: width 0.25s ease;
+      }
+      #${INSPECTOR_ID} .agy-insp-btn {
+        padding: 4px 10px;
+        border-radius: 7px;
+        border: 1px solid rgba(var(--agy-react-rgb, ${accentRgb}), 0.38);
+        background: rgba(var(--agy-react-rgb, ${accentRgb}), 0.14);
+        color: #f8fafc;
+        font-family: inherit;
+        font-size: 10.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      #${INSPECTOR_ID} .agy-insp-btn:hover {
+        background: rgba(var(--agy-react-rgb, ${accentRgb}), 0.26);
+        border-color: rgb(var(--agy-react-rgb, ${accentRgb}));
+      }
+      #${INSPECTOR_ID} .agy-insp-btn:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
       #${CLOCK_ID} .agy-clk-pomo {
         margin-top: 8px;
         padding: 3px 11px;
@@ -1669,7 +1738,279 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  function closeSystemInspector() {
+    if (window.__AGY_INSP_AC__) {
+      try { window.__AGY_INSP_AC__.abort(); } catch (e) {}
+      window.__AGY_INSP_AC__ = null;
+    }
+    const old = document.getElementById(INSPECTOR_ID);
+    if (old) old.remove();
+    const pill = document.querySelector(`#${CLOCK_ID} .agy-clk-telem`);
+    if (pill) delete pill.dataset.inspOpen;
+  }
+
+  function unbindHomeParallax() {
+    if (window.__AGY_PARALLAX_AC__) {
+      try { window.__AGY_PARALLAX_AC__.abort(); } catch (e) {}
+      window.__AGY_PARALLAX_AC__ = null;
+    }
+    if (window.__AGY_PARALLAX_RAF__) {
+      cancelAnimationFrame(window.__AGY_PARALLAX_RAF__);
+      window.__AGY_PARALLAX_RAF__ = 0;
+    }
+    const mw = document.getElementById('agy-live-media-wrap');
+    if (mw && mw.style.transform) mw.style.transform = '';
+    const rt = document.getElementById(RETICLES_ID);
+    if (rt && rt.style.transform) rt.style.transform = '';
+  }
+
+  function syncHomeParallax(onHome, st) {
+    const active = Boolean(onHome && st && st.homeParallax && st.wpEnabled && !st.focusMode && !document.hidden);
+    if (!active) {
+      unbindHomeParallax();
+      return;
+    }
+    if (window.__AGY_PARALLAX_AC__) return;
+    const ac = new AbortController();
+    window.__AGY_PARALLAX_AC__ = ac;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+
+    const tickParallax = () => {
+      window.__AGY_PARALLAX_RAF__ = 0;
+      if (!window.__AGY_PARALLAX_AC__ || document.hidden) return;
+      cx += (tx - cx) * 0.14;
+      cy += (ty - cy) * 0.14;
+      const done = Math.abs(tx - cx) < 0.002 && Math.abs(ty - cy) < 0.002;
+      if (done) { cx = tx; cy = ty; }
+      const mw = document.getElementById('agy-live-media-wrap');
+      if (mw) {
+        if (Math.abs(cx) < 0.001 && Math.abs(cy) < 0.001) {
+          mw.style.transform = '';
+        } else {
+          mw.style.transform = `translate3d(${(-cx * 6).toFixed(2)}px, ${(-cy * 4.5).toFixed(2)}px, 0) scale(1.018)`;
+        }
+      }
+      const rt = document.getElementById(RETICLES_ID);
+      if (rt) {
+        if (Math.abs(cx) < 0.001 && Math.abs(cy) < 0.001) {
+          rt.style.transform = '';
+        } else {
+          rt.style.transform = `translate3d(${(cx * 3).toFixed(2)}px, ${(cy * 2.5).toFixed(2)}px, 0)`;
+        }
+      }
+      if (!done) {
+        window.__AGY_PARALLAX_RAF__ = requestAnimationFrame(tickParallax);
+      }
+    };
+
+    const scheduleParallax = () => {
+      if (!window.__AGY_PARALLAX_RAF__) {
+        window.__AGY_PARALLAX_RAF__ = requestAnimationFrame(tickParallax);
+      }
+    };
+
+    window.addEventListener('pointermove', (e) => {
+      if (document.hidden || !document.hasFocus()) return;
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      tx = Math.max(-1, Math.min(1, ((e.clientX / vw) - 0.5) * 2));
+      ty = Math.max(-1, Math.min(1, ((e.clientY / vh) - 0.5) * 2));
+      scheduleParallax();
+    }, { passive: true, signal: ac.signal });
+
+    const resetParallax = () => { tx = 0; ty = 0; scheduleParallax(); };
+    window.addEventListener('blur', resetParallax, { signal: ac.signal });
+    document.addEventListener('mouseleave', resetParallax, { signal: ac.signal });
+  }
+
+  function buildCpuSparklineSvg(hist) {
+    const pts = (Array.isArray(hist) && hist.length >= 2) ? hist : [0, 0];
+    const w = 152, h = 28;
+    const step = w / Math.max(1, pts.length - 1);
+    const coords = pts.map((v, i) => {
+      const clamped = Math.max(0, Math.min(100, Number(v) || 0));
+      const x = (i * step).toFixed(1);
+      const y = (h - 3 - (clamped / 100) * (h - 6)).toFixed(1);
+      return `${x},${y}`;
+    });
+    const linePts = coords.join(' ');
+    const areaPts = `0,${h} ${linePts} ${w},${h}`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block;overflow:visible;">
+      <polygon points="${areaPts}" fill="rgba(var(--agy-react-rgb, 148,163,184), 0.16)" />
+      <polyline points="${linePts}" fill="none" stroke="rgb(var(--agy-react-rgb, 148,163,184))" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>`;
+  }
+
+  function openSystemInspector(mainBody, telemEl) {
+    if (document.getElementById(INSPECTOR_ID)) {
+      closeSystemInspector();
+      return;
+    }
+    if (!mainBody || !telemEl) return;
+    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+    const authHeaders = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+
+    telemEl.dataset.inspOpen = '1';
+    const box = document.createElement('div');
+    box.id = INSPECTOR_ID;
+    const cr = telemEl.getBoundingClientRect();
+    const mr = mainBody.getBoundingClientRect();
+    box.style.top = `${Math.max(110, Math.round(cr.bottom - mr.top) + 10)}px`;
+
+    const thermLabels = ['NOMINAL', 'WARM', 'HIGH', 'CRIT'];
+    const thermCols = ['rgb(var(--agy-react-rgb, 148,163,184))', '#fbbf24', '#fb923c', '#fb7185'];
+
+    const renderBody = (data, loading) => {
+      const t = data || window.__AGY_LAST_TELEM__ || {};
+      const cpu = typeof t.cpuPct === 'number' ? t.cpuPct : 0;
+      const memUsed = Number(t.memUsedMb || 0);
+      const memTotal = Math.max(1, Number(t.memTotalMb || 1));
+      const memPct = Math.min(100, Math.round((memUsed / memTotal) * 100));
+      const agyMb = Number(t.agyRamMb || 0);
+      const agyCnt = Number(t.agyProcCount || 0);
+      const dKb = Number(t.daemonRamKb || 0);
+      const th = Math.max(0, Math.min(3, Number(t.thermalLevel || 0)));
+      const procs = Array.isArray(data && data.processes) ? data.processes.slice(0, 5) : [];
+      const spark = buildCpuSparklineSvg(window.__AGY_CPU_HIST__);
+
+      const procRows = loading
+        ? '<div style="padding:8px 0;color:#64748b;text-align:center;">Đang đọc libproc...</div>'
+        : (procs.length
+          ? procs.map((p) => {
+              const dot = p.isAntigravity ? 'rgb(var(--agy-react-rgb, 56,189,248))' : 'rgba(148,163,184,0.45)';
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3.5px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
+                  <span style="width:5px;height:5px;border-radius:999px;background:${dot};flex-shrink:0;"></span>
+                  <span style="color:${p.isAntigravity ? '#f8fafc' : '#cbd5e1'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</span>
+                  <span style="color:#64748b;font-size:9.5px;flex-shrink:0;">#${p.pid}</span>
+                </div>
+                <span style="color:#f1f5f9;font-weight:600;flex-shrink:0;">${p.ramMb} MB</span>
+              </div>`;
+            }).join('')
+          : '<div style="padding:6px 0;color:#64748b;text-align:center;">Không có dữ liệu tiến trình</div>');
+
+      box.innerHTML = `
+        <div class="agy-insp-hdr">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span style="width:6px;height:6px;border-radius:999px;background:${thermCols[th]};box-shadow:0 0 8px ${thermCols[th]};"></span>
+            <span style="font-weight:600;letter-spacing:0.12em;color:#f8fafc;font-size:10px;">STARK SYSTEM INSPECTOR</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:9.5px;color:${thermCols[th]};letter-spacing:0.08em;">${thermLabels[th]}</span>
+            <button type="button" data-insp="close" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;padding:0 2px;">✕</button>
+          </div>
+        </div>
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:9px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="color:#94a3b8;">CPU LOAD</span><b style="color:#f8fafc;">${cpu}%</b></div>
+              <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, cpu)}%;"></div></div>
+              <div style="display:flex;justify-content:space-between;margin:7px 0 3px;"><span style="color:#94a3b8;">MEMORY</span><b style="color:#f8fafc;">${(memUsed / 1024).toFixed(1)}/${Math.round(memTotal / 1024)}G (${memPct}%)</b></div>
+              <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, memPct)}%;"></div></div>
+            </div>
+            <div style="padding:5px 7px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+              <div style="font-size:8.5px;color:#64748b;margin-bottom:2px;letter-spacing:0.08em;">CPU TREND</div>
+              ${spark}
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+              <div style="font-size:9px;color:#64748b;letter-spacing:0.08em;">ANTIGRAVITY</div>
+              <div style="color:#f8fafc;font-weight:600;margin-top:2px;">${agyMb} MB <span style="color:#64748b;font-weight:400;">(${agyCnt}p)</span></div>
+            </div>
+            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+              <div style="font-size:9px;color:#64748b;letter-spacing:0.08em;">RUST DAEMON</div>
+              <div style="color:rgb(var(--agy-react-rgb, 56,189,248));font-weight:600;margin-top:2px;" data-insp="daemon-kb">${(dKb / 1024).toFixed(2)} MB <span style="color:#64748b;font-weight:400;">(${dKb}K)</span></div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:4px;">TOP PROCESSES (PHYSICAL RAM)</div>
+            ${procRows}
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px;">
+            <button type="button" class="agy-insp-btn" data-insp="trim">⚡ Trim Daemon RAM</button>
+            <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻ Refresh</button>
+          </div>
+        </div>
+      `;
+    };
+
+    const loadProcs = () => {
+      if (!base) {
+        renderBody(window.__AGY_LAST_TELEM__ || {}, false);
+        return;
+      }
+      fetch(`${base}/sys_processes`, { headers: authHeaders })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!box.isConnected) return;
+          if (data && data.ok) renderBody(data, false);
+          else renderBody(window.__AGY_LAST_TELEM__ || {}, false);
+        })
+        .catch(() => { if (box.isConnected) renderBody(window.__AGY_LAST_TELEM__ || {}, false); });
+    };
+
+    box.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = e.target && e.target.closest ? e.target.closest('[data-insp]') : null;
+      if (!btn) return;
+      const act = btn.dataset.insp;
+      if (act === 'close') {
+        closeSystemInspector();
+      } else if (act === 'refresh') {
+        loadProcs();
+      } else if (act === 'trim' && base) {
+        btn.disabled = true;
+        btn.textContent = 'Trimming...';
+        fetch(`${base}/trim_ram`, { method: 'POST', headers: authHeaders })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((res) => {
+            if (!box.isConnected) return;
+            if (res && res.ok) {
+              if (typeof showQuickToast === 'function') {
+                showQuickToast(`⚡ Daemon RAM: ${(res.afterKb / 1024).toFixed(2)} MB (giải phóng ${res.freedKb} KB)`);
+              }
+              loadProcs();
+            } else {
+              btn.disabled = false;
+              btn.textContent = '⚡ Trim Daemon RAM';
+            }
+          })
+          .catch(() => {
+            if (btn.isConnected) {
+              btn.disabled = false;
+              btn.textContent = '⚡ Trim Daemon RAM';
+            }
+          });
+      }
+    });
+
+    renderBody(window.__AGY_LAST_TELEM__ || {}, true);
+    mainBody.appendChild(box);
+    loadProcs();
+
+    const ac = new AbortController();
+    window.__AGY_INSP_AC__ = ac;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSystemInspector();
+      }
+    }, { capture: true, signal: ac.signal });
+    setTimeout(() => {
+      if (!window.__AGY_INSP_AC__) return;
+      document.addEventListener('pointerdown', (e) => {
+        if (!box.isConnected) return;
+        if (box.contains(e.target) || telemEl.contains(e.target)) return;
+        closeSystemInspector();
+      }, { capture: true, signal: ac.signal });
+    }, 0);
+  }
+
   function removeAmbientClock() {
+    closeSystemInspector();
+    unbindHomeParallax();
     clearClockTimer();
     clearTelemetryTimer();
     if (window.__AGY_CLOCK_VIS_AC__) {
@@ -1685,6 +2026,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function renderTelemetryDom(t) {
+    if (t && typeof t.cpuPct === 'number') {
+      const hist = Array.isArray(window.__AGY_CPU_HIST__) ? window.__AGY_CPU_HIST__ : (window.__AGY_CPU_HIST__ = []);
+      hist.push(t.cpuPct);
+      if (hist.length > 16) hist.shift();
+    }
     const el = document.querySelector(`#${CLOCK_ID} .agy-clk-telem`);
     if (!el || !t) return;
     const parts = [];
@@ -1818,7 +2164,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         '<div class="agy-clk-scan"></div>' +
         '<div class="agy-clk-time"><span class="agy-clk-num" data-clk="hh"></span><span class="agy-clk-sep">:</span><span class="agy-clk-num" data-clk="mm"></span></div>' +
         '<div class="agy-clk-meta"><span class="agy-clk-rail"></span><span class="agy-clk-sub"><span class="agy-clk-dot"></span><span data-clk="date"></span><span>·</span><span class="agy-clk-op" data-clk="op"></span></span><span class="agy-clk-rail agy-clk-rail-r"></span></div>' +
-        '<div class="agy-clk-telem"></div>';
+        '<div class="agy-clk-telem" role="button" tabindex="0" title="Bấm để mở Stark System Inspector"></div>';
+      const telemPill = clk.querySelector('.agy-clk-telem');
+      if (telemPill) {
+        telemPill.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openSystemInspector(mainBody, telemPill);
+        });
+      }
       mainBody.appendChild(clk);
     }
     let rt = document.getElementById(RETICLES_ID);
@@ -1849,11 +2203,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         if (document.hidden) {
           clearClockTimer();
           clearTelemetryTimer();
+          unbindHomeParallax();
         } else if (renderAmbientClockNow()) {
           scheduleNextClockTick();
           if (!window.__AGY_SSE_OPEN__) fetchTelemetryOnce();
           else if (window.__AGY_LAST_TELEM__) renderTelemetryDom(window.__AGY_LAST_TELEM__);
           scheduleTelemetryPoll();
+          syncHomeParallax(true, getState());
         }
       }, { signal: ac.signal });
     }
@@ -3099,6 +3455,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
       updateClockPomoSub();
     }
+    const onHomeNow = !hasChat && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
+    syncHomeParallax(onHomeNow, st);
     if (needHeavyScan || window.__AGY_DOM_SCAN_CNT__ !== msgCnt) {
       window.__AGY_DOM_SCAN_TS__ = now;
       window.__AGY_DOM_SCAN_CNT__ = msgCnt;
@@ -3112,6 +3470,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function cleanup() {
     unbindAutoCalm();
+    unbindHomeParallax();
+    closeSystemInspector();
     removeAmbientClock();
     removeMicroHud();
     teardownCraftDom();

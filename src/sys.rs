@@ -37,6 +37,15 @@ pub struct LocalPortInfo {
     pub proto: String,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessRamInfo {
+    pub pid: u32,
+    pub name: String,
+    pub ram_mb: u64,
+    pub is_antigravity: bool,
+}
+
 static SHUTDOWN_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 static WAKE_FLAG: OnceLock<&'static AtomicBool> = OnceLock::new();
 
@@ -1019,6 +1028,119 @@ pub fn list_local_listening_ports(_media_port: u16) -> Vec<LocalPortInfo> {
     Vec::new()
 }
 
+/// Pure-libproc top processes ranked by physical memory footprint (zero frameworks, zero `ps` subprocess, 2s cache).
+#[cfg(target_os = "macos")]
+pub fn top_processes(limit: usize) -> Vec<ProcessRamInfo> {
+    use std::ffi::{c_void, CStr};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+
+    const RUSAGE_INFO_V4: i32 = 4;
+    const PATH_BUF_LEN: usize = 2048;
+
+    extern "C" {
+        fn proc_listallpids(buffer: *mut i32, buffersize: i32) -> i32;
+        fn proc_name(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+        fn proc_pidpath(pid: i32, buffer: *mut u8, buffersize: u32) -> i32;
+        fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut c_void) -> i32;
+    }
+
+    let cap = limit.clamp(1, 20);
+    static PROC_CACHE: OnceLock<Mutex<Option<(Instant, Vec<ProcessRamInfo>)>>> = OnceLock::new();
+    let lock = PROC_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, ref cached)) = *guard {
+            if at.elapsed() < Duration::from_secs(2) {
+                return cached.iter().take(cap).cloned().collect();
+            }
+        }
+    }
+
+    let mut pids = vec![0i32; 4096];
+    let bytes = unsafe {
+        proc_listallpids(
+            pids.as_mut_ptr(),
+            (pids.len() * std::mem::size_of::<i32>()) as i32,
+        )
+    };
+    let n = if bytes > 0 {
+        ((bytes as usize) / std::mem::size_of::<i32>()).min(pids.len())
+    } else {
+        0
+    };
+
+    let mut path_buf = [0u8; PATH_BUF_LEN];
+    let mut name_buf = [0u8; 256];
+    let mut ri = std::mem::MaybeUninit::<RusageInfoV4>::zeroed();
+    let mut rows: Vec<(u64, u32, String, bool)> = Vec::with_capacity(128);
+
+    for &pid in &pids[..n] {
+        if pid <= 0 {
+            continue;
+        }
+        if unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V4, ri.as_mut_ptr().cast()) } != 0 {
+            continue;
+        }
+        let phys_bytes = unsafe { ri.assume_init_ref().ri_phys_footprint };
+        let ram_mb = phys_bytes / (1024 * 1024);
+        if ram_mb == 0 {
+            continue;
+        }
+
+        let plen = unsafe { proc_pidpath(pid, path_buf.as_mut_ptr(), PATH_BUF_LEN as u32) };
+        let (name, is_agy) = if plen > 0 {
+            let s = String::from_utf8_lossy(&path_buf[..(plen as usize).min(PATH_BUF_LEN)]);
+            let is_agy = s.contains("Antigravity.app") || s.contains("agy-theme-daemon");
+            let base = s.rsplit('/').next().unwrap_or("").trim();
+            let clean = if !base.is_empty() {
+                base.chars().take(34).collect::<String>()
+            } else {
+                format!("pid-{pid}")
+            };
+            (clean, is_agy)
+        } else {
+            let nlen = unsafe { proc_name(pid, name_buf.as_mut_ptr(), name_buf.len() as u32) };
+            let nm = if nlen > 0 {
+                let end = (nlen as usize).min(name_buf.len() - 1);
+                name_buf[end] = 0;
+                unsafe { CStr::from_ptr(name_buf.as_ptr().cast()) }
+                    .to_str()
+                    .ok()
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.chars().take(34).collect::<String>())
+                    .unwrap_or_else(|| format!("pid-{pid}"))
+            } else {
+                format!("pid-{pid}")
+            };
+            let is_agy = nm.contains("Antigravity") || nm.contains("agy-theme");
+            (nm, is_agy)
+        };
+        rows.push((ram_mb, pid as u32, name, is_agy));
+    }
+
+    rows.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let top20: Vec<ProcessRamInfo> = rows
+        .into_iter()
+        .take(20)
+        .map(|(ram_mb, pid, name, is_antigravity)| ProcessRamInfo {
+            pid,
+            name,
+            ram_mb,
+            is_antigravity,
+        })
+        .collect();
+
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), top20.clone()));
+    }
+    top20.into_iter().take(cap).collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn top_processes(_limit: usize) -> Vec<ProcessRamInfo> {
+    Vec::new()
+}
+
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {
@@ -1115,6 +1237,13 @@ mod tests {
             );
             assert_eq!(found.unwrap().service, "AGY Media");
             drop(listener);
+
+            let procs = top_processes(5);
+            assert!(!procs.is_empty(), "top_processes should list active macOS processes");
+            assert!(procs.len() <= 5);
+            for w in procs.windows(2) {
+                assert!(w[0].ram_mb >= w[1].ram_mb, "top_processes should be sorted descending");
+            }
         }
     }
 }

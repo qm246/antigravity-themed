@@ -14,6 +14,7 @@ TAWA_MOD_NOTES.md
 themes/user_media/*
 !themes/user_media/1795011944060_Tawa_voice_task_1.mp3
 themes/.glass_cache/
+themes/.sketch_cache/
 themes/.config_history/
 
 # OS / Python / Node junk

@@ -14,7 +14,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -129,23 +129,57 @@ impl MediaServer {
             .name("agy-media-http".into())
             .stack_size(256 * 1024)
             .spawn(move || {
+                const POOL_WORKERS: usize = 4;
+                let (tx, rx) = mpsc::channel::<TcpStream>();
+                let shared_rx = Arc::new(Mutex::new(rx));
+                let mut workers: Vec<JoinHandle<()>> = Vec::with_capacity(POOL_WORKERS);
+
+                for idx in 0..POOL_WORKERS {
+                    let rx_w = Arc::clone(&shared_rx);
+                    let p = Arc::clone(&paths);
+                    let c = Arc::clone(&md5_cache);
+                    let t = Arc::clone(&token_arc);
+                    let sh = Arc::clone(&flag);
+                    let sc = Arc::clone(&sse_clients);
+                    if let Ok(jh) = thread::Builder::new()
+                        .name(format!("agy-media-w{idx}"))
+                        .stack_size(256 * 1024)
+                        .spawn(move || {
+                            loop {
+                                let stream = {
+                                    let Ok(guard) = rx_w.lock() else { break };
+                                    guard.recv()
+                                };
+                                match stream {
+                                    Ok(s) => {
+                                        let _ = handle_connection(
+                                            s,
+                                            &p,
+                                            &c,
+                                            port,
+                                            t.as_deref(),
+                                            &sh,
+                                            &sc,
+                                        );
+                                    }
+                                    Err(_) => break,
+                                }
+                            }
+                        })
+                    {
+                        workers.push(jh);
+                    }
+                }
+
                 loop {
                     match listener.accept() {
                         Ok((stream, _)) => {
                             if flag.load(Ordering::Relaxed) {
                                 break;
                             }
-                            let p = Arc::clone(&paths);
-                            let c = Arc::clone(&md5_cache);
-                            let t = Arc::clone(&token_arc);
-                            let sh = Arc::clone(&flag);
-                            let sc = Arc::clone(&sse_clients);
-                            let _ = thread::Builder::new()
-                                .name("agy-media-req".into())
-                                .stack_size(256 * 1024)
-                                .spawn(move || {
-                                    let _ = handle_connection(stream, &p, &c, port, t.as_deref(), &sh, &sc);
-                                });
+                            if tx.send(stream).is_err() {
+                                break;
+                            }
                         }
                         Err(_) => {
                             if flag.load(Ordering::Relaxed) {
@@ -154,6 +188,11 @@ impl MediaServer {
                             thread::sleep(Duration::from_millis(50));
                         }
                     }
+                }
+
+                drop(tx);
+                for w in workers {
+                    let _ = w.join();
                 }
             })?;
 
@@ -719,15 +758,20 @@ pub fn scan_user_media(paths: &AppPaths, md5_cache: &Md5Cache) -> Value {
     })
 }
 
-fn cors_headers(origin: Option<&str>, media_port: u16) -> String {
+fn cors_headers(origin: Option<&str>, media_port: u16, keep_alive: bool) -> String {
+    let conn = if keep_alive {
+        "Connection: keep-alive\r\nKeep-Alive: timeout=1, max=16\r\n"
+    } else {
+        "Connection: close\r\n"
+    };
     if let Some(o) = origin {
         if is_allowed_origin(o, media_port) {
             return format!(
-                "Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Range, X-Agy-Token\r\nConnection: close\r\n"
+                "Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Range, X-Agy-Token\r\n{conn}"
             );
         }
     }
-    "Vary: Origin\r\nConnection: close\r\n".to_string()
+    format!("Vary: Origin\r\n{conn}")
 }
 
 fn send_json(stream: &mut TcpStream, status: &str, value: &Value, cors: &str) -> Result<()> {
@@ -1664,6 +1708,118 @@ fn handle_glass_backdrop(
     serve_file(stream, &cache_path, None, if_none_match, head_only, cors)
 }
 
+fn handle_sketch_contours(
+    stream: &mut TcpStream,
+    query: &str,
+    if_none_match: Option<&str>,
+    head_only: bool,
+    paths: &AppPaths,
+    cors: &str,
+) -> Result<()> {
+    let src_raw = parse_query_param(query, "src").unwrap_or_default();
+    let Some((media_path, _clean_rel)) = resolve_media_path_from_input(paths, &src_raw) else {
+        return send_text(stream, "404 Not Found", "Sketch media not found", cors);
+    };
+    let aspect_raw = parse_query_param(query, "aspect")
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(1.6)
+        .clamp(0.4, 3.5);
+    // Quantize aspect to 0.02 steps so minor window resizes share cached contours
+    let aspect = (aspect_raw * 50.0).round() / 50.0;
+    let pos_norm = parse_query_param(query, "pos")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "50% 50%".to_string());
+
+    let file_name = media_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let is_video = get_media_kind(file_name) == Some("video");
+    let source_img = if is_video {
+        let stem = poster_stem_for_file(file_name);
+        let poster_path = paths.user_media_dir.join(".posters").join(format!("{stem}.webp"));
+        if poster_path.is_file() {
+            poster_path
+        } else {
+            return send_text(stream, "404 Not Found", "Video poster not ready", cors);
+        }
+    } else {
+        media_path
+    };
+
+    let meta = fs::metadata(&source_img)?;
+    let sig = format!(
+        "sk_v1|{}|{}|{}|{:.2}|{}",
+        source_img.to_string_lossy(),
+        meta.len(),
+        modified_ms(&meta),
+        aspect,
+        pos_norm
+    );
+    let mut hasher = Md5::new();
+    hasher.update(sig.as_bytes());
+    let hash_hex = hasher.finalize_hex();
+    let cache_dir = paths.themes_dir.join(".sketch_cache");
+    let _ = fs::create_dir_all(&cache_dir);
+    let cache_path = cache_dir.join(format!("sk_{}.agys", &hash_hex[..16]));
+
+    if !cache_path.is_file() {
+        let bmp_raw: Option<Vec<u8>> = if source_img
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("bmp"))
+            .unwrap_or(false)
+        {
+            fs::read(&source_img).ok()
+        } else {
+            #[cfg(target_os = "macos")]
+            {
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos();
+                let tmp_in = std::env::temp_dir().join(format!("agy_sksrc_{ts}_{}.bmp", std::process::id()));
+                let ok = std::process::Command::new("/usr/bin/sips")
+                    .args([
+                        "-Z",
+                        "840",
+                        "-s",
+                        "format",
+                        "bmp",
+                        &source_img.to_string_lossy(),
+                        "--out",
+                        &tmp_in.to_string_lossy(),
+                    ])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                let data = if ok { fs::read(&tmp_in).ok() } else { None };
+                let _ = fs::remove_file(&tmp_in);
+                data
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                None
+            }
+        };
+
+        let Some(raw) = bmp_raw else {
+            return send_text(stream, "500 Internal Server Error", "Failed to decode sketch source", cors);
+        };
+        let Some((w, h, rgb)) = decode_bmp_24_rgb(&raw) else {
+            return send_text(stream, "422 Unprocessable Entity", "Unsupported sketch bitmap", cors);
+        };
+        drop(raw);
+        let agys_bin = crate::sketch::extract_sketch_binary(&rgb, w, h, aspect, &pos_norm, 1380);
+        drop(rgb);
+        crate::config::atomic_write(&cache_path, &agys_bin)?;
+        prune_glass_cache(&cache_dir, 32);
+        trim_working_set();
+    }
+
+    serve_file(stream, &cache_path, None, if_none_match, head_only, cors)
+}
+
 fn analyze_bmp_bytes(raw: &[u8]) -> Option<Value> {
     let (w, h, rgb) = decode_bmp_24_rgb(raw)?;
 
@@ -2573,7 +2729,7 @@ fn serve_file(
         .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let etag = format!("W/\"{size:x}-{mtime_ns:x}\"");
+    let etag = format!("\"{size:x}-{mtime_ns:x}\"");
     let mime = mime_for_path(file_path);
 
     if range_hdr.is_none() {
@@ -2713,26 +2869,26 @@ fn user_media_dir_signature(dir: &Path) -> String {
     out
 }
 
-struct SseSlotGuard<'a> {
-    counter: &'a AtomicUsize,
+struct SseSlotGuard {
+    counter: Arc<AtomicUsize>,
 }
 
-impl<'a> SseSlotGuard<'a> {
-    fn try_acquire(counter: &'a AtomicUsize, max_clients: usize) -> Option<Self> {
+impl SseSlotGuard {
+    fn try_acquire(counter: &Arc<AtomicUsize>, max_clients: usize) -> Option<Self> {
         let mut cur = counter.load(Ordering::Relaxed);
         loop {
             if cur >= max_clients {
                 return None;
             }
             match counter.compare_exchange_weak(cur, cur + 1, Ordering::SeqCst, Ordering::Relaxed) {
-                Ok(_) => return Some(Self { counter }),
+                Ok(_) => return Some(Self { counter: Arc::clone(counter) }),
                 Err(next) => cur = next,
             }
         }
     }
 }
 
-impl Drop for SseSlotGuard<'_> {
+impl Drop for SseSlotGuard {
     fn drop(&mut self) {
         self.counter.fetch_sub(1, Ordering::SeqCst);
     }
@@ -2751,18 +2907,12 @@ fn handle_sse_events(
     md5_cache: &Md5Cache,
     cors: &str,
     shutdown: &AtomicBool,
-    sse_clients: &AtomicUsize,
+    _slot: SseSlotGuard,
 ) -> Result<()> {
-    const MAX_SSE_CLIENTS: usize = 6;
-    let Some(_slot) = SseSlotGuard::try_acquire(sse_clients, MAX_SSE_CLIENTS) else {
-        return send_json(
-            stream,
-            "503 Service Unavailable",
-            &json!({ "error": "Too many SSE clients" }),
-            cors,
-        );
-    };
-    let sse_cors = cors.replace("Connection: close\r\n", "");
+    let sse_cors = cors
+        .replace("Connection: close\r\n", "")
+        .replace("Connection: keep-alive\r\n", "")
+        .replace("Keep-Alive: timeout=1, max=16\r\n", "");
     let hdr = format!(
         "HTTP/1.1 200 OK\r\n{sse_cors}Content-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: keep-alive\r\nX-Accel-Buffering: no\r\n\r\n"
     );
@@ -2820,328 +2970,506 @@ fn handle_sse_events(
 
 fn handle_connection(
     mut stream: TcpStream,
-    paths: &AppPaths,
+    paths: &Arc<AppPaths>,
     md5_cache: &Md5Cache,
     media_port: u16,
     auth_token: Option<&str>,
-    shutdown: &AtomicBool,
-    sse_clients: &AtomicUsize,
+    shutdown: &Arc<AtomicBool>,
+    sse_clients: &Arc<AtomicUsize>,
 ) -> Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(15)))?;
+    const MAX_KEEPALIVE_REQS: usize = 16;
+    const MAX_SSE_CLIENTS: usize = 6;
+
     stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let _ = stream.set_nodelay(true);
 
-    let mut raw = Vec::with_capacity(2048);
+    let mut pending: Vec<u8> = Vec::with_capacity(2048);
     let mut tmp = [0u8; 2048];
-    let header_end = loop {
-        let n = stream.read(&mut tmp)?;
-        if n == 0 {
+
+    for req_idx in 0..MAX_KEEPALIVE_REQS {
+        if shutdown.load(Ordering::Relaxed) {
             return Ok(());
         }
-        raw.extend_from_slice(&tmp[..n]);
-        if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
-            break pos;
-        }
-        if raw.len() > 32 * 1024 {
-            let cors = cors_headers(None, media_port);
-            return send_text(&mut stream, "431 Request Header Fields Too Large", "Headers too large", &cors);
-        }
-    };
+        let read_timeout = if req_idx == 0 {
+            Duration::from_secs(15)
+        } else {
+            Duration::from_millis(250)
+        };
+        stream.set_read_timeout(Some(read_timeout))?;
 
-    let header_str = String::from_utf8_lossy(&raw[..header_end]).into_owned();
-    let leftover = raw[header_end + 4..].to_vec();
+        let header_end = loop {
+            if let Some(pos) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
+                break pos;
+            }
+            if pending.len() > 32 * 1024 {
+                let cors = cors_headers(None, media_port, false);
+                return send_text(&mut stream, "431 Request Header Fields Too Large", "Headers too large", &cors);
+            }
+            match stream.read(&mut tmp) {
+                Ok(0) => return Ok(()),
+                Ok(n) => pending.extend_from_slice(&tmp[..n]),
+                Err(e)
+                    if req_idx > 0
+                        && matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock
+                                | std::io::ErrorKind::TimedOut
+                                | std::io::ErrorKind::ConnectionReset
+                                | std::io::ErrorKind::UnexpectedEof
+                        ) =>
+                {
+                    return Ok(());
+                }
+                Err(e) => return Err(e.into()),
+            }
+        };
 
-    let mut lines = header_str.lines();
-    let req_line = lines.next().unwrap_or("");
-    let mut req_parts = req_line.split_whitespace();
-    let method = req_parts.next().unwrap_or("");
-    let target = req_parts.next().unwrap_or("/");
+        let header_str = String::from_utf8_lossy(&pending[..header_end]).into_owned();
+        let leftover = pending.split_off(header_end + 4);
+        pending.clear();
 
-    let mut content_length: Option<u64> = None;
-    let mut is_chunked = false;
-    let mut range_hdr: Option<String> = None;
-    let mut if_none_match_hdr: Option<String> = None;
-    let mut origin_hdr: Option<String> = None;
-    let mut token_hdr: Option<String> = None;
+        let mut lines = header_str.lines();
+        let req_line = lines.next().unwrap_or("");
+        let mut req_parts = req_line.split_whitespace();
+        let method = req_parts.next().unwrap_or("");
+        let target = req_parts.next().unwrap_or("/");
+        let version = req_parts.next().unwrap_or("HTTP/1.1");
 
-    for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            let key = k.trim();
-            let val = v.trim();
-            if key.eq_ignore_ascii_case("content-length") {
-                content_length = val.parse::<u64>().ok();
-            } else if key.eq_ignore_ascii_case("transfer-encoding")
-                && val.to_ascii_lowercase().contains("chunked")
-            {
-                is_chunked = true;
-            } else if key.eq_ignore_ascii_case("range") {
-                range_hdr = Some(val.to_string());
-            } else if key.eq_ignore_ascii_case("if-none-match") {
-                if_none_match_hdr = Some(val.to_string());
-            } else if key.eq_ignore_ascii_case("origin") {
-                origin_hdr = Some(val.to_string());
-            } else if key.eq_ignore_ascii_case("x-agy-token") {
-                token_hdr = Some(val.to_string());
+        let mut content_length: Option<u64> = None;
+        let mut is_chunked = false;
+        let mut range_hdr: Option<String> = None;
+        let mut if_none_match_hdr: Option<String> = None;
+        let mut origin_hdr: Option<String> = None;
+        let mut token_hdr: Option<String> = None;
+        let mut conn_hdr: Option<String> = None;
+
+        for line in lines {
+            if let Some((k, v)) = line.split_once(':') {
+                let key = k.trim();
+                let val = v.trim();
+                if key.eq_ignore_ascii_case("content-length") {
+                    content_length = val.parse::<u64>().ok();
+                } else if key.eq_ignore_ascii_case("transfer-encoding")
+                    && val.to_ascii_lowercase().contains("chunked")
+                {
+                    is_chunked = true;
+                } else if key.eq_ignore_ascii_case("range") {
+                    range_hdr = Some(val.to_string());
+                } else if key.eq_ignore_ascii_case("if-none-match") {
+                    if_none_match_hdr = Some(val.to_string());
+                } else if key.eq_ignore_ascii_case("origin") {
+                    origin_hdr = Some(val.to_string());
+                } else if key.eq_ignore_ascii_case("x-agy-token") {
+                    token_hdr = Some(val.to_string());
+                } else if key.eq_ignore_ascii_case("connection") {
+                    conn_hdr = Some(val.to_ascii_lowercase());
+                }
             }
         }
-    }
 
-    let cors = cors_headers(origin_hdr.as_deref(), media_port);
+        let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
+        let pathname = percent_decode(raw_path, false);
 
-    if method == "OPTIONS" {
-        if let Some(ref origin) = origin_hdr {
-            if !is_allowed_origin(origin, media_port) {
-                return send_text(&mut stream, "403 Forbidden", "Forbidden origin", &cors);
+        let client_wants_ka = if version.eq_ignore_ascii_case("HTTP/1.0") {
+            conn_hdr.as_deref().is_some_and(|c| c.contains("keep-alive"))
+        } else {
+            !conn_hdr.as_deref().is_some_and(|c| c.contains("close"))
+        };
+        let keep_alive = client_wants_ka
+            && req_idx + 1 < MAX_KEEPALIVE_REQS
+            && matches!(method, "GET" | "HEAD" | "OPTIONS")
+            && pathname != "/events";
+        let cors = cors_headers(origin_hdr.as_deref(), media_port, keep_alive);
+        let cors_close = cors_headers(origin_hdr.as_deref(), media_port, false);
+
+        if method == "OPTIONS" {
+            if let Some(ref origin) = origin_hdr {
+                if !is_allowed_origin(origin, media_port) {
+                    return send_text(&mut stream, "403 Forbidden", "Forbidden origin", &cors_close);
+                }
+            }
+            let hdr = format!("HTTP/1.1 204 No Content\r\n{cors}Content-Length: 0\r\n\r\n");
+            stream.write_all(hdr.as_bytes())?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        let is_protected = (method == "GET"
+            && (pathname == "/user_media_list"
+                || pathname == "/sys_telemetry"
+                || pathname == "/sys_processes"
+                || pathname == "/events"
+                || pathname == "/local_ports"
+                || pathname == "/config_history"))
+            || (method == "POST"
+                && (pathname == "/upload"
+                    || pathname == "/delete_media"
+                    || pathname == "/save_poster"
+                    || pathname == "/analyze_media"
+                    || pathname == "/optimize_media"
+                    || pathname == "/rollback_config"
+                    || pathname == "/trim_ram"));
+        if is_protected {
+            if let Some(ref origin) = origin_hdr {
+                if !is_allowed_origin(origin, media_port) {
+                    return send_json(
+                        &mut stream,
+                        "403 Forbidden",
+                        &json!({ "error": "Forbidden origin" }),
+                        &cors_close,
+                    );
+                }
+            }
+            if let Some(expected) = auth_token {
+                let query_token = if pathname == "/events" {
+                    parse_query_param(query, "token")
+                } else {
+                    None
+                };
+                let provided = token_hdr.as_deref().or(query_token.as_deref());
+                let authorized = provided
+                    .map(|got| ct_eq(got.as_bytes(), expected.as_bytes()))
+                    .unwrap_or(false);
+                if !authorized {
+                    return send_json(
+                        &mut stream,
+                        "403 Forbidden",
+                        &json!({ "error": "Unauthorized" }),
+                        &cors_close,
+                    );
+                }
             }
         }
-        let hdr = format!("HTTP/1.1 204 No Content\r\n{cors}Content-Length: 0\r\n\r\n");
-        stream.write_all(hdr.as_bytes())?;
-        return Ok(());
-    }
 
-    let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
-    let pathname = percent_decode(raw_path, false);
-
-    let is_protected = (method == "GET"
-        && (pathname == "/user_media_list"
-            || pathname == "/sys_telemetry"
-            || pathname == "/events"
-            || pathname == "/local_ports"
-            || pathname == "/config_history"))
-        || (method == "POST"
-            && (pathname == "/upload"
-                || pathname == "/delete_media"
-                || pathname == "/save_poster"
-                || pathname == "/analyze_media"
-                || pathname == "/optimize_media"
-                || pathname == "/rollback_config"));
-    if is_protected {
-        if let Some(ref origin) = origin_hdr {
-            if !is_allowed_origin(origin, media_port) {
+        if method == "GET" && pathname == "/events" {
+            let Some(slot) = SseSlotGuard::try_acquire(sse_clients, MAX_SSE_CLIENTS) else {
                 return send_json(
                     &mut stream,
-                    "403 Forbidden",
-                    &json!({ "error": "Forbidden origin" }),
-                    &cors,
+                    "503 Service Unavailable",
+                    &json!({ "error": "Too many SSE clients" }),
+                    &cors_close,
                 );
-            }
+            };
+            let p_sse = Arc::clone(paths);
+            let c_sse = Arc::clone(md5_cache);
+            let sh_sse = Arc::clone(shutdown);
+            let _ = thread::Builder::new()
+                .name("agy-media-sse".into())
+                .stack_size(256 * 1024)
+                .spawn(move || {
+                    let _ = handle_sse_events(&mut stream, &p_sse, &c_sse, &cors_close, &sh_sse, slot);
+                });
+            return Ok(());
         }
-        if let Some(expected) = auth_token {
-            let query_token = if pathname == "/events" {
-                parse_query_param(query, "token")
+
+        if method == "GET" && pathname == "/sys_power" {
+            send_json(
+                &mut stream,
+                "200 OK",
+                &json!({
+                    "ok": true,
+                    "lowPower": crate::sys::is_low_power_mode(),
+                    "thermalLevel": crate::sys::thermal_pressure_level()
+                }),
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "GET" && pathname == "/sys_telemetry" {
+            let t = crate::sys::system_telemetry();
+            send_json(&mut stream, "200 OK", &telemetry_to_json(t), &cors)?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "GET" && pathname == "/sys_processes" {
+            let procs = crate::sys::top_processes(6);
+            let t = crate::sys::system_telemetry();
+            send_json(
+                &mut stream,
+                "200 OK",
+                &json!({
+                    "ok": true,
+                    "processes": procs,
+                    "agyRamMb": t.agy_ram_mb,
+                    "agyProcCount": t.agy_proc_count,
+                    "daemonRamKb": t.daemon_ram_kb,
+                    "memUsedMb": t.mem_used_mb,
+                    "memTotalMb": t.mem_total_mb,
+                    "cpuPct": t.cpu_pct,
+                    "thermalLevel": t.thermal_level
+                }),
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "POST" && pathname == "/trim_ram" {
+            let mut reader = BodyReader {
+                stream: &mut stream,
+                leftover,
+                pos: 0,
+            };
+            let _ = read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY);
+            let before_kb = crate::sys::process_memory_stats(std::process::id())
+                .map(|m| m.working_set_kb)
+                .unwrap_or(0);
+            prune_glass_cache(&paths.themes_dir.join(".glass_cache"), 12);
+            prune_glass_cache(&paths.themes_dir.join(".sketch_cache"), 16);
+            if let Ok(mut guard) = md5_cache.lock() {
+                if guard.len() > 64 {
+                    guard.clear();
+                }
+            }
+            trim_working_set();
+            let after_kb = crate::sys::process_memory_stats(std::process::id())
+                .map(|m| m.working_set_kb)
+                .unwrap_or(0);
+            return send_json(
+                &mut stream,
+                "200 OK",
+                &json!({
+                    "ok": true,
+                    "beforeKb": before_kb,
+                    "afterKb": after_kb,
+                    "freedKb": before_kb.saturating_sub(after_kb)
+                }),
+                &cors_close,
+            );
+        }
+
+        if method == "GET" && pathname == "/local_ports" {
+            let ports = crate::sys::list_local_listening_ports(media_port);
+            send_json(
+                &mut stream,
+                "200 OK",
+                &json!({ "ok": true, "ports": ports }),
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "GET" && pathname == "/config_history" {
+            let snaps = list_config_snapshots(&paths.config_json);
+            send_json(
+                &mut stream,
+                "200 OK",
+                &json!({ "ok": true, "snapshots": snaps }),
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "POST" && pathname == "/rollback_config" {
+            let mut reader = BodyReader {
+                stream: &mut stream,
+                leftover,
+                pos: 0,
+            };
+            let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+                Ok(b) => b,
+                Err(msg) => return send_json(&mut stream, "413 Payload Too Large", &json!({ "error": msg }), &cors_close),
+            };
+            let mut req_id = parse_query_param(query, "id").unwrap_or_default();
+            if req_id.is_empty() && !body_bytes.is_empty() {
+                if let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&body_bytes) {
+                    req_id = map.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                }
+            }
+            let target = if req_id.trim().is_empty() { None } else { Some(req_id.as_str()) };
+            return match rollback_config_snapshot(&paths.config_json, target) {
+                Ok((restored_id, cfg)) => {
+                    let snaps = list_config_snapshots(&paths.config_json);
+                    send_json(
+                        &mut stream,
+                        "200 OK",
+                        &json!({
+                            "ok": true,
+                            "restoredId": restored_id,
+                            "config": Value::Object(cfg),
+                            "remainingCount": snaps.len()
+                        }),
+                        &cors_close,
+                    )
+                }
+                Err(e) => send_json(
+                    &mut stream,
+                    "404 Not Found",
+                    &json!({ "ok": false, "error": e.to_string() }),
+                    &cors_close,
+                ),
+            };
+        }
+
+        if method == "GET" && pathname == "/user_media_list" {
+            let mut val = scan_user_media(paths, md5_cache);
+            if let Some(obj) = val.as_object_mut() {
+                obj.insert("ok".into(), Value::Bool(true));
+            }
+            send_json(&mut stream, "200 OK", &val, &cors)?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "POST" && pathname == "/upload" {
+            return handle_upload(
+                &mut stream,
+                leftover,
+                query,
+                content_length,
+                is_chunked,
+                paths,
+                md5_cache,
+                &cors_close,
+            );
+        }
+
+        if method == "POST" && pathname == "/delete_media" {
+            return handle_delete_media(
+                &mut stream,
+                leftover,
+                query,
+                content_length,
+                is_chunked,
+                paths,
+                md5_cache,
+                &cors_close,
+            );
+        }
+
+        if method == "POST" && pathname == "/save_poster" {
+            return handle_save_poster(
+                &mut stream,
+                leftover,
+                query,
+                content_length,
+                is_chunked,
+                paths,
+                &cors_close,
+            );
+        }
+
+        if method == "POST" && pathname == "/analyze_media" {
+            return handle_analyze_media(
+                &mut stream,
+                leftover,
+                query,
+                content_length,
+                is_chunked,
+                paths,
+                &cors_close,
+            );
+        }
+
+        if method == "POST" && pathname == "/optimize_media" {
+            return handle_optimize_media(
+                &mut stream,
+                leftover,
+                query,
+                content_length,
+                is_chunked,
+                paths,
+                md5_cache,
+                &cors_close,
+            );
+        }
+
+        if (method == "GET" || method == "HEAD") && pathname == "/glass_backdrop" {
+            handle_glass_backdrop(
+                &mut stream,
+                query,
+                if_none_match_hdr.as_deref(),
+                method == "HEAD",
+                paths,
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if (method == "GET" || method == "HEAD") && pathname == "/sketch_contours" {
+            handle_sketch_contours(
+                &mut stream,
+                query,
+                if_none_match_hdr.as_deref(),
+                method == "HEAD",
+                paths,
+                &cors,
+            )?;
+            if keep_alive {
+                pending = leftover;
+                continue;
+            }
+            return Ok(());
+        }
+
+        if method == "GET" || method == "HEAD" {
+            let head_only = method == "HEAD";
+            let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
+                resolve_safe_subpath(&paths.themes_assets_dir, rel)
+            } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
+                resolve_safe_subpath(&paths.user_media_dir, rel)
+            } else if let Some(rel) = pathname.strip_prefix("/engine/") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
+                    resolve_safe_subpath(&paths.dist_dir, rel)
+                        .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
+                } else {
+                    None
+                }
             } else {
                 None
             };
-            let provided = token_hdr.as_deref().or(query_token.as_deref());
-            let authorized = provided
-                .map(|got| ct_eq(got.as_bytes(), expected.as_bytes()))
-                .unwrap_or(false);
-            if !authorized {
-                return send_json(
+
+            if let Some(file_path) = resolved {
+                serve_file(
                     &mut stream,
-                    "403 Forbidden",
-                    &json!({ "error": "Unauthorized" }),
+                    &file_path,
+                    range_hdr.as_deref(),
+                    if_none_match_hdr.as_deref(),
+                    head_only,
                     &cors,
-                );
+                )?;
+                if keep_alive {
+                    pending = leftover;
+                    continue;
+                }
+                return Ok(());
             }
         }
+
+        return send_text(&mut stream, "404 Not Found", "Not found", &cors_close);
     }
 
-    if method == "GET" && pathname == "/events" {
-        return handle_sse_events(&mut stream, paths, md5_cache, &cors, shutdown, sse_clients);
-    }
-
-    if method == "GET" && pathname == "/sys_power" {
-        return send_json(
-            &mut stream,
-            "200 OK",
-            &json!({
-                "ok": true,
-                "lowPower": crate::sys::is_low_power_mode(),
-                "thermalLevel": crate::sys::thermal_pressure_level()
-            }),
-            &cors,
-        );
-    }
-
-    if method == "GET" && pathname == "/sys_telemetry" {
-        let t = crate::sys::system_telemetry();
-        return send_json(&mut stream, "200 OK", &telemetry_to_json(t), &cors);
-    }
-
-    if method == "GET" && pathname == "/local_ports" {
-        let ports = crate::sys::list_local_listening_ports(media_port);
-        return send_json(
-            &mut stream,
-            "200 OK",
-            &json!({ "ok": true, "ports": ports }),
-            &cors,
-        );
-    }
-
-    if method == "GET" && pathname == "/config_history" {
-        let snaps = list_config_snapshots(&paths.config_json);
-        return send_json(
-            &mut stream,
-            "200 OK",
-            &json!({ "ok": true, "snapshots": snaps }),
-            &cors,
-        );
-    }
-
-    if method == "POST" && pathname == "/rollback_config" {
-        let mut reader = BodyReader {
-            stream: &mut stream,
-            leftover,
-            pos: 0,
-        };
-        let body_bytes = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
-            Ok(b) => b,
-            Err(msg) => return send_json(&mut stream, "413 Payload Too Large", &json!({ "error": msg }), &cors),
-        };
-        let mut req_id = parse_query_param(query, "id").unwrap_or_default();
-        if req_id.is_empty() && !body_bytes.is_empty() {
-            if let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&body_bytes) {
-                req_id = map.get("id").and_then(Value::as_str).unwrap_or("").to_string();
-            }
-        }
-        let target = if req_id.trim().is_empty() { None } else { Some(req_id.as_str()) };
-        return match rollback_config_snapshot(&paths.config_json, target) {
-            Ok((restored_id, cfg)) => {
-                let snaps = list_config_snapshots(&paths.config_json);
-                send_json(
-                    &mut stream,
-                    "200 OK",
-                    &json!({
-                        "ok": true,
-                        "restoredId": restored_id,
-                        "config": Value::Object(cfg),
-                        "remainingCount": snaps.len()
-                    }),
-                    &cors,
-                )
-            }
-            Err(e) => send_json(
-                &mut stream,
-                "404 Not Found",
-                &json!({ "ok": false, "error": e.to_string() }),
-                &cors,
-            ),
-        };
-    }
-
-    if method == "GET" && pathname == "/user_media_list" {
-        let mut val = scan_user_media(paths, md5_cache);
-        if let Some(obj) = val.as_object_mut() {
-            obj.insert("ok".into(), Value::Bool(true));
-        }
-        return send_json(&mut stream, "200 OK", &val, &cors);
-    }
-
-    if method == "POST" && pathname == "/upload" {
-        return handle_upload(
-            &mut stream,
-            leftover,
-            query,
-            content_length,
-            is_chunked,
-            paths,
-            md5_cache,
-            &cors,
-        );
-    }
-
-    if method == "POST" && pathname == "/delete_media" {
-        return handle_delete_media(
-            &mut stream,
-            leftover,
-            query,
-            content_length,
-            is_chunked,
-            paths,
-            md5_cache,
-            &cors,
-        );
-    }
-
-    if method == "POST" && pathname == "/save_poster" {
-        return handle_save_poster(
-            &mut stream,
-            leftover,
-            query,
-            content_length,
-            is_chunked,
-            paths,
-            &cors,
-        );
-    }
-
-    if method == "POST" && pathname == "/analyze_media" {
-        return handle_analyze_media(
-            &mut stream,
-            leftover,
-            query,
-            content_length,
-            is_chunked,
-            paths,
-            &cors,
-        );
-    }
-
-    if method == "POST" && pathname == "/optimize_media" {
-        return handle_optimize_media(
-            &mut stream,
-            leftover,
-            query,
-            content_length,
-            is_chunked,
-            paths,
-            md5_cache,
-            &cors,
-        );
-    }
-
-    if (method == "GET" || method == "HEAD") && pathname == "/glass_backdrop" {
-        return handle_glass_backdrop(
-            &mut stream,
-            query,
-            if_none_match_hdr.as_deref(),
-            method == "HEAD",
-            paths,
-            &cors,
-        );
-    }
-
-    if method == "GET" || method == "HEAD" {
-        let head_only = method == "HEAD";
-        let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
-            resolve_safe_subpath(&paths.themes_assets_dir, rel)
-        } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
-            resolve_safe_subpath(&paths.user_media_dir, rel)
-        } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
-                resolve_safe_subpath(&paths.dist_dir, rel)
-                    .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-
-        if let Some(file_path) = resolved {
-            return serve_file(
-                &mut stream,
-                &file_path,
-                range_hdr.as_deref(),
-                if_none_match_hdr.as_deref(),
-                head_only,
-                &cors,
-            );
-        }
-    }
-
-    send_text(&mut stream, "404 Not Found", "Not found", &cors)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -3501,6 +3829,69 @@ mod tests {
         assert!(collected.contains("200 OK"), "SSE expected 200 OK, got: {collected}");
         assert!(collected.contains("text/event-stream"), "SSE content-type missing");
         assert!(collected.contains("event: telemetry"), "SSE initial telemetry missing");
+
+        // Sketch contours endpoint: 200 AGYS binary -> strong ETag -> 304 Not Modified
+        let (st_sk, hdr_sk, body_sk) = http_raw(
+            port,
+            format!("GET /sketch_contours?src=user_media/check.bmp&aspect=1.5&pos=50%25%2050%25 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_sk, 200);
+        assert!(body_sk.starts_with(b"AGYS"), "expected AGYS header");
+        assert!(crate::sketch::decode_agys_summary(&body_sk).is_some());
+        let sk_etag = hdr_sk
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("sketch ETag")
+            .trim()
+            .to_string();
+        assert!(!sk_etag.starts_with("W/"), "strong ETag expected, got {sk_etag}");
+        let (st_sk304, _, body_sk304) = http_raw(
+            port,
+            format!("GET /sketch_contours?src=user_media/check.bmp&aspect=1.5&pos=50%25%2050%25 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nIf-None-Match: {sk_etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_sk304, 304);
+        assert!(body_sk304.is_empty());
+
+        // HTTP/1.1 Keep-Alive reuse: 2 sequential GETs over a single TcpStream
+        let mut ka = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        ka.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        ka.write_all(
+            format!("GET /sys_power HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: keep-alive\r\n\r\nGET /sys_power HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        ).unwrap();
+        let mut ka_resp = Vec::new();
+        ka.read_to_end(&mut ka_resp).unwrap();
+        let ka_txt = String::from_utf8_lossy(&ka_resp);
+        assert_eq!(ka_txt.matches("HTTP/1.1 200 OK").count(), 2, "expected 2 responses on 1 keep-alive socket: {ka_txt}");
+        assert!(ka_txt.contains("Connection: keep-alive"));
+
+        // Protected /sys_processes and /trim_ram auth checks
+        let (st_p403, _, _) = http_raw(
+            port,
+            format!("GET /sys_processes HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_p403, 403);
+        let (st_p200, _, body_p200) = http_raw(
+            port,
+            format!("GET /sys_processes HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: tok123\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_p200, 200);
+        let jp: Value = serde_json::from_slice(&body_p200).unwrap();
+        assert_eq!(jp["ok"], true);
+        assert!(jp["processes"].is_array());
+
+        let (st_t403, _, _) = http_raw(
+            port,
+            format!("POST /trim_ram HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_t403, 403);
+        let (st_t200, _, body_t200) = http_raw(
+            port,
+            format!("POST /trim_ram HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: tok123\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_t200, 200);
+        let jt: Value = serde_json::from_slice(&body_t200).unwrap();
+        assert_eq!(jt["ok"], true);
+        assert!(jt["afterKb"].is_u64());
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);
