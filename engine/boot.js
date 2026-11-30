@@ -21,7 +21,55 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     return 'Evening protocol active — all systems at full power.';
   }
 
-  function buildCompassTicks() {
+  function resolveHoloPalette(hex) {
+    let r = 56, g = 189, b = 248;
+    const raw = String(hex || '').trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(raw)) {
+      r = parseInt(raw[0] + raw[0], 16);
+      g = parseInt(raw[1] + raw[1], 16);
+      b = parseInt(raw[2] + raw[2], 16);
+    } else if (/^[0-9a-f]{6}$/i.test(raw)) {
+      r = parseInt(raw.slice(0, 2), 16);
+      g = parseInt(raw.slice(2, 4), 16);
+      b = parseInt(raw.slice(4, 6), 16);
+    }
+    const maxCh = Math.max(r, g, b);
+    if (maxCh < 138 && maxCh > 0) {
+      const k = Math.min(2.1, 162 / maxCh);
+      r = Math.min(242, Math.round(r * k));
+      g = Math.min(242, Math.round(g * k));
+      b = Math.min(248, Math.round(b * k));
+    }
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum < 112) {
+      const lift = Math.min(0.28, (116 - lum) / 260);
+      r = Math.min(255, Math.round(r + (255 - r) * lift));
+      g = Math.min(255, Math.round(g + (255 - g) * lift));
+      b = Math.min(255, Math.round(b + (255 - b) * lift));
+    }
+    const mixW = (t) => [
+      Math.round(r + (255 - r) * t),
+      Math.round(g + (255 - g) * t),
+      Math.round(b + (255 - b) * t)
+    ];
+    const [mr, mg, mb] = mixW(0.34);
+    const [ir, ig, ib] = mixW(0.58);
+    const [pr, pg, pb] = mixW(0.78);
+    return {
+      rgb: `${r}, ${g}, ${b}`,
+      primary: `rgb(${r}, ${g}, ${b})`,
+      mid: `rgb(${mr}, ${mg}, ${mb})`,
+      midRgb: `${mr}, ${mg}, ${mb}`,
+      ice: `rgb(${ir}, ${ig}, ${ib})`,
+      iceRgb: `${ir}, ${ig}, ${ib}`,
+      pale: `rgb(${pr}, ${pg}, ${pb})`,
+      paleRgb: `${pr}, ${pg}, ${pb}`,
+      bgCenter: `rgb(${Math.round(4 + r * 0.08)}, ${Math.round(7 + g * 0.09)}, ${Math.round(13 + b * 0.11)})`,
+      bgMid: `rgb(${Math.round(2 + r * 0.025)}, ${Math.round(4 + g * 0.03)}, ${Math.round(10 + b * 0.04)})`
+    };
+  }
+
+  function buildCompassTicks(holoPrimary, accRgb) {
     let out = '';
     for (let i = 0; i < 72; i++) {
       const deg = i * 5;
@@ -29,7 +77,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       const mid = !major && i % 6 === 0;
       const y1 = major ? 6 : (mid ? 9 : 12);
       const y2 = 17;
-      const stroke = major ? '#f8fafc' : (mid ? '#38bdf8' : 'rgba(56,189,248,0.34)');
+      const stroke = major ? '#f8fafc' : (mid ? holoPrimary : `rgba(${accRgb},0.34)`);
       const sw = major ? 1.8 : (mid ? 1.2 : 0.8);
       out += `<line x1="126" y1="${y1}" x2="126" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" transform="rotate(${deg} 126 126)"/>`;
     }
@@ -55,8 +103,12 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
     const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
     const themeAcc = (uiTheme && uiTheme.primary) || '#38bdf8';
-    const holoCyan = '#38bdf8';
-    const holoIce = '#bae6fd';
+    const hp = resolveHoloPalette(themeAcc);
+    const holoCyan = hp.primary;
+    const holoIce = hp.ice;
+    const holoMid = hp.mid;
+    const holoPale = hp.pale;
+    const accRgb = hp.rgb;
     const holoAmber = '#fbbf24';
     const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
@@ -72,7 +124,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: fixed;
         inset: 0;
         z-index: 2147483000;
-        background: radial-gradient(ellipse 66% 56% at 50% 45%, #07192d 0%, #030814 56%, #010308 100%);
+        background: radial-gradient(ellipse 66% 56% at 50% 45%, ${hp.bgCenter} 0%, ${hp.bgMid} 56%, #010308 100%);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -106,10 +158,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         z-index: 1;
         pointer-events: none;
         background:
-          radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.08) 0%, transparent 52%),
-          repeating-radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.045) 0 1px, transparent 1px 86px),
-          linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(56, 189, 248, 0.045) 50%, transparent calc(50% + 0.5px)),
-          linear-gradient(0deg, transparent calc(45% - 0.5px), rgba(56, 189, 248, 0.045) 45%, transparent calc(45% + 0.5px));
+          radial-gradient(circle at 50% 45%, rgba(${accRgb}, 0.08) 0%, transparent 52%),
+          repeating-radial-gradient(circle at 50% 45%, rgba(${accRgb}, 0.045) 0 1px, transparent 1px 86px),
+          linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(${accRgb}, 0.045) 50%, transparent calc(50% + 0.5px)),
+          linear-gradient(0deg, transparent calc(45% - 0.5px), rgba(${accRgb}, 0.045) 45%, transparent calc(45% + 0.5px));
       }
       #agy-boot-overlay .agy-j-vignette {
         position: absolute;
@@ -126,7 +178,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         z-index: 3;
         pointer-events: none;
         opacity: 0;
-        background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.14) 50%, transparent);
+        background: linear-gradient(180deg, transparent, rgba(${accRgb}, 0.14) 50%, transparent);
       }
       #agy-boot-overlay .agy-j-scan.sweep {
         animation: agyJScan 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -141,7 +193,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         width: 22px;
         height: 22px;
         z-index: 4;
-        border-color: rgba(56, 189, 248, 0.65);
+        border-color: rgba(${accRgb}, 0.65);
         border-style: solid;
         opacity: 0;
         animation: agyJCornerIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
@@ -210,10 +262,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-j-skip {
         cursor: pointer;
-        background: rgba(56, 189, 248, 0.06);
-        border: 1px solid rgba(56, 189, 248, 0.28);
+        background: rgba(${accRgb}, 0.06);
+        border: 1px solid rgba(${accRgb}, 0.28);
         border-radius: 999px;
-        color: #bae6fd;
+        color: ${holoIce};
         padding: 5px 12px;
         font-family: inherit;
         font-size: 9.5px;
@@ -223,7 +275,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       #agy-boot-overlay .agy-j-skip:hover {
         color: #ffffff;
         border-color: ${holoCyan};
-        background: rgba(56, 189, 248, 0.16);
+        background: rgba(${accRgb}, 0.16);
       }
 
       #agy-boot-overlay .agy-j-wing {
@@ -242,13 +294,13 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-j-wing-l {
         left: 34px;
-        border-left: 1.5px solid rgba(56, 189, 248, 0.32);
+        border-left: 1.5px solid rgba(${accRgb}, 0.32);
         padding-left: 12px;
         text-align: left;
       }
       #agy-boot-overlay .agy-j-wing-r {
         right: 34px;
-        border-right: 1.5px solid rgba(56, 189, 248, 0.32);
+        border-right: 1.5px solid rgba(${accRgb}, 0.32);
         padding-right: 12px;
         text-align: right;
       }
@@ -267,10 +319,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay .agy-j-kv b {
         font-weight: 500;
-        color: #e0f2fe;
+        color: ${holoPale};
       }
       #agy-boot-overlay .agy-j-kv b.ok {
-        color: #7dd3fc;
+        color: ${holoMid};
       }
       #agy-boot-overlay .agy-j-kv b.amber {
         color: ${holoAmber};
@@ -278,7 +330,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       #agy-boot-overlay .agy-j-hex {
         font-size: 9px;
         line-height: 1.8;
-        color: rgba(186, 230, 253, 0.34);
+        color: rgba(${hp.iceRgb}, 0.34);
         letter-spacing: 0.15em;
       }
       @media (max-width: 840px) {
@@ -308,7 +360,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: absolute;
         inset: -18px;
         border-radius: 50%;
-        background: radial-gradient(circle, rgba(56, 189, 248, 0.20) 0%, rgba(14, 165, 233, 0.07) 44%, transparent 72%);
+        background: radial-gradient(circle, rgba(${accRgb}, 0.20) 0%, rgba(${accRgb}, 0.07) 44%, transparent 72%);
         transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
         pointer-events: none;
       }
@@ -320,7 +372,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: absolute;
         inset: 14px;
         border-radius: 50%;
-        border: 1.5px solid rgba(125, 211, 252, 0.85);
+        border: 1.5px solid rgba(${hp.midRgb}, 0.85);
         opacity: 0;
         transform: scale(0.55);
         pointer-events: none;
@@ -336,7 +388,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         position: absolute;
         inset: 22px;
         border-radius: 50%;
-        background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.22) 0deg, rgba(56, 189, 248, 0.04) 55deg, transparent 85deg, transparent 360deg);
+        background: conic-gradient(from 0deg, rgba(${accRgb}, 0.22) 0deg, rgba(${accRgb}, 0.04) 55deg, transparent 85deg, transparent 360deg);
         -webkit-mask-image: radial-gradient(circle, transparent 52%, #000 54%, #000 100%);
         mask-image: radial-gradient(circle, transparent 52%, #000 54%, #000 100%);
         animation: agyJSpinCW 3.4s linear infinite;
@@ -370,7 +422,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       }
       #agy-boot-overlay.verified .agy-j-ring-2 path,
       #agy-boot-overlay.verified .agy-j-ring-2 circle.arc {
-        stroke: #e0f2fe;
+        stroke: ${holoPale};
         transition: stroke 0.4s ease;
       }
       #agy-boot-overlay .agy-j-brackets {
@@ -410,7 +462,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         stroke-width: 4;
         stroke-linecap: round;
         stroke-linejoin: round;
-        filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
+        filter: drop-shadow(0 0 10px rgba(${accRgb}, 0.55));
       }
       #agy-boot-overlay .agy-j-path.trace {
         animation: agyJTrace 0.96s cubic-bezier(0.28, 0.08, 0.22, 1) forwards;
@@ -424,7 +476,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         object-fit: contain;
         clip-path: inset(88% 0 0 0);
         opacity: 0;
-        filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.42));
+        filter: drop-shadow(0 0 14px rgba(${accRgb}, 0.42));
         transition: clip-path 0.78s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
       }
       #agy-boot-overlay .agy-j-fill.filled {
@@ -454,8 +506,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         font-size: 13.5px;
         font-weight: 500;
         letter-spacing: 0.28em;
-        color: #e0f2fe;
-        text-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+        color: ${holoPale};
+        text-shadow: 0 0 14px rgba(${accRgb}, 0.42);
       }
       #agy-boot-overlay .agy-j-vsub {
         font-size: 10px;
@@ -467,7 +519,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         width: 180px;
         height: 1.5px;
         margin-top: 4px;
-        background: rgba(56, 189, 248, 0.16);
+        background: rgba(${accRgb}, 0.16);
         overflow: hidden;
         border-radius: 999px;
       }
@@ -500,26 +552,26 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         font-weight: 200;
         letter-spacing: 0.045em;
         line-height: 1.15;
-        background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 58%, #7dd3fc 100%);
+        background: linear-gradient(180deg, #ffffff 0%, ${holoPale} 58%, ${holoMid} 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         color: #f8fafc;
-        filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.38));
+        filter: drop-shadow(0 0 22px rgba(${accRgb}, 0.38));
       }
       #agy-boot-overlay .agy-j-herosub {
         font-family: 'Avenir Next', 'SF Pro Display', -apple-system, sans-serif;
         font-size: 14px;
         font-weight: 300;
         letter-spacing: 0.055em;
-        color: rgba(224, 242, 254, 0.88);
+        color: rgba(${hp.paleRgb}, 0.88);
         text-shadow: 0 1px 12px rgba(0, 0, 0, 0.72);
       }
       #agy-boot-overlay .agy-j-stamp {
         margin-top: 4px;
         padding: 3px 11px;
         border-radius: 999px;
-        background: rgba(56, 189, 248, 0.09);
-        border: 1px solid rgba(56, 189, 248, 0.26);
+        background: rgba(${accRgb}, 0.09);
+        border: 1px solid rgba(${accRgb}, 0.26);
         font-size: 9.5px;
         letter-spacing: 0.22em;
         color: ${holoIce};
@@ -555,7 +607,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         width: 36vw;
         max-width: 440px;
         height: 2px;
-        background: rgba(56, 189, 248, 0.14);
+        background: rgba(${accRgb}, 0.14);
         border-radius: 999px;
         overflow: hidden;
       }
@@ -622,22 +674,22 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
           <div class="agy-j-radar"></div>
 
           <svg class="agy-j-ring-1" viewBox="0 0 252 252">
-            <circle cx="126" cy="126" r="122" fill="none" stroke="rgba(56,189,248,0.18)" stroke-width="1" stroke-dasharray="140 24 88 24" />
-            ${buildCompassTicks()}
+            <circle cx="126" cy="126" r="122" fill="none" stroke="rgba(${accRgb},0.18)" stroke-width="1" stroke-dasharray="140 24 88 24" />
+            ${buildCompassTicks(holoCyan, accRgb)}
             <circle cx="126" cy="4" r="2.2" fill="${holoAmber}" />
             <circle cx="248" cy="126" r="2" fill="${holoCyan}" />
           </svg>
 
           <svg class="agy-j-ring-2" viewBox="0 0 212 212">
             <circle class="arc" cx="106" cy="106" r="98" fill="none" stroke="${holoCyan}" stroke-opacity="0.78" stroke-width="2.4" stroke-dasharray="146 58 92 64 118 136" stroke-linecap="round" />
-            <circle cx="106" cy="106" r="88" fill="none" stroke="rgba(186,230,253,0.22)" stroke-width="1" stroke-dasharray="44 18 12 18" />
+            <circle cx="106" cy="106" r="88" fill="none" stroke="rgba(${hp.iceRgb},0.22)" stroke-width="1" stroke-dasharray="44 18 12 18" />
             <circle cx="106" cy="8" r="3" fill="#f8fafc" />
             <circle cx="106" cy="204" r="2.2" fill="${holoCyan}" />
           </svg>
 
           <svg class="agy-j-ring-3" viewBox="0 0 164 164">
-            <circle cx="82" cy="82" r="76" fill="none" stroke="rgba(125,211,252,0.40)" stroke-width="1.2" stroke-dasharray="3 7" />
-            <circle cx="82" cy="82" r="64" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="1" stroke-dasharray="28 52" />
+            <circle cx="82" cy="82" r="76" fill="none" stroke="rgba(${hp.midRgb},0.40)" stroke-width="1.2" stroke-dasharray="3 7" />
+            <circle cx="82" cy="82" r="64" fill="none" stroke="rgba(${accRgb},0.22)" stroke-width="1" stroke-dasharray="28 52" />
           </svg>
 
           <svg class="agy-j-brackets" viewBox="0 0 152 152">

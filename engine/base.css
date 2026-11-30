@@ -1,0 +1,246 @@
+/* Antigravity Dark Studio — Static Base Stylesheet (served via /engine/base.css, ETag/304 cached) */
+/* Invariants: 0 live backdrop-filter blur, 0 :has(), 0 universal * rules */
+
+@keyframes agyGreetUnveil {
+  0% { opacity: 0; transform: translateY(10px); clip-path: inset(0 28% 0 28%); }
+  62% { opacity: 1; clip-path: inset(0 0% 0 0%); }
+  100% { opacity: 1; transform: translateY(0); clip-path: inset(0 0% 0 0%); }
+}
+@keyframes agyGreetGlint {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+@keyframes agyGreetBeam {
+  0% { opacity: 0; transform: translateX(-50%) scaleX(0); }
+  48% { opacity: 0.95; }
+  100% { opacity: 0.84; transform: translateX(-50%) scaleX(1); }
+}
+@keyframes agyThinkPulse {
+  0%, 100% { opacity: 0.22; }
+  50% { opacity: 0.90; }
+}
+
+.agy-shell { --agy-react-rgb: var(--agy-react-base-rgb, 148, 163, 184); }
+.agy-shell[data-agy-sys-state="warn"] { --agy-react-rgb: 251, 191, 36; }
+.agy-shell[data-agy-sys-state="crit"] { --agy-react-rgb: 248, 113, 113; }
+
+/* Sidebar inner transparency & scroll sticky fade */
+.agy-shell .bg-sidebar .bg-sidebar,
+.agy-shell [data-sidebar="true"] .bg-sidebar,
+.agy-shell .bg-sidebar [class*="group/headerbtn"],
+.agy-shell .bg-sidebar [class*="group/section-header"] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+.agy-shell .bg-sidebar .agy-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.14s ease !important;
+}
+.agy-shell .bg-sidebar [class*="group/headerbtn"]:hover,
+.agy-shell .bg-sidebar a:hover {
+  background: var(--agy-sb-hover) !important;
+}
+
+/* AI Response Card & Markdown Typography */
+.agy-shell [data-testid="agent-response"] {
+  background: var(--agy-ai-bg) !important;
+  border-radius: var(--agy-rad) !important;
+  line-height: var(--agy-lh) !important;
+  backdrop-filter: none !important;
+  border: 1px solid var(--agy-ai-border) !important;
+  padding: var(--agy-pad-card) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.agy-shell [data-testid="agent-response"],
+.agy-shell .agy-user-bubble {
+  font-size: var(--agy-font-scale, 100%) !important;
+}
+.agy-shell [data-testid="agent-response"] pre {
+  background: rgba(5, 7, 11, 0.90) !important;
+  border-radius: var(--agy-rad-sm) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+}
+.agy-shell [data-testid="agent-response"] :not(pre) > code {
+  background: rgba(6, 9, 15, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 5px !important;
+  padding: 1px 5px !important;
+  color: #e2e8f0 !important;
+}
+.agy-shell [data-testid="agent-response"] blockquote {
+  border-left: 2px solid var(--agy-primary) !important;
+  background: rgba(255, 255, 255, 0.032) !important;
+  padding: 6px 12px !important;
+  border-radius: 0 7px 7px 0 !important;
+}
+.agy-shell [data-testid="agent-response"] a {
+  color: var(--agy-primary) !important;
+  text-decoration-color: rgba(var(--agy-accent-rgb), 0.45) !important;
+}
+.agy-shell .overflow-y-auto::-webkit-scrollbar { width: 6px !important; }
+.agy-shell .overflow-y-auto::-webkit-scrollbar-track { background: transparent !important; }
+.agy-shell .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: rgba(var(--agy-accent-rgb), 0.28) !important;
+  border-radius: 9999px !important;
+}
+.agy-shell .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--agy-accent-rgb), 0.50) !important;
+}
+.agy-shell [data-main-content-body="true"] :is(h1, h2) {
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* User Bubble & Composer */
+.agy-button-custom.border.border-border {
+  background: var(--agy-btn-bg) !important;
+  border-color: var(--agy-border) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
+}
+.agy-user-bubble-frame {
+  background: var(--agy-bub-frame) !important;
+  box-shadow: var(--agy-bub-shadow) !important;
+  border-radius: var(--agy-rad-bub) !important;
+  position: relative !important;
+  overflow: visible !important;
+  padding: var(--agy-bub-pad) !important;
+}
+.agy-user-bubble {
+  background: var(--agy-bub-bg) !important;
+  border-radius: var(--agy-rad-bub-in) !important;
+  padding: 8px 16px !important;
+  color: var(--agy-bub-fg) !important;
+  text-shadow: var(--agy-bub-txt-shadow, none) !important;
+  border: var(--agy-bub-inner-border) !important;
+  overflow: visible !important;
+  font-weight: 450 !important;
+}
+.agy-user-bubble :is(p, span, div, a, li, code, strong, em) {
+  color: var(--agy-bub-fg) !important;
+}
+.surface-composer {
+  background: var(--agy-comp-bg) !important;
+  border-radius: var(--agy-rad-comp) !important;
+  padding: var(--agy-comp-pad) !important;
+  box-shadow: var(--agy-comp-shadow) !important;
+  position: relative !important;
+  transition: background 0.18s ease, box-shadow 0.18s ease !important;
+}
+.surface-composer-card {
+  background: var(--agy-comp-card-bg) !important;
+  border-radius: var(--agy-rad-card) !important;
+  backdrop-filter: none !important;
+  border: var(--agy-comp-inner-border) !important;
+  transition: background 0.24s ease, border-color 0.2s ease, box-shadow 0.22s ease !important;
+}
+
+/* Composer Pills & Bottom Toolbar */
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]),
+.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] :is(button, [role="button"]) {
+  background: var(--agy-pill-bg) !important;
+  color: var(--agy-pill-fg) !important;
+  border: 1px solid var(--agy-pill-border) !important;
+  border-radius: 9999px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
+  margin: 1px 2px !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+.surface-composer :is([data-testid="branch-pill-trigger"], [aria-label="Select Environment"]),
+.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] :is(button, [role="button"]):not([data-testid="project-selector-trigger"]) {
+  padding-left: 8px !important;
+  padding-right: 7px !important;
+  gap: 4px !important;
+}
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]):hover,
+.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] :is(button, [role="button"]):hover {
+  background: var(--agy-pill-hover-bg) !important;
+  border-color: var(--agy-border) !important;
+  color: var(--agy-pill-fg) !important;
+}
+.surface-composer :is([data-testid="project-selector-trigger"], [data-testid="branch-pill-trigger"], [aria-label="Select Environment"]) :is(span, svg, div),
+.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] :is(button, [role="button"]) :is(span, svg, div) {
+  color: var(--agy-pill-fg) !important;
+}
+.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] .ml-auto > :is(button, span, div) {
+  background: var(--agy-pill-bg) !important;
+  color: var(--agy-pill-fg) !important;
+  border-radius: 9999px !important;
+  padding: 2px 8px !important;
+}
+
+/* Stealth Sidebar Trigger */
+#agy-custom-theme-sidebar-btn {
+  opacity: var(--agy-stealth-op, 0.68);
+  transition: opacity 0.18s ease, color 0.18s ease !important;
+}
+#agy-custom-theme-sidebar-btn svg {
+  color: var(--agy-stealth-svg, rgba(203, 213, 225, 0.56)) !important;
+  transition: color 0.18s ease !important;
+}
+#agy-custom-theme-sidebar-btn:hover { opacity: 1 !important; }
+#agy-custom-theme-sidebar-btn:hover svg { color: var(--agy-primary) !important; }
+
+/* Settings Modal & Studio Dialog */
+.settings-modal-container {
+  background: var(--agy-modal-bg) !important;
+  border: 1px solid var(--agy-border) !important;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), 0 0 24px var(--agy-main-glow) !important;
+  backdrop-filter: none !important;
+}
+#agy-custom-theme-modal-dialog {
+  background: var(--agy-modal-bg) !important;
+  border-color: var(--agy-border) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px var(--agy-main-glow) !important;
+}
+#agy-custom-theme-modal-header {
+  background: var(--agy-modal-hdr-bg) !important;
+}
+#agy-custom-theme-badge {
+  color: var(--agy-primary) !important;
+  border-color: var(--agy-border) !important;
+  background: var(--agy-raw-glow) !important;
+}
+
+/* Live Background Layer, Browser Hole, Safe Mode & Clean Screenshot Mode */
+.agy-shell > #agy-live-bg-layer,
+#agy-live-bg-layer {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#agy-live-bg-layer.agy-bg-hidden { display: none !important; }
+body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer {
+  clip-path: var(--agy-hole-clip, none) !important;
+}
+[data-agy-safe-mode="1"] .agy-shell::before { display: none !important; }
+[data-agy-safe-mode="1"] .agy-sheet [data-split-overlaid="true"],
+[data-agy-safe-mode="1"] .agy-sheet[data-side-panel-maximized="true"] :is([data-main-content-header], [data-main-content-body]) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child, #agy-micro-hud, #agy-conv-map, #agy-sys-inspector, #agy-ambient-clock .agy-clk-op, #agy-ambient-clock .agy-clk-telem) {
+  display: none !important;
+}
+html[data-agy-clean-shot="1"] .agy-shell::before {
+  clip-path: polygon(0 0, 100% 0, 100% 35px, 0 35px) !important;
+}
+
+@media (max-width: 640px) {
+  .agy-user-bubble-frame::before,
+  .surface-composer::before {
+    transform: scale(0.78);
+    transform-origin: bottom right;
+  }
+}

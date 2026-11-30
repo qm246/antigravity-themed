@@ -1,5 +1,28 @@
 window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
-  const { findActiveShell, getState, clearRevealRaf } = ctx;
+  const { findActiveShell, getState, clearRevealRaf, THEMES, DEFAULT_THEME_KEY, resolveUiTheme } = ctx;
+  function resolveRevealInk(st) {
+    let r = 148, g = 188, b = 238;
+    try {
+      const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
+      const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
+      const raw = String((uiTheme && uiTheme.primary) || '').trim().replace(/^#/, '');
+      if (/^[0-9a-f]{3}$/i.test(raw)) {
+        r = parseInt(raw[0] + raw[0], 16);
+        g = parseInt(raw[1] + raw[1], 16);
+        b = parseInt(raw[2] + raw[2], 16);
+      } else if (/^[0-9a-f]{6}$/i.test(raw)) {
+        r = parseInt(raw.slice(0, 2), 16);
+        g = parseInt(raw.slice(2, 4), 16);
+        b = parseInt(raw.slice(4, 6), 16);
+      }
+    } catch (e) {}
+    const mix = (a, c, t) => Math.round(a + (c - a) * t);
+    return {
+      bg: `rgb(${Math.round(5 + r * 0.025)}, ${Math.round(7 + g * 0.025)}, ${Math.round(12 + b * 0.032)})`,
+      freshRgb: `${mix(255, r, 0.34)}, ${mix(255, g, 0.34)}, ${mix(255, b, 0.34)}`,
+      settledRgb: `${mix(232, r, 0.28)}, ${mix(239, g, 0.28)}, ${mix(252, b, 0.28)}`
+    };
+  }
   function parseObjPosRatio(posStr) {
     const parts = String(posStr || '50% 50%').trim().split(/\s+/);
     const mapTok = (tok, def) => {
@@ -552,10 +575,11 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       return;
     }
 
+    const ink = resolveRevealInk(st);
     const shell = findActiveShell();
     if (shell) shell.classList.add('agy-revealing');
     layer.classList.remove('agy-bg-hidden');
-    layer.style.background = '#06080e';
+    layer.style.background = ink.bg;
     canvas.style.display = 'block';
     const rect = (shell || layer).getBoundingClientRect();
     const dpr = Math.min(1.25, window.devicePixelRatio || 1);
@@ -572,7 +596,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
     }
 
     // Paint dark canvas base immediately so async Rust contour fetch has zero flash
-    ctx.fillStyle = '#06080e';
+    ctx.fillStyle = ink.bg;
     ctx.fillRect(0, 0, cw, ch);
 
     const activeMedia = (isVideoMode && videoEl && videoEl.readyState >= 2)
@@ -597,7 +621,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
       cacheCanvas.height = ch;
       let cacheCtx = cacheCanvas.getContext('2d');
       if (cacheCtx) {
-        cacheCtx.fillStyle = '#06080e';
+        cacheCtx.fillStyle = ink.bg;
         cacheCtx.fillRect(0, 0, cw, ch);
         cacheCtx.lineCap = 'round';
         cacheCtx.lineJoin = 'round';
@@ -635,7 +659,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         if (!pts || pts.length < 4) return;
         const vertCount = pts.length >> 1;
         const alpha = isFresh ? 0.96 : (0.48 + 0.40 * wFactor);
-        targetCtx.strokeStyle = isFresh ? `rgba(255, 255, 255, ${alpha})` : `rgba(232, 239, 252, ${alpha.toFixed(2)})`;
+        targetCtx.strokeStyle = isFresh ? `rgba(${ink.freshRgb}, ${alpha})` : `rgba(${ink.settledRgb}, ${alpha.toFixed(2)})`;
         targetCtx.lineWidth = (0.64 + 0.78 * wFactor) * dpr;
         targetCtx.beginPath();
         targetCtx.moveTo(pts[0] * cw, pts[1] * ch);
@@ -696,7 +720,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         }
 
         ctx.clearRect(0, 0, cw, ch);
-        ctx.fillStyle = '#06080e';
+        ctx.fillStyle = ink.bg;
         ctx.fillRect(0, 0, cw, ch);
         if (!strokes) return;
         ctx.save();

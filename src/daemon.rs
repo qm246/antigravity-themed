@@ -611,7 +611,14 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         file_stamp(&engine_dir.join("reveal.js")),
         file_stamp(&engine_dir.join("palette.js")),
         file_stamp(&engine_dir.join("reader.js")),
+        file_stamp(&engine_dir.join("base.css")),
     ];
+    let dist_watcher = crate::sys::DirWatcher::new(&paths.dist_dir);
+    let src_watcher = if opts.watch_themes {
+        crate::sys::MultiDirWatcher::new(&[&engine_dir, &paths.themes_dir])
+    } else {
+        None
+    };
     let mut last_scan = Instant::now() - Duration::from_secs(10);
     let mut sprint_until: Option<Instant> = None;
     let mut sprint_attached = false;
@@ -630,7 +637,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             sprint_attached = false;
         }
 
-        if opts.watch_themes {
+        if opts.watch_themes && src_watcher.as_ref().map(|w| w.poll_changed()).unwrap_or(true) {
             let cur_themes = file_stamp(&paths.themes_json);
             let cur_engine = file_stamp(&paths.engine_js);
             let cur_lazy_stamps = [
@@ -639,6 +646,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                 file_stamp(&engine_dir.join("reveal.js")),
                 file_stamp(&engine_dir.join("palette.js")),
                 file_stamp(&engine_dir.join("reader.js")),
+                file_stamp(&engine_dir.join("base.css")),
             ];
             if cur_themes != last_themes_stamp
                 || cur_engine != last_engine_stamp
@@ -673,18 +681,20 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             }
         }
 
-        let cur_payload_stamp = file_stamp(&paths.payload_js);
-        if cur_payload_stamp != last_payload_stamp {
-            last_payload_stamp = cur_payload_stamp;
-            if cur_payload_stamp.is_some() {
-                append_log(
-                    &paths.log_file,
-                    "Detected dist/theme_payload.js update; hot-reloading attached pages.",
-                    opts.echo_stdout,
-                );
-                let map = sessions.lock().unwrap();
-                for tx in map.values() {
-                    let _ = tx.send(SessionCmd::Reinject);
+        if dist_watcher.as_ref().map(|w| w.poll_changed()).unwrap_or(true) {
+            let cur_payload_stamp = file_stamp(&paths.payload_js);
+            if cur_payload_stamp != last_payload_stamp {
+                last_payload_stamp = cur_payload_stamp;
+                if cur_payload_stamp.is_some() {
+                    append_log(
+                        &paths.log_file,
+                        "Detected dist/theme_payload.js update; hot-reloading attached pages.",
+                        opts.echo_stdout,
+                    );
+                    let map = sessions.lock().unwrap();
+                    for tx in map.values() {
+                        let _ = tx.send(SessionCmd::Reinject);
+                    }
                 }
             }
         }

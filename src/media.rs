@@ -282,6 +282,7 @@ fn mime_for_path(path: &Path) -> &'static str {
         "bmp" => "image/bmp",
         "woff2" => "font/woff2",
         "js" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
         _ => "application/octet-stream",
     }
 }
@@ -3505,7 +3506,7 @@ fn handle_connection(
             } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
                 resolve_safe_subpath(&paths.user_media_dir, rel)
             } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css") {
                     resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
                 } else {

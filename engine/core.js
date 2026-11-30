@@ -1525,6 +1525,26 @@
       styleEl.id = 'antigravity-custom-theme-active';
       document.head.appendChild(styleEl);
     }
+    const baseMedia = window.__AGY_MEDIA_BASE_URL__
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (baseMedia) {
+      let baseLink = $id('antigravity-custom-theme-base-css');
+      const wantHref = `${baseMedia}/engine/base.css?v=${encodeURIComponent(BUILD_VER)}`;
+      if (!baseLink) {
+        baseLink = document.createElement('link');
+        baseLink.id = 'antigravity-custom-theme-base-css';
+        baseLink.rel = 'stylesheet';
+        baseLink.href = wantHref;
+        if (styleEl && styleEl.parentNode) {
+          styleEl.parentNode.insertBefore(baseLink, styleEl);
+        } else {
+          document.head.appendChild(baseLink);
+        }
+      } else if (baseLink.getAttribute('href') !== wantHref) {
+        baseLink.href = wantHref;
+      }
+    }
 
     const dnProfile = getDayNightProfile(st);
     window.__AGY_LAST_NIGHT_PHASE__ = dnProfile.phase;
@@ -1696,10 +1716,44 @@
     const aiBgFinal = effectiveAiCardBg || `rgba(${overlayRgb}, ${aiAlpha.toFixed(2)})`;
     const bubRad = bubbleTheme.fixedRadius || (bubbleTheme.isScroll ? '6px' : `${uiRad}px`);
     const bubInRad = bubbleTheme.fixedRadius ? `calc(${bubbleTheme.fixedRadius} - 1px)` : (bubbleTheme.isScroll ? '5px' : `${Math.max(5, uiRad - 1)}px`);
+    const padCard = st.msgSpacing === 'compact' ? '9px 13px' : (st.msgSpacing === 'relaxed' ? '16px 20px' : '12px 16px');
+    const bubFrameBg = bubbleTheme.accentBar
+      ? `linear-gradient(90deg, ${darkAccentHex} 0%, ${darkAccentHex} 3px, rgba(255, 255, 255, 0.10) 3px, rgba(255, 255, 255, 0.08) 100%)`
+      : bubbleTheme.frameBg;
     const rootStyle = document.documentElement && document.documentElement.style;
     if (rootStyle) {
       const vars = {
+        '--agy-primary': mainTheme.primary || '#94a3b8',
+        '--agy-accent-rgb': darkAccentRgb,
+        '--agy-react-base-rgb': dnProfile.warmRgb || darkAccentRgb,
+        '--agy-border': mainTheme.borderColor || 'rgba(148, 163, 184, 0.28)',
+        '--agy-main-glow': mainGlow,
+        '--agy-raw-glow': mainTheme.glow || 'rgba(148, 163, 184, 0.22)',
+        '--agy-sb-hover': sidebarHoverBg,
+        '--agy-btn-bg': btnBg,
+        '--agy-modal-bg': modalBg,
+        '--agy-modal-hdr-bg': mainTheme.modalHeaderBg || 'rgba(22, 16, 14, 0.85)',
         '--agy-ai-bg': aiBgFinal,
+        '--agy-ai-border': mainTheme.aiCardBorder || 'rgba(255, 255, 255, 0.1)',
+        '--agy-pad-card': padCard,
+        '--agy-bub-bg': bubbleTheme.bg,
+        '--agy-bub-fg': bubbleTheme.textColor,
+        '--agy-bub-frame': bubFrameBg,
+        '--agy-bub-shadow': `0 4px 18px rgba(0, 0, 0, 0.48), 0 0 12px ${bubbleGlow}`,
+        '--agy-bub-pad': bubbleTheme.accentBar ? '1px 1px 1px 3px' : '1.2px',
+        '--agy-bub-inner-border': innerBubbleBorder,
+        '--agy-bub-txt-shadow': bubbleTheme.textShadow || 'none',
+        '--agy-comp-bg': inputOuterBorder,
+        '--agy-comp-pad': composerPad,
+        '--agy-comp-shadow': composerShadow,
+        '--agy-comp-card-bg': inputCardBg,
+        '--agy-comp-inner-border': composerInnerBorder,
+        '--agy-pill-bg': pillBg,
+        '--agy-pill-fg': pillText,
+        '--agy-pill-border': pillBorder,
+        '--agy-pill-hover-bg': pillHoverBg,
+        '--agy-stealth-op': st.stealthTrigger ? '0.68' : '1',
+        '--agy-stealth-svg': st.stealthTrigger ? 'rgba(203, 213, 225, 0.56)' : (mainTheme.primary || '#94a3b8'),
         '--agy-rad': `${uiRad}px`,
         '--agy-rad-sm': `${Math.max(6, uiRad - 2)}px`,
         '--agy-rad-bub': bubRad,
@@ -1715,70 +1769,16 @@
     }
     const oldDyn = $id('antigravity-custom-theme-dyn');
     if (oldDyn) oldDyn.remove();
-    const padCard = st.msgSpacing === 'compact' ? '9px 13px' : (st.msgSpacing === 'relaxed' ? '16px 20px' : '12px 16px');
     const pGapCss = st.msgSpacing === 'compact'
       ? `${AR} p{margin-bottom:0.45em!important;}`
       : (st.msgSpacing === 'relaxed' ? `${AR} p{margin-bottom:0.85em!important;}${AR} :is(h2,h3){margin-top:1.15em!important;}` : '');
     const aiCardCss = effectiveAiCardBg ? `
-      ${AR} {
-        background: var(--agy-ai-bg) !important;
-        border-radius: var(--agy-rad) !important;
-        line-height: var(--agy-lh) !important;
-        backdrop-filter: none !important;
-        border: 1px solid ${mainTheme.aiCardBorder || 'rgba(255, 255, 255, 0.1)'} !important;
-        padding: ${padCard} !important;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34) !important;
-        box-sizing: border-box !important;
-        overflow: hidden !important;
-      }
       ${effectiveWpEnabled ? `body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not([data-agy-has-hole="1"]){background:var(--agy-ai-bg)!important;}` : ''}
-      .agy-user-bubble-frame{border-radius:var(--agy-rad-bub)!important;}
-      .agy-user-bubble{border-radius:var(--agy-rad-bub-in)!important;}
-      .surface-composer{border-radius:var(--agy-rad-comp)!important;}
-      .surface-composer-card{border-radius:var(--agy-rad-card)!important;}
       ${pGapCss}
-      ${AR} pre {
-        background: ${preCodeBg} !important;
-        border-radius: var(--agy-rad-sm) !important;
-        border: 1px solid rgba(255, 255, 255, 0.10) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 10px rgba(0, 0, 0, 0.35) !important;
-      }
       ${codeFontCss ? `${AR} :is(pre, code), .agy-shell [data-side-panel-body="true"] :is(pre, code) { ${codeFontCss} }` : ''}
-      ${AR} :not(pre) > code {
-        background: rgba(6, 9, 15, 0.82) !important;
-        border: 1px solid rgba(255, 255, 255, 0.11) !important;
-        border-radius: 5px !important;
-        padding: 1px 5px !important;
-        color: #e2e8f0 !important;
-      }
-      ${AR} blockquote {
-        border-left: 2px solid ${mainTheme.primary} !important;
-        background: rgba(255, 255, 255, 0.032) !important;
-        padding: 6px 12px !important;
-        border-radius: 0 7px 7px 0 !important;
-      }
-      ${AR} a {
-        color: ${mainTheme.primary} !important;
-        text-decoration-color: rgba(${darkAccentRgb}, 0.45) !important;
-      }
       ${st.zenMode ? `.agy-shell .bg-sidebar,.agy-shell [class*="@container/titlebar"]{opacity:0.14!important;transition:opacity 0.22s ease!important;}.agy-shell .bg-sidebar:hover,.agy-shell .bg-sidebar:focus-within,.agy-shell [class*="@container/titlebar"]:hover,.agy-shell [class*="@container/titlebar"]:focus-within{opacity:1!important;}` : ''}
-      ${st.zebraTables ? `
-      ${AR} table thead tr { background: rgba(255, 255, 255, 0.065) !important; }
-      ${AR} table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.032) !important; }
-      ${AR} table tr { border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important; }
-      ` : ''}
-      .agy-shell .overflow-y-auto::-webkit-scrollbar { width: 6px !important; }
-      .agy-shell .overflow-y-auto::-webkit-scrollbar-track { background: transparent !important; }
-      .agy-shell .overflow-y-auto::-webkit-scrollbar-thumb { background: rgba(${darkAccentRgb}, 0.28) !important; border-radius: 9999px !important; }
-      .agy-shell .overflow-y-auto::-webkit-scrollbar-thumb:hover { background: rgba(${darkAccentRgb}, 0.50) !important; }
-      ${CHAT_WIDTHS[st.chatWidth] ? `
-      .agy-shell [data-main-content-body="true"] [class*="max-w-"]:not(button):not([role="button"]):not(.inline-pill-wrap),
-      .agy-shell .surface-composer {
-        max-width: ${CHAT_WIDTHS[st.chatWidth]} !important;
-      }
-      ` : ''}
-      ${AR},.agy-shell .agy-user-bubble{font-size:var(--agy-font-scale,100%)!important;}
-      .agy-shell [data-main-content-body="true"] :is(h1,h2){text-shadow:0 2px 10px rgba(0,0,0,0.85);}
+      ${st.zebraTables ? `${AR} table thead tr{background:rgba(255,255,255,0.065)!important;}${AR} table tbody tr:nth-child(even){background:rgba(255,255,255,0.032)!important;}${AR} table tr{border-bottom:1px solid rgba(255,255,255,0.07)!important;}` : ''}
+      ${CHAT_WIDTHS[st.chatWidth] ? `.agy-shell [data-main-content-body="true"] [class*="max-w-"]:not(button):not([role="button"]):not(.inline-pill-wrap),.agy-shell .surface-composer{max-width:${CHAT_WIDTHS[st.chatWidth]}!important;}` : ''}
     ` : '';
 
     const rawBlurPx = Number.isFinite(st.glassBlur)
@@ -1898,9 +1898,6 @@
       }
     `;
 
-    const PILLS = '.surface-composer :is([data-testid="project-selector-trigger"],[data-testid="branch-pill-trigger"],[aria-label="Select Environment"])';
-    const BTB = '.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"]';
-    const SB = '.agy-shell .bg-sidebar';
     const hasCustomGreet = Boolean(st.tawaGreeting && Array.isArray(st.customGreetings) && st.customGreetings.some(Boolean));
     const gf = st.greetingFont || 'stark';
     const greetFontMap = {
@@ -1910,203 +1907,34 @@
       hud_mono: `font-family:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,monospace!important;font-size:clamp(18px,1.75vw,24px)!important;line-height:1.48!important;font-weight:400!important;letter-spacing:0.085em!important;color:#e0f2fe!important;text-shadow:0 2px 14px rgba(0,0,0,0.9),0 0 16px rgba(var(--agy-react-rgb,${darkAccentRgb}),0.38)!important;animation:agyGreetUnveil 0.54s cubic-bezier(0.16,1,0.3,1) both!important;`
     };
     const greetCss = hasCustomGreet ? `
-      @keyframes agyGreetUnveil{0%{opacity:0;transform:translateY(10px);clip-path:inset(0 28% 0 28%);}62%{opacity:1;clip-path:inset(0 0% 0 0%);}100%{opacity:1;transform:translateY(0);clip-path:inset(0 0% 0 0%);}}
-      @keyframes agyGreetGlint{0%{background-position:100% 0;}100%{background-position:0% 0;}}
-      @keyframes agyGreetBeam{0%{opacity:0;transform:translateX(-50%) scaleX(0);}48%{opacity:0.95;}100%{opacity:0.84;transform:translateX(-50%) scaleX(1);}}
       [data-testid="home-greeting"]{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;width:100%!important;margin-inline:auto!important;}
       [data-testid="home-greeting"] .home-greeting-title,.agy-shell [data-agy-greeting]{position:relative!important;display:block!important;width:100%!important;text-align:center!important;margin-inline:auto!important;font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0 0 16px 0!important;}
       [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::after,.agy-shell [data-agy-greeting]::after{content:attr(data-agy-greeting);${greetFontMap[gf] || greetFontMap.stark}display:block!important;text-align:center!important;max-width:860px;margin:0 auto;white-space:normal!important;}
       [data-testid="home-greeting"] .home-greeting-title[data-agy-greeting]::before,.agy-shell [data-agy-greeting]::before{content:"";position:absolute;left:50%;bottom:0;width:168px;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(var(--agy-react-rgb,${darkAccentRgb}),0.78) 28%,#ffffff 50%,rgba(var(--agy-react-rgb,${darkAccentRgb}),0.78) 72%,transparent 100%);box-shadow:0 0 10px rgba(var(--agy-react-rgb,${darkAccentRgb}),0.62);transform-origin:center;transition:background 0.45s ease,box-shadow 0.45s ease;animation:agyGreetBeam 0.52s cubic-bezier(0.16,1,0.3,1) 0.04s both;}
       html[data-agy-stage-hold="1"] :is([data-testid="home-greeting"] .home-greeting-title,[data-agy-greeting]),html[data-agy-greet-hold="1"] :is([data-testid="home-greeting"] .home-greeting-title,[data-agy-greeting]),.agy-shell[data-agy-stage-hold="1"] :is([data-testid="home-greeting"] .home-greeting-title,[data-agy-greeting]){opacity:0!important;visibility:hidden!important;}
     ` : '';
-    const reactiveCss = `
-      ${S}{--agy-react-rgb:${dnProfile.warmRgb || darkAccentRgb};}
-      ${S}[data-agy-sys-state="warn"]{--agy-react-rgb:251,191,36;}
-      ${S}[data-agy-sys-state="crit"]{--agy-react-rgb:248,113,113;}
-    `;
+    const filigreeCss = bubbleTheme.noFiligree
+      ? '.agy-user-bubble-frame::after{display:none!important;}'
+      : `.agy-user-bubble-frame::after{content:"";position:absolute;top:3px;left:3px;width:${bubbleTheme.isOrnament ? '16px' : '14px'};height:${bubbleTheme.isOrnament ? '16px' : '14px'};background-image:url("${cornerFiligreeUrl}");background-size:contain;background-repeat:no-repeat;pointer-events:none;opacity:${bubbleTheme.isOrnament ? '0.85' : '0.65'};}`;
+    const thinkCss = !(showInputSticker && bubbleTheme.isOrnament)
+      ? `.agy-shell[data-agy-thinking="1"] .surface-composer::after{content:""!important;display:block!important;position:absolute!important;inset:-1px!important;border-radius:inherit!important;pointer-events:none!important;z-index:0!important;box-shadow:0 0 0 1.5px rgba(var(--agy-react-rgb,${darkAccentRgb}),0.76),0 0 18px rgba(var(--agy-react-rgb,${darkAccentRgb}),0.36)!important;transition:box-shadow 0.45s ease!important;animation:agyThinkPulse 2.3s ease-in-out infinite!important;}`
+      : `.agy-shell[data-agy-thinking="1"] .surface-composer{box-shadow:0 8px 26px rgba(0,0,0,0.68),0 0 0 1.5px rgba(var(--agy-react-rgb,${darkAccentRgb}),0.62)!important;}`;
     const nextCss = `
-      ${reactiveCss}
       ${wpCss}
       ${greetCss}
       ${st.hidePromo ? '[data-testid="model-selector-plan-footer"],[data-testid="model-selector-upgrade-for-access"]{display:none!important;}' : ''}
       ${sidebarOuterCss}
-      ${SB} .bg-sidebar,
-      .agy-shell [data-sidebar="true"] .bg-sidebar,
-      ${SB} [class*="group/headerbtn"],
-      ${SB} [class*="group/section-header"] {
-        background: transparent !important;
-        backdrop-filter: none !important;
-      }
-      ${SB} .agy-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
-        opacity: 0 !important;
-        pointer-events: none !important;
-        transition: opacity 0.14s ease !important;
-      }
-      ${SB} [class*="group/headerbtn"]:hover,
-      ${SB} a:hover {
-        background: ${sidebarHoverBg} !important;
-      }
       ${sidebarEnhanceCss}
       ${aiCardCss}
       ${sidePanelCss}
       ${avatarCss}
       ${headerCss}
-      .agy-button-custom.border.border-border {
-        background: ${btnBg} !important;
-        border-color: ${mainTheme.borderColor} !important;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
-      }
-      .agy-user-bubble-frame {
-        background: ${bubbleTheme.accentBar ? `linear-gradient(90deg, ${darkAccentHex} 0%, ${darkAccentHex} 3px, rgba(255, 255, 255, 0.10) 3px, rgba(255, 255, 255, 0.08) 100%)` : bubbleTheme.frameBg} !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.48), 0 0 12px ${bubbleGlow} !important;
-        position: relative !important;
-        overflow: visible !important;
-        padding: ${bubbleTheme.accentBar ? '1px 1px 1px 3px' : '1.2px'} !important;
-      }
-
-      .agy-user-bubble-frame::after {
-        ${bubbleTheme.noFiligree ? 'display: none !important;' : `
-        content: "";
-        position: absolute;
-        top: 3px;
-        left: 3px;
-        width: ${bubbleTheme.isOrnament ? '16px' : '14px'};
-        height: ${bubbleTheme.isOrnament ? '16px' : '14px'};
-        background-image: url("${cornerFiligreeUrl}");
-        background-size: contain;
-        background-repeat: no-repeat;
-        pointer-events: none;
-        opacity: ${bubbleTheme.isOrnament ? '0.85' : '0.65'};
-        `}
-      }
-
-      .agy-user-bubble {
-        background: ${bubbleTheme.bg} !important;
-        padding: 8px 16px !important;
-        color: ${bubbleTheme.textColor} !important;
-        ${bubbleTheme.textShadow ? `text-shadow: ${bubbleTheme.textShadow} !important;` : ''}
-        border: ${innerBubbleBorder} !important;
-        overflow: visible !important;
-        font-weight: 450 !important;
-      }
-
-      .agy-user-bubble :is(p,span,div,a,li,code,strong,em) {
-        color: ${bubbleTheme.textColor} !important;
-      }
-
-      .surface-composer {
-        background: ${inputOuterBorder} !important;
-        padding: ${composerPad} !important;
-        box-shadow: ${composerShadow} !important;
-        position: relative !important;
-        transition: background 0.18s ease, box-shadow 0.18s ease !important;
-      }
+      ${filigreeCss}
       ${composerFocusCss}
-      @keyframes agyThinkPulse {
-        0%, 100% { opacity: 0.22; }
-        50% { opacity: 0.90; }
-      }
-      ${!(showInputSticker && bubbleTheme.isOrnament) ? `
-      .agy-shell[data-agy-thinking="1"] .surface-composer::after {
-        content: "" !important;
-        display: block !important;
-        position: absolute !important;
-        inset: -1px !important;
-        border-radius: inherit !important;
-        pointer-events: none !important;
-        z-index: 0 !important;
-        box-shadow: 0 0 0 1.5px rgba(var(--agy-react-rgb,${darkAccentRgb}), 0.76), 0 0 18px rgba(var(--agy-react-rgb,${darkAccentRgb}), 0.36) !important;
-        transition: box-shadow 0.45s ease !important;
-        animation: agyThinkPulse 2.3s ease-in-out infinite !important;
-      }
-      ` : `.agy-shell[data-agy-thinking="1"] .surface-composer { box-shadow: 0 8px 26px rgba(0,0,0,0.68), 0 0 0 1.5px rgba(var(--agy-react-rgb,${darkAccentRgb}), 0.62) !important; }`}
-      #agy-custom-theme-sidebar-btn {
-        opacity: ${st.stealthTrigger ? '0.68' : '1'};
-        transition: opacity 0.18s ease, color 0.18s ease !important;
-      }
-      #agy-custom-theme-sidebar-btn svg {
-        color: ${st.stealthTrigger ? 'rgba(203, 213, 225, 0.56)' : mainTheme.primary} !important;
-        transition: color 0.18s ease !important;
-      }
-      #agy-custom-theme-sidebar-btn:hover { opacity: 1 !important; }
-      #agy-custom-theme-sidebar-btn:hover svg { color: ${mainTheme.primary} !important; }
-
-      .surface-composer-card {
-        background: ${inputCardBg} !important;
-        backdrop-filter: none !important;
-        border: ${composerInnerBorder} !important;
-        transition: background 0.24s ease, border-color 0.2s ease, box-shadow 0.22s ease !important;
-        ${st.inputStyle === 'smoked_float' ? 'box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;' : ''}
-      }
-
-      ${PILLS},
-      ${BTB} :is(button,[role="button"]) {
-        background: ${pillBg} !important;
-        color: ${pillText} !important;
-        border: 1px solid ${pillBorder} !important;
-        border-radius: 9999px !important;
-        font-weight: 500 !important;
-        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25) !important;
-        margin: 1px 2px !important;
-        transition: background-color 0.15s ease, border-color 0.15s ease !important;
-      }
-      .surface-composer :is([data-testid="branch-pill-trigger"],[aria-label="Select Environment"]),
-      ${BTB} :is(button,[role="button"]):not([data-testid="project-selector-trigger"]) {
-        padding-left: 8px !important;
-        padding-right: 7px !important;
-        gap: 4px !important;
-      }
-      ${PILLS}:hover,
-      ${BTB} :is(button,[role="button"]):hover {
-        background: ${pillHoverBg} !important;
-        border-color: ${mainTheme.borderColor} !important;
-        color: ${pillText} !important;
-      }
-      ${PILLS} :is(span,svg,div),
-      ${BTB} :is(button,[role="button"]) :is(span,svg,div) {
-        color: ${pillText} !important;
-      }
-      ${BTB} .ml-auto > :is(button,span,div) {
-        background: ${pillBg} !important;
-        color: ${pillText} !important;
-        border-radius: 9999px !important;
-        padding: 2px 8px !important;
-      }
-
+      ${thinkCss}
+      ${st.inputStyle === 'smoked_float' ? '.surface-composer-card{box-shadow:inset 0 1px 0 rgba(255,255,255,0.12)!important;}' : ''}
       ${bubbleStickerCss}
       ${inputStickerCss}
-
-      @media (max-width: 640px) {
-        .agy-user-bubble-frame::before,
-        .surface-composer::before {
-          transform: scale(0.78);
-          transform-origin: bottom right;
-        }
-      }
-
-      .settings-modal-container {
-        background: ${modalBg} !important;
-        border: 1px solid ${mainTheme.borderColor} !important;
-        box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), 0 0 24px ${mainGlow} !important;
-        backdrop-filter: none !important;
-      }
-
-      #agy-custom-theme-modal-dialog {
-        background: ${modalBg} !important;
-        border-color: ${mainTheme.borderColor} !important;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px ${mainGlow} !important;
-      }
-      #agy-custom-theme-modal-header {
-        background: ${mainTheme.modalHeaderBg || 'rgba(22, 16, 14, 0.85)'} !important;
-      }
-      #agy-custom-theme-badge{color:${mainTheme.primary}!important;border-color:${mainTheme.borderColor}!important;background:${mainTheme.glow}!important;}
-      .agy-shell > #agy-live-bg-layer,#agy-live-bg-layer{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;margin:0!important;padding:0!important;}
-      #agy-live-bg-layer.agy-bg-hidden{display:none!important;}
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-live-bg-layer{clip-path:var(--agy-hole-clip,none)!important;}
-      [data-agy-safe-mode="1"] .agy-shell::before{display:none!important;}
-      [data-agy-safe-mode="1"] .agy-sheet [data-split-overlaid="true"],[data-agy-safe-mode="1"] .agy-sheet[data-side-panel-maximized="true"] :is([data-main-content-header],[data-main-content-body]){opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
-      html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child,#agy-micro-hud,#agy-conv-map,#agy-sys-inspector,#agy-ambient-clock .agy-clk-op,#agy-ambient-clock .agy-clk-telem){display:none!important;}
-      html[data-agy-clean-shot="1"] .agy-shell::before{clip-path:polygon(0 0,100% 0,100% 35px,0 35px)!important;}
     `;
     if (styleEl.textContent !== nextCss) {
       styleEl.textContent = nextCss;
@@ -2202,12 +2030,12 @@
     window.__AGY_LAST_METRICS_CSS__ = '';
     document.querySelectorAll('.agy-table-scroll-wrap').forEach((el) => el.classList.remove('agy-table-scroll-wrap'));
     document.querySelectorAll('[data-agy-tbl-wrapped],[data-agy-has-hole]').forEach((el) => { delete el.dataset.agyTblWrapped; delete el.dataset.agyHasHole; });
-    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
+    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
     document.documentElement.removeAttribute('data-agy-safe-mode');
     delete document.documentElement.dataset.agyCleanShot;
     delete document.documentElement.dataset.agyStageHold;
     delete document.documentElement.dataset.agyGreetHold;
-    ['--agy-ai-bg', '--agy-rad', '--agy-rad-sm', '--agy-rad-bub', '--agy-rad-bub-in', '--agy-rad-comp', '--agy-rad-card', '--agy-lh', '--agy-font-scale'].forEach((p) => {
+    ['--agy-primary', '--agy-accent-rgb', '--agy-react-base-rgb', '--agy-border', '--agy-main-glow', '--agy-raw-glow', '--agy-sb-hover', '--agy-btn-bg', '--agy-modal-bg', '--agy-modal-hdr-bg', '--agy-ai-bg', '--agy-ai-border', '--agy-pad-card', '--agy-bub-bg', '--agy-bub-fg', '--agy-bub-frame', '--agy-bub-shadow', '--agy-bub-pad', '--agy-bub-inner-border', '--agy-bub-txt-shadow', '--agy-comp-bg', '--agy-comp-pad', '--agy-comp-shadow', '--agy-comp-card-bg', '--agy-comp-inner-border', '--agy-pill-bg', '--agy-pill-fg', '--agy-pill-border', '--agy-pill-hover-bg', '--agy-stealth-op', '--agy-stealth-svg', '--agy-rad', '--agy-rad-sm', '--agy-rad-bub', '--agy-rad-bub-in', '--agy-rad-comp', '--agy-rad-card', '--agy-lh', '--agy-font-scale'].forEach((p) => {
       document.documentElement.style.removeProperty(p);
     });
     document.querySelectorAll('[data-agy-greeting]').forEach((el) => { el.removeAttribute('data-agy-greeting'); delete el.dataset.agyGreetingOrig; });

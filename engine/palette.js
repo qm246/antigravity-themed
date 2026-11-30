@@ -221,6 +221,29 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     return `${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h`;
   }
 
+  function parseTimestampInput(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /^now$/i.test(s)) {
+      return { date: new Date(), unit: 'NOW', fromUnix: false };
+    }
+    if (/^-?\d+(\.\d+)?$/.test(s)) {
+      const num = Number(s);
+      if (!Number.isFinite(num)) return null;
+      const abs = Math.abs(num);
+      let ms, unit;
+      if (abs < 1e11) { ms = Math.round(num * 1000); unit = 'UNIX SEC'; }
+      else if (abs < 1e14) { ms = Math.round(num); unit = 'UNIX MS'; }
+      else if (abs < 1e17) { ms = Math.round(num / 1000); unit = 'UNIX µS'; }
+      else { ms = Math.round(num / 1e6); unit = 'UNIX NS'; }
+      const d = new Date(ms);
+      return Number.isFinite(d.getTime()) ? { date: d, unit, fromUnix: true } : null;
+    }
+    const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(s) ? s.replace(/\s+/, 'T') : s;
+    const ms = Date.parse(normalized);
+    if (!Number.isFinite(ms)) return null;
+    return { date: new Date(ms), unit: 'DATE / ISO', fromUnix: false };
+  }
+
   let hashCache = { input: '', sha1: '', sha256: '', sha512: '' };
   let hashGen = 0;
   let previewHtml = '';
@@ -291,12 +314,144 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       ];
     }
 
+    const mkCopy = (icon, label, val, meta) => ({
+      icon,
+      title: `${label}: ${val.length > 72 ? val.slice(0, 72) + '…' : val}`,
+      meta: meta || 'Enter Copy',
+      run: () => copyClip(val, `✓ Đã copy ${label}`)
+    });
+
+    // Timestamp & Epoch Converter: "ts [now|unix|iso]" or pasted 10/13/16-digit Unix timestamp
+    const tsMatch = trimmed.match(/^ts(?:\s+([\s\S]+))?$/i);
+    const autoTs = !tsMatch && /^[12]\d{9}(?:\d{3}){0,2}$/.test(trimmed);
+    if (tsMatch || autoTs) {
+      const arg = autoTs ? trimmed : (tsMatch[1] || '').trim();
+      const parsed = parseTimestampInput(arg);
+      if (!parsed) {
+        return [{
+          icon: '⚠',
+          title: 'Timestamp không hợp lệ — thử: ts now, ts 1764500000, hoặc ts 2026-11-30T10:00:00Z',
+          meta: 'Parse error',
+          run: () => {}
+        }];
+      }
+      const d = parsed.date;
+      const ms = d.getTime();
+      const sec = Math.floor(ms / 1000);
+      const isoStr = d.toISOString();
+      const localStr = d.toLocaleString('vi-VN', { hour12: false });
+      const diffSec = Math.round((ms - Date.now()) / 1000);
+      const relBadge = Math.abs(diffSec) < 2
+        ? '<span style="color:#34d399;">● HIỆN TẠI</span>'
+        : (diffSec > 0
+          ? `<span style="color:#34d399;">→ Còn ${fmtRelDuration(diffSec)} nữa</span>`
+          : `<span style="color:#fbbf24;">↺ ${fmtRelDuration(diffSec)} trước</span>`);
+      previewHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:10px;">
+          <span>EPOCH <b style="color:${accent};">${parsed.unit}</b></span>
+          <span>${relBadge}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:10.5px;">
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px;">LOCAL (VN)</div>
+            <div style="color:#f8fafc;">${escapeHtml(localStr)}</div>
+          </div>
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px;">UTC / ISO-8601</div>
+            <div style="color:#cbd5e1;">${escapeHtml(isoStr)}</div>
+          </div>
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px;">UNIX SECONDS</div>
+            <div style="color:${accent};">${sec}</div>
+          </div>
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:2px;">UNIX MILLIS</div>
+            <div style="color:#cbd5e1;">${ms}</div>
+          </div>
+        </div>
+      `;
+      return parsed.fromUnix
+        ? [
+          mkCopy('⏱', 'Local VN', localStr, 'Local'),
+          mkCopy('⏱', 'UTC ISO', isoStr, 'ISO-8601'),
+          mkCopy('⏱', 'Unix sec', String(sec), '10-digit'),
+          mkCopy('⏱', 'Unix ms', String(ms), '13-digit')
+        ]
+        : [
+          mkCopy('⏱', 'Unix sec', String(sec), '10-digit'),
+          mkCopy('⏱', 'Unix ms', String(ms), '13-digit'),
+          mkCopy('⏱', 'UTC ISO', isoStr, 'ISO-8601'),
+          mkCopy('⏱', 'Local VN', localStr, 'Local')
+        ];
+    }
+
+    // JSON Pretty / Minify: "json <raw>" or raw pasted {...} / [...]
+    const jsonMatch = trimmed.match(/^json(?:\s+([\s\S]+))?$/i);
+    const looksLikeJson = !jsonMatch && trimmed.length >= 6 && (
+      (trimmed[0] === '{' && trimmed[trimmed.length - 1] === '}') ||
+      (trimmed[0] === '[' && trimmed[trimmed.length - 1] === ']')
+    );
+    if (jsonMatch || looksLikeJson) {
+      const rawJson = looksLikeJson ? trimmed : (jsonMatch[1] || '').trim();
+      if (!rawJson) {
+        return [{
+          icon: '{}',
+          title: 'JSON Formatter — Dán JSON sau "json " (hoặc dán thẳng {...} / [...])',
+          meta: '100% Offline',
+          run: () => {}
+        }];
+      }
+      let parsedObj;
+      try {
+        parsedObj = JSON.parse(rawJson);
+      } catch (err) {
+        if (looksLikeJson) {
+          parsedObj = undefined;
+        } else {
+          const msg = (err && err.message) ? String(err.message) : 'SyntaxError';
+          previewHtml = `<div style="font-size:10px;color:#fb7185;">⚠ JSON Error: ${escapeHtml(msg)}</div>`;
+          return [{
+            icon: '⚠',
+            title: `JSON không hợp lệ: ${msg.slice(0, 70)}`,
+            meta: 'Parse error',
+            run: () => {}
+          }];
+        }
+      }
+      if (parsedObj !== undefined) {
+        const pretty = JSON.stringify(parsedObj, null, 2);
+        const mini = JSON.stringify(parsedObj);
+        const minBytes = utf8Enc(mini).length;
+        const isArr = Array.isArray(parsedObj);
+        const isObj = !isArr && parsedObj !== null && typeof parsedObj === 'object';
+        const keys = isObj ? Object.keys(parsedObj) : [];
+        const shapeBadge = isArr ? `ARRAY [${parsedObj.length}]` : (isObj ? `OBJECT {${keys.length} keys}` : typeof parsedObj);
+        const shownPretty = pretty.length > 6000 ? pretty.slice(0, 6000) + '\n… (truncated preview — Enter copies full JSON)' : pretty;
+        previewHtml = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:10px;">
+            <span style="color:#34d399;">✓ JSON VALID · <b style="color:${accent};">${escapeHtml(shapeBadge)}</b></span>
+            <span style="color:#94a3b8;">${minBytes} B min · ${pretty.split('\n').length} lines</span>
+          </div>
+          <pre style="margin:0;background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:7px 9px;white-space:pre-wrap;word-break:break-all;font-size:10.5px;line-height:1.42;color:#f8fafc;max-height:132px;overflow:auto;">${escapeHtml(shownPretty)}</pre>
+        `;
+        const rows = [
+          { icon: '{}', title: `Copy Pretty JSON (2-space · ${pretty.split('\n').length} lines)`, meta: 'Enter Copy', run: () => copyClip(pretty, '{} Đã copy Pretty JSON') },
+          { icon: '{}', title: `Copy Minified JSON (${minBytes} B)`, meta: '1-line', run: () => copyClip(mini, '{} Đã copy Minified JSON') }
+        ];
+        if (keys.length > 0) {
+          const keyStr = keys.join(', ');
+          rows.push({ icon: '⋯', title: `Copy Top-Level Keys (${keys.length}): ${keyStr.length > 48 ? keyStr.slice(0, 48) + '…' : keyStr}`, meta: 'Keys', run: () => copyClip(keyStr, '✓ Đã copy JSON Keys') });
+        }
+        return rows;
+      }
+    }
+
     const m = trimmed.match(/^(b64u|b64d|b64|url2|urld|url|hexd|hex|htmld|html|hash)\s+([\s\S]+)$/i);
     if (!m) {
       if (/^(codec|b64|b64u|b64d|url|url2|urld|hex|hexd|html|htmld|hash)$/i.test(trimmed)) {
         return [{
           icon: '⇄',
-          title: 'Codec Offline: b64 / b64u / b64d / url / url2 / urld / hex / hexd / html / hash / jwt <chuỗi>',
+          title: 'Offline Tools: b64 / url / hex / html / hash / jwt / ts / json <dữ liệu>',
           meta: 'Nhập thêm dữ liệu',
           run: () => {}
         }];
@@ -306,12 +461,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
 
     const cmd = m[1].toLowerCase();
     const arg = m[2];
-    const mkCopy = (icon, label, val, meta) => ({
-      icon,
-      title: `${label}: ${val.length > 72 ? val.slice(0, 72) + '…' : val}`,
-      meta: meta || 'Enter Copy',
-      run: () => copyClip(val, `✓ Đã copy ${label}`)
-    });
 
     if (cmd === 'b64' || cmd === 'b64u') {
       const std = toBase64(arg, false);
@@ -835,7 +984,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     </div>
     <div style="display:flex;align-items:center;gap:10px;padding:10px 15px 11px;border-bottom:1px solid rgba(255,255,255,0.08);">
       <span style="color:${accent};font-size:14px;">✦</span>
-      <input id="agy-pal-input" type="text" placeholder="Lệnh: b64d, url, hex, jwt, hash, dim 65, clean, focus, preset..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none!important;outline:none!important;box-shadow:none!important;color:#f8fafc;font-size:13.5px;" />
+      <input id="agy-pal-input" type="text" placeholder="Lệnh: b64d, url, hex, jwt, hash, ts, json, dim 65, clean, focus..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none!important;outline:none!important;box-shadow:none!important;color:#f8fafc;font-size:13.5px;" />
       <span style="font-size:10px;color:#71717a;font-family:'SF Mono',ui-monospace,monospace;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.10);">ESC</span>
     </div>
     <div id="agy-pal-preview" style="display:none;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);font-family:'SF Mono',ui-monospace,monospace;"></div>

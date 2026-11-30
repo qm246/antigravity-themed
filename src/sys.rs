@@ -1245,6 +1245,95 @@ impl DirWatcher {
         let n = unsafe { kevent(self.kq, std::ptr::null(), 0, &mut ev, 1, &ts) };
         n > 0
     }
+
+    pub fn poll_changed(&self) -> bool {
+        self.wait_changed(std::time::Duration::ZERO)
+    }
+}
+
+/// Watches multiple directories on a single macOS `kqueue` fd (zero idle `stat()` calls).
+#[cfg(target_os = "macos")]
+pub struct MultiDirWatcher {
+    kq: i32,
+    dir_fds: Vec<i32>,
+}
+
+#[cfg(target_os = "macos")]
+impl MultiDirWatcher {
+    pub fn new(dirs: &[&Path]) -> Option<Self> {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+
+        const O_EVTONLY: i32 = 0x8000;
+        const O_CLOEXEC: i32 = 0x0100_0000;
+        const EVFILT_VNODE: i16 = -4;
+        const EV_ADD: u16 = 0x0001;
+        const EV_ENABLE: u16 = 0x0004;
+        const EV_CLEAR: u16 = 0x0020;
+        const NOTE_DELETE: u32 = 0x0001;
+        const NOTE_WRITE: u32 = 0x0002;
+        const NOTE_EXTEND: u32 = 0x0004;
+        const NOTE_ATTRIB: u32 = 0x0008;
+        const NOTE_RENAME: u32 = 0x0020;
+
+        let kq = unsafe { kqueue() };
+        if kq < 0 {
+            return None;
+        }
+        let mut dir_fds = Vec::with_capacity(dirs.len());
+        for dir in dirs {
+            let Ok(c_path) = CString::new(dir.as_os_str().as_bytes()) else { continue };
+            let fd = unsafe { open(c_path.as_ptr(), O_EVTONLY | O_CLOEXEC) };
+            if fd < 0 {
+                continue;
+            }
+            let change = MacKevent {
+                ident: fd as usize,
+                filter: EVFILT_VNODE,
+                flags: EV_ADD | EV_ENABLE | EV_CLEAR,
+                fflags: NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME,
+                data: 0,
+                udata: std::ptr::null_mut(),
+            };
+            let reg = unsafe { kevent(kq, &change, 1, std::ptr::null_mut(), 0, std::ptr::null()) };
+            if reg >= 0 {
+                dir_fds.push(fd);
+            } else {
+                unsafe { close(fd) };
+            }
+        }
+        if dir_fds.is_empty() {
+            unsafe { close(kq) };
+            return None;
+        }
+        Some(Self { kq, dir_fds })
+    }
+
+    pub fn poll_changed(&self) -> bool {
+        let ts = MacTimespec { tv_sec: 0, tv_nsec: 0 };
+        let mut evs = [MacKevent {
+            ident: 0,
+            filter: 0,
+            flags: 0,
+            fflags: 0,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        }; 8];
+        let n = unsafe { kevent(self.kq, std::ptr::null(), 0, evs.as_mut_ptr(), 8, &ts) };
+        n > 0
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for MultiDirWatcher {
+    fn drop(&mut self) {
+        unsafe {
+            close(self.kq);
+            for &fd in &self.dir_fds {
+                close(fd);
+            }
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -1268,6 +1357,24 @@ impl DirWatcher {
 
     pub fn wait_changed(&self, timeout: std::time::Duration) -> bool {
         std::thread::sleep(timeout);
+        false
+    }
+
+    pub fn poll_changed(&self) -> bool {
+        false
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub struct MultiDirWatcher;
+
+#[cfg(not(target_os = "macos"))]
+impl MultiDirWatcher {
+    pub fn new(_dirs: &[&Path]) -> Option<Self> {
+        None
+    }
+
+    pub fn poll_changed(&self) -> bool {
         false
     }
 }
@@ -1391,6 +1498,23 @@ mod tests {
             );
             let _ = std::fs::remove_file(&probe_file);
             let _ = std::fs::remove_dir_all(&watch_dir);
+
+            let multi_a = std::env::temp_dir().join(format!("agy_kq_ma_{pid}"));
+            let multi_b = std::env::temp_dir().join(format!("agy_kq_mb_{pid}"));
+            let _ = std::fs::create_dir_all(&multi_a);
+            let _ = std::fs::create_dir_all(&multi_b);
+            let mwatch = MultiDirWatcher::new(&[multi_a.as_path(), multi_b.as_path()])
+                .expect("kqueue MultiDirWatcher should initialize");
+            assert!(!mwatch.poll_changed(), "quiet multi-dir watcher should return false");
+            let probe_b = multi_b.join("ping.css");
+            std::fs::write(&probe_b, b"body{}").unwrap();
+            assert!(
+                mwatch.poll_changed(),
+                "file creation in second watched dir should trigger MultiDirWatcher"
+            );
+            assert!(!mwatch.poll_changed(), "events should drain cleanly after poll_changed");
+            let _ = std::fs::remove_dir_all(&multi_a);
+            let _ = std::fs::remove_dir_all(&multi_b);
         }
     }
 }

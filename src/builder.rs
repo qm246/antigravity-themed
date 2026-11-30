@@ -22,6 +22,72 @@ const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
 const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"];
+const STATIC_CSS_MODULES: &[&str] = &["base.css"];
+
+/// Compact pure CSS stylesheet while preserving `calc(...)`, strings, and media queries.
+pub fn compact_css(src: &str) -> String {
+    let mut no_comments = String::with_capacity(src.len());
+    let mut rest = src;
+    while let Some(start) = rest.find("/*") {
+        no_comments.push_str(&rest[..start]);
+        if let Some(end) = rest[start + 2..].find("*/") {
+            rest = &rest[start + 2 + end + 2..];
+        } else {
+            rest = "";
+            break;
+        }
+    }
+    no_comments.push_str(rest);
+
+    let chars: Vec<char> = no_comments.chars().collect();
+    let n = chars.len();
+    let mut out = String::with_capacity(no_comments.len());
+    let mut i = 0usize;
+    while i < n {
+        let ch = chars[i];
+        if ch == '"' || ch == '\'' {
+            let q = ch;
+            out.push(ch);
+            i += 1;
+            while i < n {
+                let c = chars[i];
+                out.push(c);
+                if c == '\\' && i + 1 < n {
+                    i += 1;
+                    out.push(chars[i]);
+                } else if c == q {
+                    i += 1;
+                    break;
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if matches!(ch, ' ' | '\t' | '\r' | '\n') {
+            while i < n && matches!(chars[i], ' ' | '\t' | '\r' | '\n') {
+                i += 1;
+            }
+            let prev = out.chars().last().unwrap_or('\0');
+            let nxt = if i < n { chars[i] } else { '\0' };
+            if prev == ';' && nxt == '}' {
+                out.pop();
+                continue;
+            }
+            let drop = matches!(prev, '\0' | '{' | '}' | ';' | ':' | ',' | '(')
+                || matches!(nxt, '{' | '}' | ';' | ',' | ')' | '!');
+            if !drop {
+                out.push(' ');
+            }
+            continue;
+        }
+        if ch == '}' && out.ends_with(';') {
+            out.pop();
+        }
+        out.push(ch);
+        i += 1;
+    }
+    out
+}
 
 fn is_js_ident(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
@@ -510,6 +576,15 @@ pub fn build_payload(opts: &BuildOptions) -> Result<BuildReport> {
             compacted_lazy.push((out_dir.join(mod_name), compacted));
         }
     }
+    for css_name in STATIC_CSS_MODULES {
+        let src_path = engine_dir.join(css_name);
+        if src_path.is_file() {
+            let css_src = fs::read_to_string(&src_path)?;
+            let compacted = compact_css(&css_src);
+            ver_hasher.update(compacted.as_bytes());
+            compacted_lazy.push((out_dir.join(css_name), compacted));
+        }
+    }
 
     let pre_compact = compact_js(&compiled);
     ver_hasher.update(pre_compact.as_bytes());
@@ -643,6 +718,11 @@ mod tests {
                 assert!(st.success(), "jsc syntax check failed on {js_file}");
             }
         }
+        let base_css_fp = tmp_dir.join("base.css");
+        assert!(base_css_fp.is_file(), "Missing emitted static base.css");
+        let base_css_txt = fs::read_to_string(&base_css_fp).unwrap();
+        assert!(!base_css_txt.contains(":has("), "base.css must not contain :has()");
+        assert!(!base_css_txt.contains("blur("), "base.css must not contain live blur(");
         let _ = fs::remove_dir_all(&tmp_dir);
         eprintln!(
             "[builder-test] Lazy HTTP payload: {} bytes ({:.1} KB) built in {} ms",
