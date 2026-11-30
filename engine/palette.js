@@ -8,7 +8,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     getMediaLibrary,
     canonicalMediaKey,
     extractProfileSnapshot,
-    rotateNextVideo,
     showQuickToast,
     escapeHtml,
     mountBootSequence,
@@ -315,13 +314,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
           applyTheme({ videoPaused: next });
           showQuickToast(next ? '⏸ Đã tạm dừng video' : '▶ Tiếp tục phát video');
         }
-      },
-      {
-        icon: '⏭',
-        title: 'Chuyển Video tiếp theo (Playlist Next)',
-        meta: '⌃⌥]',
-        kw: 'next playlist chuyen video',
-        run: () => { if (!rotateNextVideo(true)) showQuickToast('Cần ít nhất 2 video trong thư viện'); }
       },
       {
         icon: '☾',

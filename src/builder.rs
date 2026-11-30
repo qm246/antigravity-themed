@@ -1,6 +1,6 @@
 //! Lazy HTTP Payload Compiler: merges themes/themes.json + engine/core.js -> dist/theme_payload.js
-//! and emits compacted lazy modules (`studio.js`, `boot.js`, `reveal.js`) beside it.
-//! Only small SVGs are inlined; wallpapers, MP4s, starfield, voices & Mali fonts load on-demand via HTTP.
+//! and emits compacted lazy modules (`studio.js`, `boot.js`, `palette.js`, `reader.js`) beside it.
+//! Only small SVGs are inlined; wallpapers, MP4s & starfield assets load on-demand via HTTP.
 
 use crate::config::atomic_write;
 use crate::md5::Md5;
@@ -21,7 +21,7 @@ const ASSET_KEYS: &[&str] = &[
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
-const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"];
+const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "palette.js", "reader.js"];
 
 fn is_js_ident(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
@@ -417,13 +417,6 @@ pub fn build_boot_assets(themes_dir: &Path) -> Result<Map<String, Value>> {
     let lazy_candidates = [
         ("starfieldBg", "assets/starfield-boot-bg.jpg"),
         ("agyColorIcon", "assets/agy-icon-color.png"),
-        ("voice1", "assets/voice/tawa_voice1.mp3"),
-        ("voice2", "assets/voice/tawa_voice2.mp3"),
-        ("voice3", "assets/voice/tawa_voice3.mp3"),
-        ("voice4", "assets/voice/tawa_voice4.mp3"),
-        ("greetingFontVi", "assets/fonts/mali-500-vi.woff2"),
-        ("greetingFontLatinExt", "assets/fonts/mali-500-latin-ext.woff2"),
-        ("greetingFontLatin", "assets/fonts/mali-500-latin.woff2"),
     ];
     for (key, rel) in lazy_candidates {
         let full = themes_dir.join(rel);
@@ -617,7 +610,7 @@ mod tests {
         let compiled = fs::read_to_string(&tmp_out).unwrap();
         let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
         let use_node = std::process::Command::new("node").arg("--version").output().is_ok();
-        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
+        for js_file in ["theme_payload.js", "studio.js", "boot.js", "palette.js", "reader.js"] {
             let fp = tmp_dir.join(js_file);
             assert!(fp.is_file(), "Missing emitted JS module: {}", fp.display());
             if use_node {
@@ -649,9 +642,8 @@ mod tests {
         assert!(!compiled.contains(BUILD_VER_PLACEHOLDER));
         assert!(compiled.contains("data:image/svg+xml,"));
         assert!(!compiled.contains("data:font/woff2;base64,"));
-        assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
         assert!(compiled.contains("assets/wlop_cosmic_2k.webp"));
-        assert!(compiled.contains("assets/voice/tawa_voice1.mp3"));
+        assert!(compiled.contains("assets/starfield-boot-bg.jpg"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
         assert_eq!(summaries.len(), 2);

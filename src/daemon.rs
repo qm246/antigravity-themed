@@ -145,6 +145,23 @@ fn build_injected_source(
     };
     let media_base_json = serde_json::to_string(&media_base).unwrap_or_else(|_| r#""""#.into());
     let media_token_json = serde_json::to_string(media_token).unwrap_or_else(|_| r#""""#.into());
+    let telem = crate::sys::system_telemetry();
+    let telem_json = serde_json::to_string(&json!({
+        "ok": true,
+        "cpuPct": telem.cpu_pct,
+        "memUsedMb": telem.mem_used_mb,
+        "memTotalMb": telem.mem_total_mb,
+        "batteryPct": telem.battery_pct,
+        "charging": telem.charging,
+        "lowPower": telem.low_power,
+        "thermalLevel": telem.thermal_level,
+        "netRxKbps": telem.net_rx_kbps,
+        "netTxKbps": telem.net_tx_kbps,
+        "agyRamMb": telem.agy_ram_mb,
+        "agyProcCount": telem.agy_proc_count,
+        "daemonRamKb": telem.daemon_ram_kb
+    }))
+    .unwrap_or_else(|_| "null".into());
 
     let payload_code = match fs::read_to_string(&paths.payload_js) {
         Ok(s) => s,
@@ -159,7 +176,7 @@ fn build_injected_source(
     };
 
     let mut out = String::with_capacity(
-        media_base_json.len() + media_token_json.len() + cfg_json.len() + media_json.len() + payload_code.len() + 192,
+        media_base_json.len() + media_token_json.len() + cfg_json.len() + media_json.len() + telem_json.len() + payload_code.len() + 256,
     );
     out.push_str("window.__AGY_MEDIA_BASE_URL__ = ");
     out.push_str(&media_base_json);
@@ -169,6 +186,8 @@ fn build_injected_source(
     out.push_str(&cfg_json);
     out.push_str(";\nwindow.__AGY_USER_MEDIA__ = ");
     out.push_str(&media_json);
+    out.push_str(";\nwindow.__AGY_LAST_TELEM__ = ");
+    out.push_str(&telem_json);
     out.push_str(";\n");
     out.push_str(&payload_code);
     Some(out)
@@ -578,7 +597,8 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let mut last_lazy_stamps = [
         file_stamp(&engine_dir.join("studio.js")),
         file_stamp(&engine_dir.join("boot.js")),
-        file_stamp(&engine_dir.join("reveal.js")),
+        file_stamp(&engine_dir.join("palette.js")),
+        file_stamp(&engine_dir.join("reader.js")),
     ];
     let mut last_scan = Instant::now() - Duration::from_secs(10);
     let mut sprint_until: Option<Instant> = None;
@@ -604,7 +624,8 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             let cur_lazy_stamps = [
                 file_stamp(&engine_dir.join("studio.js")),
                 file_stamp(&engine_dir.join("boot.js")),
-                file_stamp(&engine_dir.join("reveal.js")),
+                file_stamp(&engine_dir.join("palette.js")),
+                file_stamp(&engine_dir.join("reader.js")),
             ];
             if cur_themes != last_themes_stamp
                 || cur_engine != last_engine_stamp

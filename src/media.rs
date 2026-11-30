@@ -1903,7 +1903,7 @@ fn analyze_bmp_bytes(raw: &[u8]) -> Option<Value> {
             "vignette": vignette,
             "aiCardOpacity": ai_card_opacity,
             "glowIntensity": glow_intensity,
-            "videoSpeed": 0.85,
+            "videoSpeed": 1.0,
             "bgPos": "center center",
             "bgZoom": 100,
             "uiRadius": ui_radius,
@@ -2170,34 +2170,22 @@ fn handle_optimize_media(
         Err(msg) => return send_json(stream, "409 Conflict", &json!({ "error": msg }), cors),
     };
     let orig_bytes = fs::metadata(&resolved)?.len();
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(120)));
+    let is_smooth = matches!(preset_key.as_str(), "smooth60" | "smooth120");
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(if is_smooth { 240 } else { 120 })));
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (&preset_key, md5_cache, orig_bytes);
+        let _ = (&preset_key, is_smooth, md5_cache, orig_bytes);
         return send_json(
             stream,
             "501 Not Implemented",
-            &json!({ "error": "Hardware video optimization requires macOS avconvert" }),
+            &json!({ "error": "Hardware video optimization requires macOS VideoToolbox" }),
             cors,
         );
     }
 
     #[cfg(target_os = "macos")]
     {
-        if !Path::new("/usr/bin/avconvert").is_file() {
-            return send_json(
-                stream,
-                "501 Not Implemented",
-                &json!({ "error": "/usr/bin/avconvert not found" }),
-                cors,
-            );
-        }
-        let presets: &[&str] = match preset_key.as_str() {
-            "1080p" => &["Preset1920x1080"],
-            "hevc4k" => &["PresetHEVC3840x2160", "PresetHEVC1920x1080"],
-            _ => &["PresetHEVC1920x1080", "Preset1920x1080"],
-        };
         let ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
@@ -2208,26 +2196,98 @@ fn handle_optimize_media(
 
         let mut used_preset = "";
         let mut encoded_ok = false;
-        for &p in presets {
+
+        if is_smooth {
+            let helper_path = resolve_vt_smooth_binary(paths);
+            let Some(bin) = helper_path else {
+                return send_json(
+                    stream,
+                    "501 Not Implemented",
+                    &json!({ "error": "Apple Silicon Optical Flow helper (agy-vt-smooth) chưa sẵn sàng" }),
+                    cors,
+                );
+            };
+            let target_fps = if preset_key == "smooth120" { "120" } else { "60" };
             let _ = fs::remove_file(&tmp_out);
-            let status = std::process::Command::new("/usr/bin/avconvert")
+            let out = std::process::Command::new(&bin)
                 .args([
-                    "--source",
                     &resolved.to_string_lossy(),
-                    "--output",
                     &tmp_out.to_string_lossy(),
-                    "--preset",
-                    p,
-                    "--replace",
+                    target_fps,
+                    "1920",
                 ])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-            if status.map(|s| s.success()).unwrap_or(false) {
-                if fs::metadata(&tmp_out).map(|m| m.len() > 0).unwrap_or(false) {
-                    used_preset = p;
-                    encoded_ok = true;
-                    break;
+                .output();
+            match out {
+                Ok(res) if res.status.success() => {
+                    if fs::metadata(&tmp_out).map(|m| m.len() > 0).unwrap_or(false) {
+                        used_preset = if preset_key == "smooth120" {
+                            "VTFlow120fpsHEVC"
+                        } else {
+                            "VTFlow60fpsHEVC"
+                        };
+                        encoded_ok = true;
+                    }
+                }
+                Ok(res) => {
+                    let _ = fs::remove_file(&tmp_out);
+                    let err_msg = String::from_utf8_lossy(&res.stderr).trim().to_string();
+                    let short_err = if err_msg.is_empty() {
+                        format!("Optical Flow {target_fps}fps failed (exit {:?})", res.status.code())
+                    } else {
+                        err_msg.lines().last().unwrap_or("Optical Flow failed").to_string()
+                    };
+                    return send_json(
+                        stream,
+                        "500 Internal Server Error",
+                        &json!({ "error": short_err }),
+                        cors,
+                    );
+                }
+                Err(e) => {
+                    let _ = fs::remove_file(&tmp_out);
+                    return send_json(
+                        stream,
+                        "500 Internal Server Error",
+                        &json!({ "error": format!("Failed to spawn agy-vt-smooth: {e}") }),
+                        cors,
+                    );
+                }
+            }
+        } else {
+            if !Path::new("/usr/bin/avconvert").is_file() {
+                return send_json(
+                    stream,
+                    "501 Not Implemented",
+                    &json!({ "error": "/usr/bin/avconvert not found" }),
+                    cors,
+                );
+            }
+            let presets: &[&str] = match preset_key.as_str() {
+                "1080p" => &["Preset1920x1080"],
+                "hevc4k" => &["PresetHEVC3840x2160", "PresetHEVC1920x1080"],
+                _ => &["PresetHEVC1920x1080", "Preset1920x1080"],
+            };
+            for &p in presets {
+                let _ = fs::remove_file(&tmp_out);
+                let status = std::process::Command::new("/usr/bin/avconvert")
+                    .args([
+                        "--source",
+                        &resolved.to_string_lossy(),
+                        "--output",
+                        &tmp_out.to_string_lossy(),
+                        "--preset",
+                        p,
+                        "--replace",
+                    ])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+                if status.map(|s| s.success()).unwrap_or(false) {
+                    if fs::metadata(&tmp_out).map(|m| m.len() > 0).unwrap_or(false) {
+                        used_preset = p;
+                        encoded_ok = true;
+                        break;
+                    }
                 }
             }
         }
@@ -2237,13 +2297,13 @@ fn handle_optimize_media(
             return send_json(
                 stream,
                 "500 Internal Server Error",
-                &json!({ "error": "avconvert failed to encode video" }),
+                &json!({ "error": if is_smooth { "Optical Flow encoder produced empty output" } else { "avconvert failed to encode video" } }),
                 cors,
             );
         }
 
         let new_bytes = fs::metadata(&tmp_out).map(|m| m.len()).unwrap_or(orig_bytes);
-        if new_bytes == 0 || new_bytes >= orig_bytes {
+        if new_bytes == 0 || (!is_smooth && new_bytes >= orig_bytes) {
             let _ = fs::remove_file(&tmp_out);
             return send_json(
                 stream,
@@ -2264,13 +2324,17 @@ fn handle_optimize_media(
 
         let new_md5 = crate::md5::md5_file_streaming(&tmp_out)?;
         fs::rename(&tmp_out, &resolved)?;
-        if let Ok(meta) = fs::metadata(&resolved) {
+        let new_meta_fs = fs::metadata(&resolved).ok();
+        if let Some(ref meta) = new_meta_fs {
             let mut guard = md5_cache.lock().unwrap();
             guard.insert(
                 resolved.to_string_lossy().into_owned(),
-                (meta.len(), modified_ms(&meta), new_md5),
+                (meta.len(), modified_ms(meta), new_md5),
             );
         }
+        let new_vmeta = new_meta_fs
+            .as_ref()
+            .and_then(|m| cached_video_meta(&resolved, m.len(), modified_ms(m)));
         let saved_bytes = orig_bytes.saturating_sub(new_bytes);
         let saved_pct = if orig_bytes > 0 {
             ((saved_bytes as f64 * 100.0) / (orig_bytes as f64)).round() as u32
@@ -2278,23 +2342,71 @@ fn handle_optimize_media(
             0
         };
         let media = scan_user_media(paths, md5_cache);
-        send_json(
-            stream,
-            "200 OK",
-            &json!({
-                "ok": true,
-                "optimized": true,
-                "url": format!("user_media/{}", percent_encode_component(&file_name)),
-                "origBytes": orig_bytes,
-                "newBytes": new_bytes,
-                "savedBytes": saved_bytes,
-                "savedPct": saved_pct,
-                "preset": used_preset,
-                "media": media
-            }),
-            cors,
-        )
+        let mut resp_obj = json!({
+            "ok": true,
+            "optimized": true,
+            "url": format!("user_media/{}", percent_encode_component(&file_name)),
+            "origBytes": orig_bytes,
+            "newBytes": new_bytes,
+            "savedBytes": saved_bytes,
+            "savedPct": saved_pct,
+            "preset": used_preset,
+            "media": media
+        });
+        if let Some(vm) = new_vmeta {
+            if let Ok(vm_val) = serde_json::to_value(vm) {
+                if let Some(obj) = resp_obj.as_object_mut() {
+                    obj.insert("videoMeta".into(), vm_val);
+                }
+            }
+        }
+        send_json(stream, "200 OK", &resp_obj, cors)
     }
+}
+
+#[cfg(target_os = "macos")]
+fn resolve_vt_smooth_binary(paths: &AppPaths) -> Option<PathBuf> {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let sibling = dir.join("agy-vt-smooth");
+            if sibling.is_file() {
+                return Some(sibling);
+            }
+        }
+    }
+    let rel_bin = paths.root.join("target").join("release").join("agy-vt-smooth");
+    if rel_bin.is_file() {
+        return Some(rel_bin);
+    }
+    let src = paths.root.join("scripts").join("vt_smooth.m");
+    if src.is_file() && Path::new("/usr/bin/clang").is_file() {
+        if let Some(parent) = rel_bin.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let ok = std::process::Command::new("/usr/bin/clang")
+            .args([
+                "-O3",
+                "-fobjc-arc",
+                "-framework", "Foundation",
+                "-framework", "AVFoundation",
+                "-framework", "VideoToolbox",
+                "-framework", "CoreVideo",
+                "-framework", "CoreMedia",
+                "-framework", "CoreFoundation",
+                &src.to_string_lossy(),
+                "-o",
+                &rel_bin.to_string_lossy(),
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if ok && rel_bin.is_file() {
+            return Some(rel_bin);
+        }
+    }
+    None
 }
 
 fn handle_delete_media(
@@ -2395,7 +2507,7 @@ fn handle_delete_media(
             patch.insert("customVideo".into(), Value::String(String::new()));
         }
     }
-    for arr_key in ["savedImages", "savedVideos", "taskVoices"] {
+    for arr_key in ["savedImages", "savedVideos"] {
         if let Some(Value::Array(arr)) = cfg.get(arr_key) {
             let filtered: Vec<Value> = arr
                 .iter()
@@ -2998,7 +3110,7 @@ fn handle_connection(
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "palette.js" | "reader.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {

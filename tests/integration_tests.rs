@@ -147,11 +147,10 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
     assert!(!compiled.contains(r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#));
     assert!(compiled.contains("data:image/svg+xml,"));
     assert!(!compiled.contains("data:font/woff2;base64,"));
-    assert!(compiled.contains("assets/fonts/mali-500-vi.woff2"));
 
     for rel_asset in [
         "assets/wlop_cosmic_2k.webp",
-        "assets/voice/tawa_voice1.mp3",
+        "assets/starfield-boot-bg.jpg",
     ] {
         assert!(
             compiled.contains(rel_asset),
@@ -171,7 +170,7 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
 
     let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
     let use_node = Command::new("node").arg("--version").output().is_ok();
-    for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
+    for js_file in ["theme_payload.js", "studio.js", "boot.js", "palette.js", "reader.js"] {
         let fp = tmp.path().join(js_file);
         assert!(fp.is_file(), "Missing emitted JS module: {js_file}");
         if use_node {

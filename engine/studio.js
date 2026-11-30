@@ -11,7 +11,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     extractProfileSnapshot,
     isVideoBatteryBlocked,
     ALL_STORAGE_KEYS,
-    rotateNextVideo,
     CHECK_SVG,
     INPUT_STYLES,
     showQuickToast,
@@ -29,7 +28,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     applyTheme,
     syncEmptyGreeting,
     mountBootSequence,
-    triggerSketchBloomReveal,
   } = ctx;
 
   const PALETTE_META = {
@@ -81,13 +79,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     'wide': 'Rộng (1180px)',
     'full': 'Toàn chiều rộng'
   };
-
-  const PLAYLIST_INTERVALS = [
-    [0, 'Mỗi lần mở app'],
-    [15, 'Mỗi 15 phút'],
-    [30, 'Mỗi 30 phút'],
-    [60, 'Mỗi 60 phút']
-  ];
 
   const FOCAL_POINTS = [
     ['left top', 'Trên trái'], ['center top', 'Trên giữa'], ['right top', 'Trên phải'],
@@ -816,20 +807,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <strong id="agy-vsat-val" style="min-width: 34px; color: #e4e4e7;">${st.videoSaturate}%</strong>
                 </label>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
-                  <input id="agy-playlist-toggle" type="checkbox" ${st.playlistEnabled ? 'checked' : ''} />
-                  Auto-Rotate
-                </label>
-                <select id="agy-playlist-interval" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 6px; font-size: 11.5px; cursor: pointer;">
-                  ${PLAYLIST_INTERVALS.map(([m, lbl]) => `<option value="${m}" ${st.playlistIntervalMin === m ? 'selected' : ''}>${escapeHtml(lbl)}</option>`).join('')}
-                </select>
-                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #94a3b8; cursor: pointer;">
-                  <input id="agy-playlist-shuffle" type="checkbox" ${st.playlistShuffle ? 'checked' : ''} />
-                  Shuffle
-                </label>
-                <button id="agy-playlist-next-btn" type="button" title="Chuyển ngay sang video tiếp theo (⌃⌥])" style="padding: 3.5px 9px; border-radius: 6px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #f4f4f5; font-size: 11px; cursor: pointer;">⏭ Next</button>
-              </div>
             </div>
           </div>
 
@@ -1159,7 +1136,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
                 <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
-                <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
                 <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
               </div>
             </div>
@@ -1167,7 +1143,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} /> Boot Intro</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} /> Âm click nhỏ</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Operator: <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" /></label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} /> Vẽ nét nền</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} /> Câu chào</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Font lời chào:
                 <select id="agy-greeting-font" style="padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; cursor: pointer;">
@@ -1175,7 +1150,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="editorial" ${st.greetingFont === 'editorial' ? 'selected' : ''}>Editorial Serif (New York)</option>
                   <option value="geometric" ${st.greetingFont === 'geometric' ? 'selected' : ''}>Geometric (Avenir Next)</option>
                   <option value="hud_mono" ${st.greetingFont === 'hud_mono' ? 'selected' : ''}>J.A.R.V.I.S. (SF Mono)</option>
-                  <option value="handwriting" ${st.greetingFont === 'handwriting' ? 'selected' : ''}>Viết tay (Mali)</option>
                 </select>
               </label>
             </div>
@@ -1225,7 +1199,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Zen Reader Mode</span><span class="agy-st-kbd">⌃⌥Z</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Focus Mode (Ẩn nền)</span><span class="agy-st-kbd">⌘⇧B</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tạm dừng / Phát video</span><span class="agy-st-kbd">⌃⌥P</span></div>
-              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Đổi Video kế tiếp</span><span class="agy-st-kbd">⌃⌥]</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tăng / giảm Dim ±5%</span><span class="agy-st-kbd">⌃⌥↑ / ↓</span></div>
             </div>
           </div>
@@ -1486,24 +1459,33 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
     }
 
-    async function runRustOptimizeVideo(targetUrl, btnEl) {
+    async function runRustOptimizeVideo(targetUrl, btnEl, preset = 'hevc1080p') {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base || !targetUrl) return;
+      const isSmooth60 = preset === 'smooth60';
+      const isSmooth120 = preset === 'smooth120';
+      const isSmooth = isSmooth60 || isSmooth120;
       const prevTxt = btnEl ? btnEl.textContent : '';
       if (btnEl) {
         btnEl.disabled = true;
-        btnEl.textContent = '⏳ Nén...';
+        btnEl.textContent = isSmooth120 ? '⏳ 120...' : (isSmooth60 ? '⏳ 60...' : '⏳ Nén...');
       }
-      if (uploadStatus) uploadStatus.textContent = 'Đang nén video bằng Apple VideoToolbox (HEVC)...';
+      if (uploadStatus) {
+        uploadStatus.textContent = isSmooth120
+          ? 'Đang nội suy Apple Silicon Optical Flow → 1080p 120fps HEVC (~30–45s)...'
+          : (isSmooth60
+            ? 'Đang nội suy Apple Silicon Optical Flow → 1080p 60fps HEVC (~15–25s)...'
+            : 'Đang nén video bằng Apple VideoToolbox (HEVC)...');
+      }
       try {
         const resp = await fetch(`${base}/optimize_media`, {
           method: 'POST',
           headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ url: targetUrl, preset: 'hevc1080p' })
+          body: JSON.stringify({ url: targetUrl, preset })
         });
         const data = await resp.json().catch(() => null);
         if (!resp.ok || !data || !data.ok) {
-          const msg = (data && data.error) || 'Không thể nén video này';
+          const msg = (data && data.error) || 'Không thể xử lý video này';
           if (uploadStatus) uploadStatus.textContent = msg;
           if (showQuickToast) showQuickToast(msg);
           return;
@@ -1514,7 +1496,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         if (data.optimized) {
           const mbOld = (data.origBytes / (1024 * 1024)).toFixed(1);
           const mbNew = (data.newBytes / (1024 * 1024)).toFixed(1);
-          const msg = `⚡ Đã nén: ${mbOld} MB → ${mbNew} MB (-${data.savedPct}%)`;
+          const vm = data.videoMeta || null;
+          const specStr = vm
+            ? [vm.resLabel, vm.fps > 0 ? `${vm.fps}fps` : '', vm.codec].filter(Boolean).join(' · ')
+            : (isSmooth120 ? '1080p · 120fps · HEVC' : (isSmooth60 ? '1080p · 60fps · HEVC' : 'HEVC'));
+          const msg = isSmooth
+            ? `⚡ Optical Flow xong: ${specStr} (${mbOld} → ${mbNew} MB)`
+            : `⚡ Đã nén: ${mbOld} MB → ${mbNew} MB (-${data.savedPct}%)`;
           if (uploadStatus) uploadStatus.textContent = msg;
           if (showQuickToast) showQuickToast(msg);
           const cur = getState();
@@ -1534,7 +1522,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         }
         renderPresetsSection();
       } catch (err) {
-        if (uploadStatus) uploadStatus.textContent = 'Lỗi kết nối khi nén video';
+        if (uploadStatus) uploadStatus.textContent = 'Lỗi kết nối khi xử lý video';
       } finally {
         if (btnEl && btnEl.isConnected) {
           btnEl.disabled = false;
@@ -1798,37 +1786,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
-    const playlistToggle = container.querySelector('#agy-playlist-toggle');
-    if (playlistToggle) {
-      playlistToggle.addEventListener('change', (e) => {
-        applyTheme({ playlistEnabled: e.target.checked });
-      });
-    }
-
-    const playlistIntSel = container.querySelector('#agy-playlist-interval');
-    if (playlistIntSel) {
-      playlistIntSel.addEventListener('change', (e) => {
-        const mins = parseInt(e.target.value, 10);
-        if (Number.isFinite(mins)) applyTheme({ playlistIntervalMin: mins });
-      });
-    }
-
-    const playlistShuf = container.querySelector('#agy-playlist-shuffle');
-    if (playlistShuf) {
-      playlistShuf.addEventListener('change', (e) => {
-        applyTheme({ playlistShuffle: e.target.checked });
-      });
-    }
-
-    const playlistNextBtn = container.querySelector('#agy-playlist-next-btn');
-    if (playlistNextBtn) {
-      playlistNextBtn.addEventListener('click', () => {
-        if (rotateNextVideo && rotateNextVideo(true)) {
-          renderThemePanels(container);
-        }
-      });
-    }
-
     const chatWidthSel = container.querySelector('#agy-chat-width-select');
     if (chatWidthSel) {
       chatWidthSel.addEventListener('change', (e) => {
@@ -2040,12 +1997,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ bootOperator: op });
       });
     }
-    const sketchToggle = container.querySelector('#agy-sketch-toggle');
-    if (sketchToggle) {
-      sketchToggle.addEventListener('change', (e) => {
-        applyTheme({ sketchReveal: e.target.checked });
-      });
-    }
     const greetingToggle = container.querySelector('#agy-greeting-toggle');
     if (greetingToggle) {
       greetingToggle.addEventListener('change', (e) => {
@@ -2080,13 +2031,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       replayBootBtn.addEventListener('click', () => {
         closeHostModalsForPreview();
         mountBootSequence(true);
-      });
-    }
-    const replayRevealBtn = container.querySelector('#agy-replay-reveal-btn');
-    if (replayRevealBtn) {
-      replayRevealBtn.addEventListener('click', () => {
-        closeHostModalsForPreview();
-        setTimeout(() => triggerSketchBloomReveal(false), 120);
       });
     }
 
@@ -2182,24 +2126,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       return null;
     }
 
-    function triggerRevealOnReady(kind) {
-      if (!getState().sketchReveal) return;
-      if (kind === 'video') {
-        const vidEl = document.getElementById('agy-live-bg-video');
-        if (vidEl) {
-          const onReady = () => triggerSketchBloomReveal(false);
-          if (vidEl.readyState >= 2) onReady();
-          else vidEl.addEventListener('loadeddata', onReady, { once: true });
-        }
-      } else {
-        const imgEl = document.getElementById('agy-live-bg-img');
-        if (imgEl) {
-          const onReady = () => triggerSketchBloomReveal(false);
-          if (imgEl.complete) onReady();
-          else imgEl.addEventListener('load', onReady, { once: true });
-        }
-      }
-    }
+    function triggerRevealOnReady() {}
 
     const wpUpload = container.querySelector('#agy-wp-upload');
     wpUpload.addEventListener('change', async (e) => {
@@ -2435,7 +2362,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'playlistEnabled', 'playlistIntervalMin', 'playlistShuffle', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2461,8 +2388,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         wpMode: defMode,
         customWp: '',
         customVideo: '',
-        taskVoiceEnabled: false,
-        taskVoiceVol: 0,
         customGreetings: [],
         userAvatar: '',
         agentAvatar: '',
@@ -2470,7 +2395,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         avatarSize: 32,
         avatarRadius: 50,
         bootIntro: true,
-        sketchReveal: true,
         tawaGreeting: true,
         uiPalette: 'auto',
         adaptiveHex: '',
@@ -2491,9 +2415,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         autoMediaProfile: true,
         mediaProfiles: {},
         savedProfiles: [],
-        playlistEnabled: false,
-        playlistIntervalMin: 30,
-        playlistShuffle: false,
         chatWidth: 'default',
         fontScale: 100,
         customCss: '',
@@ -2568,7 +2489,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     async function deleteSavedMediaItem(kind, targetUrl) {
       const isVideo = kind === 'video';
-      const isAudio = kind === 'audio';
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (base && canonicalMediaKey(targetUrl).startsWith('user_media/')) {
         try {
@@ -2588,19 +2508,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       const nextList = removeSavedMediaFromStore(kind, targetUrl);
       const curSt = getState();
-      const patch = isVideo ? { savedVideos: nextList } : (isAudio ? { taskVoices: nextList } : { savedImages: nextList });
+      const patch = isVideo ? { savedVideos: nextList } : { savedImages: nextList };
       if (isVideo && isSameMediaUrl(curSt.customVideo, targetUrl)) {
         patch.customVideo = '';
-      } else if (!isVideo && !isAudio && isSameMediaUrl(curSt.customWp, targetUrl)) {
+      } else if (!isVideo && isSameMediaUrl(curSt.customWp, targetUrl)) {
         patch.customWp = '';
       }
       applyTheme(patch);
       if (uploadStatus) {
-        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : (isAudio ? 'Đã xóa voice khỏi danh sách!' : 'Đã xóa ảnh khỏi thư viện!');
+        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : 'Đã xóa ảnh khỏi thư viện!';
       }
-      if (!isAudio) {
-        renderPresetsSection();
-      }
+      renderPresetsSection();
     }
 
     function renderPresetsSection() {
@@ -2664,15 +2582,20 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const sizeBytes = srvMeta && Number(srvMeta.size) > 0 ? Number(srvMeta.size) : 0;
         const sizeMb = sizeBytes ? (sizeBytes / (1024 * 1024)) : 0;
         const vMeta = srvMeta && srvMeta.videoMeta ? srvMeta.videoMeta : null;
-        const isHeavyVid = Boolean(isVideoTab && itemKey.startsWith('user_media/') && (sizeMb >= 12 || (vMeta && vMeta.heavy)));
+        const isUserVid = Boolean(isVideoTab && itemKey.startsWith('user_media/'));
+        const curFps = (vMeta && vMeta.fps > 0) ? Number(vMeta.fps) : 0;
+        const isHeavyVid = Boolean(isUserVid && (sizeMb >= 12 || (vMeta && vMeta.heavy)));
+        const isSmoothVid = Boolean(isUserVid && curFps >= 55);
         const vidSpecParts = [];
         if (vMeta && vMeta.resLabel) vidSpecParts.push(vMeta.resLabel);
-        if (vMeta && vMeta.fps > 0) vidSpecParts.push(`${vMeta.fps}fps`);
+        if (curFps > 0) vidSpecParts.push(`${curFps}fps`);
         if (vMeta && vMeta.codec) vidSpecParts.push(vMeta.codec);
         const vidBadgeText = vidSpecParts.length ? vidSpecParts.join(' · ') : 'VIDEO';
         const vidBadgeColor = isHeavyVid
           ? 'border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a;'
-          : 'border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;';
+          : (isSmoothVid
+            ? 'border: 1px solid rgba(52, 211, 153, 0.45); color: #6ee7b7;'
+            : 'border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;');
         const previewInner = isVideoTab
           ? `
             <video class="agy-saved-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
@@ -2687,10 +2610,19 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const sizeLabel = sizeBytes
           ? ` · <span style="color:${sizeMb >= 15 ? '#fbbf24' : '#94a3b8'};">${sizeMb.toFixed(1)} MB</span>`
           : '';
+        const smooth60Btn = (isUserVid && curFps < 55)
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth60" title="Nội suy Apple Silicon Optical Flow → 1080p 60fps HEVC (mượt gấp đôi + nhẹ hơn)" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(52,211,153,0.42); background: rgba(52,211,153,0.14); color: #6ee7b7; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ 60</button>`
+          : '';
+        const smooth120Btn = (isUserVid && curFps < 110)
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth120" title="Nội suy Apple Silicon Optical Flow → 1080p 120fps HEVC cho màn ProMotion 120Hz" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(192,132,252,0.42); background: rgba(192,132,252,0.14); color: #e9d5ff; font-size: 10.5px; font-weight: 500; cursor: pointer;">120Hz</button>`
+          : '';
+        const compressBtn = (isHeavyVid && curFps >= 55)
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="hevc1080p" title="Nén nhẹ video bằng Apple Silicon VideoToolbox (HEVC 1080p)" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(251,191,36,0.38); background: rgba(251,191,36,0.14); color: #fde68a; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ Nén</button>`
+          : '';
         const cardActionsHtml = `
-          <div style="display: inline-flex; align-items: center; gap: 5px;">
-            <button type="button" class="agy-saved-tune-btn" data-url="${escapeHtml(item.url)}" data-kind="${isVideoTab ? 'video' : 'image'}" title="Rust Auto-Tune màu &amp; độ sáng cho nền này" style="padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(56,189,248,0.34); background: rgba(56,189,248,0.12); color: #7dd3fc; font-size: 10.5px; font-weight: 500; cursor: pointer;">✦ Tune</button>
-            ${isHeavyVid ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" title="Nén nhẹ video bằng Apple Silicon VideoToolbox (HEVC 1080p)" style="padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(251,191,36,0.38); background: rgba(251,191,36,0.14); color: #fde68a; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ Nén</button>` : ''}
+          <div style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;">
+            <button type="button" class="agy-saved-tune-btn" data-url="${escapeHtml(item.url)}" data-kind="${isVideoTab ? 'video' : 'image'}" title="Rust Auto-Tune màu &amp; độ sáng cho nền này" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(56,189,248,0.34); background: rgba(56,189,248,0.12); color: #7dd3fc; font-size: 10.5px; font-weight: 500; cursor: pointer;">✦ Tune</button>
+            ${smooth60Btn}${smooth120Btn}${compressBtn}
             <div class="agy-card-check-slot">${isSelected ? CHECK_SVG : ''}</div>
           </div>
         `;
@@ -2791,7 +2723,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           e.stopPropagation();
           e.preventDefault();
           const url = btn.dataset.url || '';
-          if (url) runRustOptimizeVideo(url, btn);
+          const preset = btn.dataset.preset || 'hevc1080p';
+          if (url) runRustOptimizeVideo(url, btn, preset);
         });
       });
 
