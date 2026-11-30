@@ -1117,11 +1117,20 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
-                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự nén Video &gt;15MB</div><div style="font-size: 10.5px; color: #94a3b8;">Dùng Apple VideoToolbox khi tải lên</div></div>
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự nén Video &gt;15MB</div><div style="font-size: 10.5px; color: #94a3b8;">Apple VideoToolbox HEVC (giữ chuẩn 4K / 2K chọn bên dưới)</div></div>
                 <input id="agy-autoopt-toggle" type="checkbox" ${st.autoOptUpload ? 'checked' : ''} />
               </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8;">
+                Độ phân giải tối ưu Video:
+                <select id="agy-opt-res-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 2.5px 7px; font-size: 11.5px; cursor: pointer;">
+                  <option value="3840" ${(st.optMaxDim || 3840) >= 3600 ? 'selected' : ''}>4K Nguyên bản (2160p)</option>
+                  <option value="2560" ${(st.optMaxDim || 3840) >= 2400 && (st.optMaxDim || 3840) < 3600 ? 'selected' : ''}>2K Retina (1440p)</option>
+                  <option value="1920" ${(st.optMaxDim || 3840) < 2400 ? 'selected' : ''}>1080p Siêu nhẹ</option>
+                </select>
+              </label>
+              <span style="opacity: 0.25;">|</span>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-bat-saver-toggle" type="checkbox" ${st.batterySaver ? 'checked' : ''} />
                 Tự dừng video khi pin ≤
@@ -1230,8 +1239,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button id="agy-rollback-btn" type="button" title="Khôi phục bản cấu hình trước đó từ Rust Config Time-Machine" style="padding: 5px 12px; border-radius: 7px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.34); color: #7dd3fc; font-size: 11.5px; font-weight: 500; cursor: pointer;">↩ Rollback</button>
-                <button id="agy-export-btn" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Export JSON</button>
-                <button id="agy-import-toggle" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Import JSON</button>
+                <button id="agy-export-file-btn" type="button" title="Tải xuống file backup .json về máy" style="padding: 5px 12px; border-radius: 7px; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.34); color: #6ee7b7; font-size: 11.5px; font-weight: 500; cursor: pointer;">↓ Tải .json</button>
+                <label title="Nạp file backup .json từ máy" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">↑ Nạp .json<input id="agy-import-file-in" type="file" accept=".json,application/json" style="display: none;" /></label>
+                <button id="agy-export-btn" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Copy JSON</button>
+                <button id="agy-import-toggle" type="button" style="padding: 5px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 11.5px; cursor: pointer;">Dán JSON</button>
               </div>
             </div>
             <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px;">
@@ -1466,9 +1477,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
     }
 
-    async function runRustOptimizeVideo(targetUrl, btnEl, preset = 'hevc1080p') {
+    async function runRustOptimizeVideo(targetUrl, btnEl, preset = 'hevc4k') {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base || !targetUrl) return;
+      const maxDim = Number(getState().optMaxDim) || 3840;
+      const resTag = maxDim >= 3600 ? '4K' : (maxDim >= 2400 ? '2K' : '1080p');
+      const res120Tag = maxDim >= 2400 ? '2K' : '1080p';
       const isSmooth60 = preset === 'smooth60';
       const isSmooth120 = preset === 'smooth120';
       const isSmooth = isSmooth60 || isSmooth120;
@@ -1479,16 +1493,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
       if (uploadStatus) {
         uploadStatus.textContent = isSmooth120
-          ? 'Đang nội suy Apple Silicon Optical Flow → 1080p 120fps HEVC (~30–45s)...'
+          ? `Đang nội suy Apple Silicon Optical Flow → ${res120Tag} 120fps HEVC (~30–50s)...`
           : (isSmooth60
-            ? 'Đang nội suy Apple Silicon Optical Flow → 1080p 60fps HEVC (~15–25s)...'
-            : 'Đang nén video bằng Apple VideoToolbox (HEVC)...');
+            ? `Đang nội suy Apple Silicon Optical Flow → ${resTag} 60fps HEVC (~20–40s)...`
+            : `Đang nén video bằng Apple VideoToolbox (${resTag} HEVC)...`);
       }
       try {
         const resp = await fetch(`${base}/optimize_media`, {
           method: 'POST',
           headers: mediaAuthHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ url: targetUrl, preset })
+          body: JSON.stringify({ url: targetUrl, preset, maxDim })
         });
         const data = await resp.json().catch(() => null);
         if (!resp.ok || !data || !data.ok) {
@@ -1665,6 +1679,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (autoOptToggle) {
       autoOptToggle.addEventListener('change', (e) => {
         applyTheme({ autoOptUpload: e.target.checked });
+      });
+    }
+    const optResSel = container.querySelector('#agy-opt-res-select');
+    if (optResSel) {
+      optResSel.addEventListener('change', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (Number.isFinite(v)) {
+          applyTheme({ optMaxDim: v });
+          renderPresetsSection();
+        }
       });
     }
     const stealthToggle = container.querySelector('#agy-stealth-toggle');
@@ -2138,7 +2162,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
       if (!base) return null;
       try {
-        const optQs = optimizeVideo ? '&optimize=1' : '';
+        const maxDim = Number(getState().optMaxDim) || 3840;
+        const optQs = optimizeVideo ? `&optimize=1&maxDim=${maxDim}` : '';
         const resp = await fetch(`${base}/upload?name=${encodeURIComponent(file.name || fallbackName)}${optQs}`, {
           method: 'POST',
           headers: mediaAuthHeaders({ 'Content-Type': file.type || 'application/octet-stream' }),
@@ -2193,14 +2218,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!file) return;
       const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
       const kind = isVideo ? 'video' : 'image';
+      const maxDim = Number(getState().optMaxDim) || 3840;
+      const resLabel = maxDim >= 3600 ? '4K' : (maxDim >= 2400 ? '2K' : '1080p');
       const wantAutoOpt = Boolean(isVideo && getState().autoOptUpload && file.size > 15 * 1024 * 1024);
       if (uploadStatus) {
         uploadStatus.textContent = wantAutoOpt
-          ? 'Video > 15MB — đang nén VideoToolbox 1080p & nạp...'
-          : (isVideo ? 'Đang nạp video...' : 'Đang tối ưu & nạp ảnh nền...');
+          ? `Video > 15MB — đang nén VideoToolbox ${resLabel} HEVC & nạp...`
+          : (isVideo ? 'Đang nạp video...' : 'Đang tối ưu 4K & nạp ảnh nền...');
       }
 
-      const preparedFile = isVideo ? file : await compressWallpaperImageFile(file, 2560);
+      const preparedFile = isVideo ? file : await compressWallpaperImageFile(file, 3840);
       const uploaded = await uploadMediaToServer(preparedFile, isVideo ? 'custom.mp4' : 'custom.webp', wantAutoOpt);
       let mediaUrl = uploaded && uploaded.url ? uploaded.url : '';
       const displayName = (uploaded && uploaded.name) || preparedFile.name || (isVideo ? 'Custom Video' : 'Custom Image');
@@ -2379,6 +2406,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const exportFileBtn = container.querySelector('#agy-export-file-btn');
+    const importFileIn = container.querySelector('#agy-import-file-in');
     const exportBtn = container.querySelector('#agy-export-btn');
     const importToggle = container.querySelector('#agy-import-toggle');
     const importBox = container.querySelector('#agy-import-box');
@@ -2386,13 +2415,58 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const applyImportedJson = (rawText) => {
+      const parsed = JSON.parse(String(rawText || '').trim());
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Config must be a JSON object');
+      }
+      const allowed = {};
+      CONFIG_IMPORT_KEYS.forEach((k) => {
+        if (parsed[k] !== undefined) allowed[k] = parsed[k];
+      });
+      applyTheme(allowed, { crossfade: true });
+      renderThemePanels(container);
+    };
+
+    if (exportFileBtn) {
+      exportFileBtn.addEventListener('click', () => {
+        const json = JSON.stringify(getState(), null, 2);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const fname = `antigravity-theme-backup-${dateStr}.json`;
+        const blob = new Blob([json + '\n'], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+        if (showQuickToast) showQuickToast(`↓ Đã lưu backup → ${fname}`);
+      });
+    }
+    if (importFileIn) {
+      importFileIn.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try {
+          applyImportedJson(await f.text());
+          if (showQuickToast) showQuickToast(`✓ Đã khôi phục cấu hình từ ${f.name}`);
+        } catch (err) {
+          if (showQuickToast) showQuickToast('File JSON không hợp lệ: ' + err.message);
+        } finally {
+          importFileIn.value = '';
+        }
+      });
+    }
     if (exportBtn) {
       exportBtn.addEventListener('click', () => {
         const json = JSON.stringify(getState(), null, 2);
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(json).then(() => {
             exportBtn.textContent = 'Copied ✓';
-            setTimeout(() => { exportBtn.textContent = 'Export JSON'; }, 1500);
+            setTimeout(() => { exportBtn.textContent = 'Copy JSON'; }, 1500);
           }).catch(() => {
             if (importBox && importText) {
               importBox.style.display = 'flex';
@@ -2416,17 +2490,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (importApply && importText) {
       importApply.addEventListener('click', () => {
         try {
-          const parsed = JSON.parse(importText.value.trim());
-          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            throw new Error('Config must be a JSON object');
-          }
-          const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
-          keys.forEach((k) => {
-            if (parsed[k] !== undefined) allowed[k] = parsed[k];
-          });
-          applyTheme(allowed);
-          renderThemePanels(container);
+          applyImportedJson(importText.value);
+          if (showQuickToast) showQuickToast('✓ Đã áp dụng cấu hình JSON');
         } catch (err) {
           if (importMsg) importMsg.textContent = 'Invalid JSON: ' + err.message;
         }
@@ -2487,6 +2552,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         nightDim: false,
         stealthTrigger: true,
         autoOptUpload: true,
+        optMaxDim: 3840,
         zenMode: false,
         smoothLoop: false,
         codeTools: true,
@@ -2676,14 +2742,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const sizeLabel = sizeBytes
           ? ` · <span style="color:${sizeMb >= 15 ? '#fbbf24' : '#94a3b8'};">${sizeMb.toFixed(1)} MB</span>`
           : '';
+        const optDim = Number(getState().optMaxDim) || 3840;
+        const optTag = optDim >= 3600 ? '4K' : (optDim >= 2400 ? '2K' : '1080p');
+        const opt120Tag = optDim >= 2400 ? '2K' : '1080p';
         const smooth60Btn = (isUserVid && curFps < 55)
-          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth60" title="Nội suy Apple Silicon Optical Flow → 1080p 60fps HEVC (mượt gấp đôi + nhẹ hơn)" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(52,211,153,0.42); background: rgba(52,211,153,0.14); color: #6ee7b7; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ 60</button>`
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth60" title="Nội suy Apple Silicon Optical Flow → ${optTag} 60fps HEVC + seamless loop" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(52,211,153,0.42); background: rgba(52,211,153,0.14); color: #6ee7b7; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ 60</button>`
           : '';
         const smooth120Btn = (isUserVid && curFps < 110)
-          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth120" title="Nội suy Apple Silicon Optical Flow → 1080p 120fps HEVC cho màn ProMotion 120Hz" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(192,132,252,0.42); background: rgba(192,132,252,0.14); color: #e9d5ff; font-size: 10.5px; font-weight: 500; cursor: pointer;">120Hz</button>`
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="smooth120" title="Nội suy Apple Silicon Optical Flow → ${opt120Tag} 120fps HEVC cho màn ProMotion 120Hz" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(192,132,252,0.42); background: rgba(192,132,252,0.14); color: #e9d5ff; font-size: 10.5px; font-weight: 500; cursor: pointer;">120Hz</button>`
           : '';
         const compressBtn = (isHeavyVid && curFps >= 55)
-          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="hevc1080p" title="Nén nhẹ video bằng Apple Silicon VideoToolbox (HEVC 1080p)" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(251,191,36,0.38); background: rgba(251,191,36,0.14); color: #fde68a; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ Nén</button>`
+          ? `<button type="button" class="agy-saved-opt-btn" data-url="${escapeHtml(item.url)}" data-preset="${optDim >= 2400 ? 'hevc4k' : 'hevc1080p'}" title="Nén nhẹ video bằng Apple Silicon VideoToolbox (${optTag} HEVC)" style="padding: 2px 6.5px; border-radius: 6px; border: 1px solid rgba(251,191,36,0.38); background: rgba(251,191,36,0.14); color: #fde68a; font-size: 10.5px; font-weight: 500; cursor: pointer;">⚡ Nén</button>`
           : '';
         const cardActionsHtml = `
           <div style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;">

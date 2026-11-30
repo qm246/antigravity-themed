@@ -414,11 +414,11 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
                 let meta = crate::media::inspect_mp4_metadata(&e.path(), sz);
                 let is_heavy = if let Some(ref m) = meta {
                     let max_dim = m.width.max(m.height);
-                    (max_dim >= 3000 && sz > 14 * 1024 * 1024)
-                        || sz > 24 * 1024 * 1024
-                        || (m.bitrate_kbps >= 14_000 && m.codec != "HEVC")
+                    (max_dim >= 3000 && m.codec != "HEVC" && sz > 16 * 1024 * 1024)
+                        || sz > 30 * 1024 * 1024
+                        || (m.bitrate_kbps >= 18_000 && m.codec != "HEVC")
                 } else {
-                    sz > 20 * 1024 * 1024
+                    sz > 24 * 1024 * 1024
                 };
                 if is_heavy {
                     heavy_videos.push((name, sz));

@@ -140,24 +140,26 @@ impl MediaServer {
         let flag = Arc::clone(&shutdown);
         let sse_clients = Arc::new(AtomicUsize::new(0));
         let mut init_entries = HashMap::new();
-        let base_css_path = paths.dist_dir.join("base.css");
-        if let (Ok(meta), Ok(raw)) = (fs::metadata(&base_css_path), fs::read(&base_css_path)) {
-            let size = meta.len();
-            let mtime_ns = meta
-                .modified()
-                .ok()
-                .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_nanos())
-                .unwrap_or(0);
-            init_entries.insert(
-                "base.css".to_string(),
-                CachedEngineAsset {
-                    bytes: Arc::new(raw),
-                    etag: format!("\"{size:x}-{mtime_ns:x}\""),
-                    mime: "text/css; charset=utf-8",
-                    mtime_ns,
-                },
-            );
+        for css_name in ["base.css", "reader.css"] {
+            let css_path = paths.dist_dir.join(css_name);
+            if let (Ok(meta), Ok(raw)) = (fs::metadata(&css_path), fs::read(&css_path)) {
+                let size = meta.len();
+                let mtime_ns = meta
+                    .modified()
+                    .ok()
+                    .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos())
+                    .unwrap_or(0);
+                init_entries.insert(
+                    css_name.to_string(),
+                    CachedEngineAsset {
+                        bytes: Arc::new(raw),
+                        etag: format!("\"{size:x}-{mtime_ns:x}\""),
+                        mime: "text/css; charset=utf-8",
+                        mtime_ns,
+                    },
+                );
+            }
         }
         let dist_cache: DistCache = Arc::new(Mutex::new(DistCacheInner {
             entries: init_entries,
@@ -616,7 +618,9 @@ pub fn parse_moov_metadata(moov: &[u8], file_size: u64) -> Option<VideoMeta> {
     } else {
         format!("{width}x{height}")
     };
-    let heavy = file_size >= 12 * 1024 * 1024 || max_dim >= 3000 || (bitrate_kbps >= 12_000 && codec != "HEVC");
+    let heavy = file_size >= 26 * 1024 * 1024
+        || (max_dim >= 3000 && codec != "HEVC" && file_size >= 16 * 1024 * 1024)
+        || (bitrate_kbps >= 14_000 && codec != "HEVC");
     Some(VideoMeta {
         width,
         height,
@@ -1115,42 +1119,78 @@ fn handle_upload(
     #[cfg(target_os = "macos")]
     {
         let want_opt = parse_query_param(query, "optimize").as_deref() == Some("1");
+        let max_dim: u32 = parse_query_param(query, "maxDim")
+            .and_then(|v| v.parse::<u32>().ok())
+            .map(|v| v.clamp(1920, 3840))
+            .unwrap_or(3840);
         let is_video = get_media_kind(&final_name) == Some("video");
         const AUTO_OPT_THRESHOLD: u64 = 15 * 1024 * 1024;
-        if want_opt && is_video && total_written > AUTO_OPT_THRESHOLD && Path::new("/usr/bin/avconvert").is_file() {
+        if want_opt && is_video && total_written > AUTO_OPT_THRESHOLD {
             let opt_tmp = paths
                 .user_media_dir
                 .join(format!(".upload_opt_{ts}_{}.mp4", std::process::id()));
-            let status = std::process::Command::new("/usr/bin/avconvert")
-                .args([
-                    "--source",
-                    &tmp_path.to_string_lossy(),
-                    "--output",
-                    &opt_tmp.to_string_lossy(),
-                    "--preset",
-                    "Preset1920x1080",
-                    "--replace",
-                ])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-            if let Ok(st) = status {
-                if st.success() {
-                    if let Ok(opt_meta) = fs::metadata(&opt_tmp) {
-                        if opt_meta.len() > 0 && opt_meta.len() < total_written {
-                            if let Ok(new_md5) = crate::md5::md5_file_streaming(&opt_tmp) {
-                                let _ = fs::remove_file(&tmp_path);
-                                if fs::rename(&opt_tmp, &tmp_path).is_ok() {
-                                    orig_bytes = total_written;
-                                    total_written = opt_meta.len();
-                                    upload_md5 = new_md5;
-                                    optimized = true;
-                                    let stem = Path::new(&final_name)
-                                        .file_stem()
-                                        .and_then(|s| s.to_str())
-                                        .unwrap_or("video");
-                                    final_name = format!("{stem}.mp4");
-                                }
+            let ok_run = if max_dim >= 2400 && max_dim < 3600 {
+                if let Some(bin) = resolve_vt_smooth_binary(paths) {
+                    std::process::Command::new(&bin)
+                        .args([
+                            &tmp_path.to_string_lossy(),
+                            &opt_tmp.to_string_lossy(),
+                            "30",
+                            "2560",
+                            "--loop",
+                        ])
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .status()
+                        .map(|s| s.success())
+                        .unwrap_or(false)
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            let ok_final = if ok_run {
+                true
+            } else if Path::new("/usr/bin/avconvert").is_file() {
+                let preset = if max_dim >= 2400 {
+                    "PresetHEVC3840x2160"
+                } else {
+                    "PresetHEVC1920x1080"
+                };
+                std::process::Command::new("/usr/bin/avconvert")
+                    .args([
+                        "--source",
+                        &tmp_path.to_string_lossy(),
+                        "--output",
+                        &opt_tmp.to_string_lossy(),
+                        "--preset",
+                        preset,
+                        "--replace",
+                    ])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false)
+            } else {
+                false
+            };
+            if ok_final {
+                if let Ok(opt_meta) = fs::metadata(&opt_tmp) {
+                    if opt_meta.len() > 0 && opt_meta.len() < total_written {
+                        if let Ok(new_md5) = crate::md5::md5_file_streaming(&opt_tmp) {
+                            let _ = fs::remove_file(&tmp_path);
+                            if fs::rename(&opt_tmp, &tmp_path).is_ok() {
+                                orig_bytes = total_written;
+                                total_written = opt_meta.len();
+                                upload_md5 = new_md5;
+                                optimized = true;
+                                let stem = Path::new(&final_name)
+                                    .file_stem()
+                                    .and_then(|s| s.to_str())
+                                    .unwrap_or("video");
+                                final_name = format!("{stem}.mp4");
                             }
                         }
                     }
@@ -2407,7 +2447,11 @@ fn handle_optimize_media(
     let mut target_input = parse_query_param(query, "url")
         .or_else(|| parse_query_param(query, "name"))
         .unwrap_or_default();
-    let mut preset_key = parse_query_param(query, "preset").unwrap_or_else(|| "hevc1080p".into());
+    let mut preset_key = parse_query_param(query, "preset").unwrap_or_else(|| "hevc4k".into());
+    let mut max_dim: u32 = parse_query_param(query, "maxDim")
+        .and_then(|v| v.parse::<u32>().ok())
+        .map(|v| v.clamp(1920, 3840))
+        .unwrap_or(3840);
     if !body_bytes.is_empty() {
         if let Ok(Value::Object(map)) = serde_json::from_slice::<Value>(&body_bytes) {
             if target_input.is_empty() {
@@ -2422,6 +2466,9 @@ fn handle_optimize_media(
                 if !p.trim().is_empty() {
                     preset_key = p.trim().to_string();
                 }
+            }
+            if let Some(d) = map.get("maxDim").and_then(Value::as_u64) {
+                max_dim = (d as u32).clamp(1920, 3840);
             }
         }
     }
@@ -2476,13 +2523,20 @@ fn handle_optimize_media(
                 );
             };
             let target_fps = if preset_key == "smooth120" { "120" } else { "60" };
+            let eff_dim = if preset_key == "smooth120" {
+                max_dim.min(2560)
+            } else {
+                max_dim
+            };
+            let dim_str = eff_dim.to_string();
             let _ = fs::remove_file(&tmp_out);
             let out = std::process::Command::new(&bin)
                 .args([
                     &resolved.to_string_lossy(),
                     &tmp_out.to_string_lossy(),
                     target_fps,
-                    "1920",
+                    &dim_str,
+                    "--loop",
                 ])
                 .output();
             match out {
@@ -2533,6 +2587,8 @@ fn handle_optimize_media(
             let presets: &[&str] = match preset_key.as_str() {
                 "1080p" => &["Preset1920x1080"],
                 "hevc4k" => &["PresetHEVC3840x2160", "PresetHEVC1920x1080"],
+                "hevc1080p" if max_dim < 2400 => &["PresetHEVC1920x1080", "Preset1920x1080"],
+                _ if max_dim >= 2400 => &["PresetHEVC3840x2160", "PresetHEVC1920x1080"],
                 _ => &["PresetHEVC1920x1080", "Preset1920x1080"],
             };
             for &p in presets {
@@ -3657,7 +3713,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css" | "reader.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {

@@ -64,7 +64,7 @@
     const [f, k, d] = s.split(':');
     return [f, k, d === '1'];
   });
-  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80'.split(',').map((s) => {
+  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80,optMaxDim:opt_max_dim:3840:1920:3840'.split(',').map((s) => {
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
@@ -1902,7 +1902,7 @@
     document.querySelectorAll('[data-agy-tbl-wrapped],[data-agy-has-hole]').forEach((el) => { delete el.dataset.agyTblWrapped; delete el.dataset.agyHasHole; });
     rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
     document.documentElement.removeAttribute('data-agy-safe-mode');
-    ['agyCleanShot', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyIdle'].forEach((k) => {
+    ['agyCleanShot', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyCraft', 'agyIdle'].forEach((k) => {
       delete document.documentElement.dataset[k];
     });
     ['--agy-primary', '--agy-sec-color', '--agy-sec-glow', '--agy-accent-rgb', '--agy-react-base-rgb', '--agy-border', '--agy-main-glow', '--agy-raw-glow', '--agy-sb-outer-bg', '--agy-sb-hover', '--agy-ui-ink', '--agy-ui-muted', '--agy-hdr-bg', '--agy-hdr-border', '--agy-ug-bg', '--agy-bg-pos', '--agy-av-sz', '--agy-uav-pad', '--agy-aav-sz', '--agy-aav-pad', '--agy-aav-min', '--agy-av-rad', '--agy-uav-url', '--agy-aav-url', '--agy-btn-bg', '--agy-modal-bg', '--agy-modal-hdr-bg', '--agy-ai-bg', '--agy-ai-border', '--agy-pad-card', '--agy-bub-bg', '--agy-bub-fg', '--agy-bub-frame', '--agy-bub-shadow', '--agy-bub-pad', '--agy-bub-inner-border', '--agy-bub-txt-shadow', '--agy-comp-bg', '--agy-comp-pad', '--agy-comp-shadow', '--agy-comp-card-bg', '--agy-comp-inner-border', '--agy-pill-bg', '--agy-pill-fg', '--agy-pill-border', '--agy-pill-hover-bg', '--agy-stealth-op', '--agy-stealth-svg', '--agy-rad', '--agy-rad-sm', '--agy-rad-bub', '--agy-rad-bub-in', '--agy-rad-comp', '--agy-rad-card', '--agy-lh', '--agy-font-scale'].forEach((p) => {
@@ -2302,24 +2302,54 @@
     syncReaderTools();
   }
 
+  function isOwnAgyNode(node) {
+    let cur = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    for (let d = 0; d < 4 && cur; d++) {
+      const id = cur.id;
+      if (id && (id.startsWith('agy-') || id.startsWith('antigravity-custom-theme-'))) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
   function scheduleTick(mutations) {
+    let attrChanged = false;
+    let hasRelevantDom = !Array.isArray(mutations);
     if (Array.isArray(mutations)) {
       const cached = window.__AGY_GREET_EL__;
-      if (!cached || !cached.isConnected) {
-        for (let i = 0; i < mutations.length; i++) {
-          const m = mutations[i];
-          if (m.type === 'childList' && m.addedNodes && m.addedNodes.length) {
+      let needGreetScan = !cached || !cached.isConnected;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (m.type === 'attributes') {
+          attrChanged = true;
+          hasRelevantDom = true;
+          continue;
+        }
+        if (m.type === 'childList') {
+          if (isOwnAgyNode(m.target)) continue;
+          let hasEl = false;
+          for (let j = 0; j < m.addedNodes.length; j++) {
+            if (m.addedNodes[j].nodeType === 1) { hasEl = true; break; }
+          }
+          if (!hasEl) {
+            for (let j = 0; j < m.removedNodes.length; j++) {
+              if (m.removedNodes[j].nodeType === 1) { hasEl = true; break; }
+            }
+          }
+          if (!hasEl) continue;
+          hasRelevantDom = true;
+          if (needGreetScan && m.addedNodes.length) {
             const titleEl = document.getElementsByClassName('home-greeting-title')[0];
             if (titleEl) {
+              needGreetScan = false;
               syncEmptyGreeting();
               if (typeof window.__AGY_SYNC_CLOCK_NOW__ === 'function') window.__AGY_SYNC_CLOCK_NOW__();
             }
-            break;
           }
         }
       }
+      if (!hasRelevantDom) return;
     }
-    const attrChanged = Array.isArray(mutations) && mutations.some((m) => m.type === 'attributes');
     if (attrChanged) {
       window.__AGY_FORCE_METRICS__ = true;
       if (window.__AGY_TICK_TIMER__) {

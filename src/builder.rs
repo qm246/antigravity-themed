@@ -22,7 +22,7 @@ const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
 const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"];
-const STATIC_CSS_MODULES: &[&str] = &["base.css"];
+const STATIC_CSS_MODULES: &[&str] = &["base.css", "reader.css"];
 
 /// Compact pure CSS stylesheet while preserving `calc(...)`, strings, and media queries.
 pub fn compact_css(src: &str) -> String {
@@ -718,11 +718,13 @@ mod tests {
                 assert!(st.success(), "jsc syntax check failed on {js_file}");
             }
         }
-        let base_css_fp = tmp_dir.join("base.css");
-        assert!(base_css_fp.is_file(), "Missing emitted static base.css");
-        let base_css_txt = fs::read_to_string(&base_css_fp).unwrap();
-        assert!(!base_css_txt.contains(":has("), "base.css must not contain :has()");
-        assert!(!base_css_txt.contains("blur("), "base.css must not contain live blur(");
+        for css_file in ["base.css", "reader.css"] {
+            let css_fp = tmp_dir.join(css_file);
+            assert!(css_fp.is_file(), "Missing emitted static {css_file}");
+            let css_txt = fs::read_to_string(&css_fp).unwrap();
+            assert!(!css_txt.contains(":has("), "{css_file} must not contain :has()");
+            assert!(!css_txt.contains("blur("), "{css_file} must not contain live blur(");
+        }
         let _ = fs::remove_dir_all(&tmp_dir);
         eprintln!(
             "[builder-test] Lazy HTTP payload: {} bytes ({:.1} KB) built in {} ms",
