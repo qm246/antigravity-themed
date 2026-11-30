@@ -641,6 +641,9 @@ pub fn scan_user_media(paths: &AppPaths, md5_cache: &Md5Cache) -> Value {
             continue;
         }
         let file_name = entry.file_name().to_string_lossy().into_owned();
+        if file_name.starts_with('.') {
+            continue;
+        }
         let Some(kind) = get_media_kind(&file_name) else {
             continue;
         };
@@ -1655,6 +1658,7 @@ fn handle_glass_backdrop(
             crate::config::atomic_write(&cache_path, &baked_bmp)?;
         }
         prune_glass_cache(&cache_dir, 24);
+        trim_working_set();
     }
 
     serve_file(stream, &cache_path, None, if_none_match, head_only, cors)
@@ -2073,8 +2077,11 @@ fn handle_analyze_media(
         return send_json(stream, "500 Internal Server Error", &json!({ "error": "Failed to decode media frame" }), cors);
     };
     let Some(mut result) = analyze_bmp_bytes(&raw) else {
+        trim_working_set();
         return send_json(stream, "422 Unprocessable Entity", &json!({ "error": "Unsupported image format" }), cors);
     };
+    drop(raw);
+    trim_working_set();
     if let Some(obj) = result.as_object_mut() {
         obj.insert("ok".into(), Value::Bool(true));
         obj.insert("url".into(), Value::String(clean_rel.to_string()));
@@ -2360,7 +2367,9 @@ fn handle_optimize_media(
                 }
             }
         }
-        send_json(stream, "200 OK", &resp_obj, cors)
+        let res = send_json(stream, "200 OK", &resp_obj, cors);
+        trim_working_set();
+        res
     }
 }
 
@@ -3110,7 +3119,7 @@ fn handle_connection(
         } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
             resolve_safe_subpath(&paths.user_media_dir, rel)
         } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-            if matches!(rel, "studio.js" | "boot.js" | "palette.js" | "reader.js") {
+            if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js") {
                 resolve_safe_subpath(&paths.dist_dir, rel)
                     .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
             } else {

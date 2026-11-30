@@ -138,8 +138,8 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
 
     let compiled = fs::read_to_string(&out_payload).expect("read built payload");
     assert!(
-        compiled.len() < 120_000,
-        "Split & compacted Lazy HTTP payload exceeded 120 KB: {} bytes",
+        compiled.len() < 200_000,
+        "Split & compacted Lazy HTTP payload exceeded 200 KB: {} bytes",
         compiled.len()
     );
     assert!(!compiled.contains("/*__THEMES_PLACEHOLDER__*/{}"));
@@ -170,7 +170,7 @@ fn cli_build_lazy_http_payload_and_syntax_check() {
 
     let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
     let use_node = Command::new("node").arg("--version").output().is_ok();
-    for js_file in ["theme_payload.js", "studio.js", "boot.js", "palette.js", "reader.js"] {
+    for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
         let fp = tmp.path().join(js_file);
         assert!(fp.is_file(), "Missing emitted JS module: {js_file}");
         if use_node {

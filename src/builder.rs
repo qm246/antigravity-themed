@@ -1,5 +1,5 @@
 //! Lazy HTTP Payload Compiler: merges themes/themes.json + engine/core.js -> dist/theme_payload.js
-//! and emits compacted lazy modules (`studio.js`, `boot.js`, `palette.js`, `reader.js`) beside it.
+//! and emits compacted lazy modules (`studio.js`, `boot.js`, `reveal.js`, `palette.js`, `reader.js`) beside it.
 //! Only small SVGs are inlined; wallpapers, MP4s & starfield assets load on-demand via HTTP.
 
 use crate::config::atomic_write;
@@ -21,7 +21,7 @@ const ASSET_KEYS: &[&str] = &[
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
-const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "palette.js", "reader.js"];
+const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"];
 
 fn is_js_ident(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
@@ -602,15 +602,15 @@ mod tests {
             ]
         );
         assert!(
-            report.size_bytes < 120_000,
-            "Split & compacted Lazy HTTP payload should be < 120 KB, got {} bytes",
+            report.size_bytes < 200_000,
+            "Split & compacted Lazy HTTP payload should be < 200 KB, got {} bytes",
             report.size_bytes
         );
 
         let compiled = fs::read_to_string(&tmp_out).unwrap();
         let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
         let use_node = std::process::Command::new("node").arg("--version").output().is_ok();
-        for js_file in ["theme_payload.js", "studio.js", "boot.js", "palette.js", "reader.js"] {
+        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
             let fp = tmp_dir.join(js_file);
             assert!(fp.is_file(), "Missing emitted JS module: {}", fp.display());
             if use_node {

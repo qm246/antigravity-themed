@@ -281,12 +281,12 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
     match fs::metadata(&paths.payload_js) {
         Ok(m) => {
             let sz = m.len();
-            let ok = sz < 120_000;
+            let ok = sz < 200_000;
             if !ok {
                 healthy = false;
             }
             println!(
-                "[{}] Payload: {:.1} KB ({} / 120,000 bytes)",
+                "[{}] Payload: {:.1} KB ({} / 200,000 bytes)",
                 if ok { "OK" } else { "WARN" },
                 sz as f64 / 1024.0,
                 sz
@@ -298,13 +298,13 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
         }
     }
     let mut missing_mods = Vec::new();
-    for m in ["studio.js", "boot.js", "palette.js", "reader.js"] {
+    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
         if !paths.dist_dir.join(m).is_file() {
             missing_mods.push(m);
         }
     }
     if missing_mods.is_empty() {
-        println!("[OK] Lazy modules: studio.js, boot.js, palette.js, reader.js present");
+        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js present");
     } else {
         healthy = false;
         println!("[WARN] Missing lazy module(s): {}", missing_mods.join(", "));

@@ -28,6 +28,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     applyTheme,
     syncEmptyGreeting,
     mountBootSequence,
+    triggerSketchBloomReveal,
   } = ctx;
 
   const PALETTE_META = {
@@ -1136,11 +1137,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
                 <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
+                <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
                 <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} /> Boot Intro</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-reveal-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} /> Vẽ nền</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} /> Âm click nhỏ</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Operator: <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" /></label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} /> Câu chào</label>
@@ -1983,6 +1986,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ bootIntro: e.target.checked });
       });
     }
+    const revealToggle = container.querySelector('#agy-reveal-toggle');
+    if (revealToggle) {
+      revealToggle.addEventListener('change', (e) => {
+        applyTheme({ sketchReveal: e.target.checked });
+      });
+    }
     const bootSfxToggle = container.querySelector('#agy-boot-sfx-toggle');
     if (bootSfxToggle) {
       bootSfxToggle.addEventListener('change', (e) => {
@@ -2031,6 +2040,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       replayBootBtn.addEventListener('click', () => {
         closeHostModalsForPreview();
         mountBootSequence(true);
+      });
+    }
+    const replayRevealBtn = container.querySelector('#agy-replay-reveal-btn');
+    if (replayRevealBtn) {
+      replayRevealBtn.addEventListener('click', () => {
+        closeHostModalsForPreview();
+        if (typeof triggerSketchBloomReveal === 'function') triggerSketchBloomReveal(false);
       });
     }
 
@@ -2126,7 +2142,40 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       return null;
     }
 
-    function triggerRevealOnReady() {}
+    function triggerRevealOnReady(kind) {
+      if (!getState().sketchReveal || typeof triggerSketchBloomReveal !== 'function') return;
+      if (kind === 'video') {
+        const vidEl = document.getElementById('agy-live-bg-video');
+        if (vidEl) {
+          let fired = false;
+          const onReady = () => {
+            if (fired) return;
+            fired = true;
+            triggerSketchBloomReveal(false);
+          };
+          if (vidEl.readyState >= 2) onReady();
+          else {
+            vidEl.addEventListener('loadeddata', onReady, { once: true });
+            setTimeout(onReady, 650);
+          }
+        }
+      } else {
+        const imgEl = document.getElementById('agy-live-bg-img');
+        if (imgEl) {
+          let fired = false;
+          const onReady = () => {
+            if (fired) return;
+            fired = true;
+            triggerSketchBloomReveal(false);
+          };
+          if (imgEl.complete) onReady();
+          else {
+            imgEl.addEventListener('load', onReady, { once: true });
+            setTimeout(onReady, 500);
+          }
+        }
+      }
+    }
 
     const wpUpload = container.querySelector('#agy-wp-upload');
     wpUpload.addEventListener('change', async (e) => {
@@ -2362,7 +2411,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -2395,6 +2444,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         avatarSize: 32,
         avatarRadius: 50,
         bootIntro: true,
+        sketchReveal: true,
         tawaGreeting: true,
         uiPalette: 'auto',
         adaptiveHex: '',
@@ -2596,9 +2646,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           : (isSmoothVid
             ? 'border: 1px solid rgba(52, 211, 153, 0.45); color: #6ee7b7;'
             : 'border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;');
+        const mediaFile = itemKey.startsWith('user_media/') ? itemKey.slice('user_media/'.length) : '';
+        const posterStem = mediaFile ? mediaFile.replace(/\.[^.\/]+$/, '').replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+|\.+$/g, '').slice(0, 120) : '';
+        const posterThumbUrl = posterStem ? resolveMediaUrl(`user_media/.posters/${encodeURIComponent(posterStem)}.webp`) : '';
         const previewInner = isVideoTab
           ? `
-            <video class="agy-saved-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
+            <div class="agy-vid-thumb-host" data-vid-src="${escapeHtml(resolvedUrl)}" style="position: absolute; inset: 0; overflow: hidden; pointer-events: none;">
+              ${posterThumbUrl ? `<img src="${escapeHtml(posterThumbUrl)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;" />` : ''}
+            </div>
             <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)); pointer-events: none;"></div>
             <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 9.5px; font-weight: 600; letter-spacing: 0.35px; padding: 2px 6.5px; border-radius: 9999px; background: rgba(15, 23, 42, 0.80); font-family: 'SF Mono', ui-monospace, monospace; ${vidBadgeColor}">${escapeHtml(vidBadgeText)}</span>
           `
@@ -2671,18 +2726,40 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
           updateInputPreviews(name);
           renderPresetsSection();
+          triggerRevealOnReady(isVideoTab ? 'video' : 'image');
         });
       });
 
       host.querySelectorAll('.agy-saved-media-card').forEach((card) => {
-        const vidThumb = card.querySelector('.agy-saved-vid-thumb');
-        if (vidThumb) {
+        const thumbHost = card.querySelector('.agy-vid-thumb-host');
+        if (thumbHost) {
+          let hoverVid = null;
+          const releaseHoverVid = () => {
+            if (!hoverVid) return;
+            try {
+              hoverVid.pause();
+              hoverVid.removeAttribute('src');
+              hoverVid.load();
+              hoverVid.remove();
+            } catch (e) {}
+            hoverVid = null;
+          };
           card.addEventListener('mouseenter', () => {
-            vidThumb.play().catch(() => {});
+            const vSrc = thumbHost.dataset.vidSrc || '';
+            if (!vSrc || hoverVid) return;
+            const v = document.createElement('video');
+            v.muted = true;
+            v.loop = true;
+            v.playsInline = true;
+            v.preload = 'metadata';
+            v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity 0.18s ease;';
+            v.addEventListener('loadeddata', () => { if (hoverVid === v) v.style.opacity = '1'; }, { once: true });
+            v.src = vSrc;
+            thumbHost.appendChild(v);
+            hoverVid = v;
+            v.play().catch(() => {});
           });
-          card.addEventListener('mouseleave', () => {
-            vidThumb.pause();
-          });
+          card.addEventListener('mouseleave', releaseHoverVid);
         }
         card.addEventListener('click', () => {
           const url = card.dataset.url || '';

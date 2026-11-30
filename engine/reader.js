@@ -320,21 +320,25 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         0% { opacity: 0; transform: translate(16px, 16px); }
         100% { opacity: 1; transform: translate(0, 0); }
       }
+      .agy-shell [data-main-content-body="true"] {
+        position: relative !important;
+      }
       #${CLOCK_ID} {
-        position: absolute;
-        top: clamp(28px, 9.5%, 94px);
-        left: 0;
-        right: 0;
-        width: max-content;
-        max-width: calc(100% - 32px);
-        margin-inline: auto;
-        z-index: 3;
-        pointer-events: none;
+        position: absolute !important;
+        top: clamp(28px, 9.5%, 94px) !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: auto !important;
+        width: max-content !important;
+        max-width: calc(100% - 32px) !important;
+        margin-inline: auto !important;
+        z-index: 3 !important;
+        pointer-events: none !important;
         user-select: none;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        text-align: center !important;
       }
       #${CLOCK_ID} .agy-clk-scan {
         position: absolute;
@@ -465,10 +469,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         transition: border-color 0.45s ease, color 0.45s ease;
       }
       #${RETICLES_ID} {
-        position: absolute;
-        inset: 14px;
-        z-index: 2;
-        pointer-events: none;
+        position: absolute !important;
+        inset: 14px !important;
+        z-index: 2 !important;
+        pointer-events: none !important;
         opacity: 0.28;
       }
       #${RETICLES_ID} i {
@@ -485,8 +489,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       #${RETICLES_ID} i:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 3px; animation: agyRetLock2 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
       #${RETICLES_ID} i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; border-bottom-left-radius: 3px; animation: agyRetLock3 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
       #${RETICLES_ID} i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; border-bottom-right-radius: 3px; animation: agyRetLock4 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
+      html[data-agy-stage-hold="1"] :is(#${CLOCK_ID}, #${RETICLES_ID}, #${CLOCK_ID} .agy-clk-scan, #${CLOCK_ID} .agy-clk-time, #${CLOCK_ID} .agy-clk-meta, #${CLOCK_ID} .agy-clk-telem, #${RETICLES_ID} i),
       .agy-shell[data-agy-stage-hold="1"] :is(#${CLOCK_ID}, #${RETICLES_ID}, #${CLOCK_ID} .agy-clk-scan, #${CLOCK_ID} .agy-clk-time, #${CLOCK_ID} .agy-clk-meta, #${CLOCK_ID} .agy-clk-telem, #${RETICLES_ID} i) {
         opacity: 0 !important;
+        visibility: hidden !important;
         animation: none !important;
       }
       @keyframes agyArcSweep {
@@ -1793,6 +1799,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     const mainBody = shell.querySelector('[data-main-content-body="true"]');
     if (!mainBody) return;
+    if (!document.getElementById(STYLE_ID)) {
+      const { accent } = getActiveAccent();
+      ensureStyles(accent, Boolean(getState().uiCraft));
+    }
     if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
     let clk = document.getElementById(CLOCK_ID);
     let created = false;
@@ -1803,6 +1813,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       created = true;
       clk = document.createElement('div');
       clk.id = CLOCK_ID;
+      clk.style.position = 'absolute';
       clk.innerHTML =
         '<div class="agy-clk-scan"></div>' +
         '<div class="agy-clk-time"><span class="agy-clk-num" data-clk="hh"></span><span class="agy-clk-sep">:</span><span class="agy-clk-num" data-clk="mm"></span></div>' +
@@ -1815,6 +1826,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (rt) rt.remove();
       rt = document.createElement('div');
       rt.id = RETICLES_ID;
+      rt.style.position = 'absolute';
       rt.innerHTML = '<i></i><i></i><i></i><i></i>';
       mainBody.appendChild(rt);
     }
@@ -3051,6 +3063,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const mainBody = getMainBody(shell);
     const now = Date.now();
     const curPath = location.pathname;
+    if (window.__AGY_DOM_SCAN_PATH__ && window.__AGY_DOM_SCAN_PATH__ !== curPath) {
+      if (window.__AGY_ACTIVE_ROW__ && !window.__AGY_ACTIVE_ROW__.isConnected) window.__AGY_ACTIVE_ROW__ = null;
+      if (window.__AGY_CRAFT_SCROLLER__ && !window.__AGY_CRAFT_SCROLLER__.isConnected) window.__AGY_CRAFT_SCROLLER__ = null;
+      if (window.__AGY_SIDEBAR_SCROLLER__ && !window.__AGY_SIDEBAR_SCROLLER__.isConnected) window.__AGY_SIDEBAR_SCROLLER__ = null;
+      if (window.__AGY_MAIN_BODY__ && !window.__AGY_MAIN_BODY__.isConnected) window.__AGY_MAIN_BODY__ = null;
+    }
     const needHeavyScan = !window.__AGY_DOM_SCAN_TS__ || window.__AGY_DOM_SCAN_PATH__ !== curPath || (now - window.__AGY_DOM_SCAN_TS__) > 380;
 
     let msgCnt = window.__AGY_LAST_MSG_CNT__;

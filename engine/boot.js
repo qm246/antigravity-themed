@@ -45,6 +45,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
     window.__AGY_BOOT_PLAYED__ = true;
     teardownBootOverlay();
+    if (document.documentElement) {
+      document.documentElement.dataset.agyStageHold = '1';
+      document.documentElement.dataset.agyGreetHold = '1';
+    }
     const bootShell = typeof ctx.findActiveShell === 'function' ? ctx.findActiveShell() : document.querySelector('.agy-shell');
     if (bootShell) bootShell.dataset.agyStageHold = '1';
 

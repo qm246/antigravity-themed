@@ -597,6 +597,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let mut last_lazy_stamps = [
         file_stamp(&engine_dir.join("studio.js")),
         file_stamp(&engine_dir.join("boot.js")),
+        file_stamp(&engine_dir.join("reveal.js")),
         file_stamp(&engine_dir.join("palette.js")),
         file_stamp(&engine_dir.join("reader.js")),
     ];
@@ -624,6 +625,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
             let cur_lazy_stamps = [
                 file_stamp(&engine_dir.join("studio.js")),
                 file_stamp(&engine_dir.join("boot.js")),
+                file_stamp(&engine_dir.join("reveal.js")),
                 file_stamp(&engine_dir.join("palette.js")),
                 file_stamp(&engine_dir.join("reader.js")),
             ];
