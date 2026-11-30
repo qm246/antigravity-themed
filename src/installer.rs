@@ -411,7 +411,16 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
             let low = name.to_ascii_lowercase();
             if low.ends_with(".mp4") || low.ends_with(".webm") || low.ends_with(".mov") {
                 vid_cnt += 1;
-                if sz > 20 * 1024 * 1024 {
+                let meta = crate::media::inspect_mp4_metadata(&e.path(), sz);
+                let is_heavy = if let Some(ref m) = meta {
+                    let max_dim = m.width.max(m.height);
+                    (max_dim >= 3000 && sz > 14 * 1024 * 1024)
+                        || sz > 24 * 1024 * 1024
+                        || (m.bitrate_kbps >= 14_000 && m.codec != "HEVC")
+                } else {
+                    sz > 20 * 1024 * 1024
+                };
+                if is_heavy {
                     heavy_videos.push((name, sz));
                 }
             } else if low.ends_with(".mp3") || low.ends_with(".wav") || low.ends_with(".ogg") || low.ends_with(".m4a") {

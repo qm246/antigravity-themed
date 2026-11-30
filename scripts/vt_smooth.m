@@ -310,11 +310,19 @@ int main(int argc, const char *argv[]) {
         }
         writer.shouldOptimizeForNetworkUse = YES;
 
-        // Smart balanced HEVC bitrate: crisp 60/120fps with gentle duration scaling for long clips
+        // Smart balanced HEVC bitrate: crisp 60/120fps with soft ~18.5 MB ceiling on long atmospheric clips
         double pxRatio = ((double)outW * (double)outH) / (1920.0 * 1080.0);
         double baseBps = (outFps >= 100.0) ? 10200000.0 : ((outFps >= 50.0) ? 7500000.0 : 5200000.0);
         double durScale = (durSec > 18.0) ? fmax(0.76, 1.0 - (durSec - 18.0) * 0.015) : 1.0;
-        int bitrate = (int)llround(fmax(2200000.0, fmin(22000000.0, pxRatio * baseBps * durScale)));
+        double targetBps = pxRatio * baseBps * durScale;
+        if (durSec > 18.0) {
+            double sizeCapBps = (18.4 * 1024.0 * 1024.0 * 8.0) / durSec;
+            double floorBps = (outFps >= 100.0) ? 4800000.0 : 3400000.0;
+            if (sizeCapBps < targetBps) {
+                targetBps = fmax(floorBps, sizeCapBps);
+            }
+        }
+        int bitrate = (int)llround(fmax(2200000.0, fmin(22000000.0, targetBps)));
         int fpsInt = (int)llround(outFps);
         if (fpsInt < 24) fpsInt = 24;
 

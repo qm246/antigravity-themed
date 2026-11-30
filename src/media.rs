@@ -24,6 +24,20 @@ const STREAM_CHUNK: usize = 64 * 1024;
 
 pub type Md5Cache = Arc<Mutex<HashMap<String, (u64, u64, String)>>>;
 
+struct CachedEngineAsset {
+    bytes: Arc<Vec<u8>>,
+    etag: String,
+    mime: &'static str,
+    mtime_ns: u128,
+}
+
+struct DistCacheInner {
+    entries: HashMap<String, CachedEngineAsset>,
+    watcher: Option<crate::sys::DirWatcher>,
+}
+
+type DistCache = Arc<Mutex<DistCacheInner>>;
+
 pub fn generate_auth_token() -> String {
     let mut bytes = [0u8; 16];
     let mut filled = false;
@@ -99,6 +113,7 @@ pub struct MediaServer {
     port: u16,
     auth_token: Option<String>,
     shutdown: Arc<AtomicBool>,
+    dist_cache: DistCache,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -124,6 +139,31 @@ impl MediaServer {
         let shutdown = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&shutdown);
         let sse_clients = Arc::new(AtomicUsize::new(0));
+        let mut init_entries = HashMap::new();
+        let base_css_path = paths.dist_dir.join("base.css");
+        if let (Ok(meta), Ok(raw)) = (fs::metadata(&base_css_path), fs::read(&base_css_path)) {
+            let size = meta.len();
+            let mtime_ns = meta
+                .modified()
+                .ok()
+                .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            init_entries.insert(
+                "base.css".to_string(),
+                CachedEngineAsset {
+                    bytes: Arc::new(raw),
+                    etag: format!("\"{size:x}-{mtime_ns:x}\""),
+                    mime: "text/css; charset=utf-8",
+                    mtime_ns,
+                },
+            );
+        }
+        let dist_cache: DistCache = Arc::new(Mutex::new(DistCacheInner {
+            entries: init_entries,
+            watcher: crate::sys::DirWatcher::new(&paths.dist_dir),
+        }));
+        let dist_cache_srv = Arc::clone(&dist_cache);
         let token_arc = Arc::new(auth_token.clone());
         let handle = thread::Builder::new()
             .name("agy-media-http".into())
@@ -138,6 +178,7 @@ impl MediaServer {
                     let rx_w = Arc::clone(&shared_rx);
                     let p = Arc::clone(&paths);
                     let c = Arc::clone(&md5_cache);
+                    let dc = Arc::clone(&dist_cache_srv);
                     let t = Arc::clone(&token_arc);
                     let sh = Arc::clone(&flag);
                     let sc = Arc::clone(&sse_clients);
@@ -156,6 +197,7 @@ impl MediaServer {
                                             s,
                                             &p,
                                             &c,
+                                            &dc,
                                             port,
                                             t.as_deref(),
                                             &sh,
@@ -200,8 +242,15 @@ impl MediaServer {
             port,
             auth_token,
             shutdown,
+            dist_cache,
             handle: Some(handle),
         })
+    }
+
+    pub fn invalidate_dist_cache(&self) {
+        if let Ok(mut guard) = self.dist_cache.lock() {
+            guard.entries.clear();
+        }
     }
 
     pub fn port(&self) -> u16 {
@@ -2768,6 +2817,108 @@ fn etag_matches(if_none_match: &str, etag: &str) -> bool {
         .any(|part| !part.trim().is_empty() && norm(part) == norm_target)
 }
 
+fn serve_engine_cached(
+    stream: &mut TcpStream,
+    paths: &AppPaths,
+    dist_cache: &DistCache,
+    rel: &str,
+    file_path: &Path,
+    if_none_match: Option<&str>,
+    head_only: bool,
+    cors: &str,
+) -> Result<()> {
+    let from_dist = file_path.starts_with(&paths.dist_dir);
+    let cached_hit: Option<(Arc<Vec<u8>>, String, &'static str)> = if from_dist {
+        if let Ok(mut guard) = dist_cache.lock() {
+            if guard.watcher.is_none() && paths.dist_dir.is_dir() {
+                guard.watcher = crate::sys::DirWatcher::new(&paths.dist_dir);
+            }
+            if let Some(ref w) = guard.watcher {
+                if w.poll_changed() {
+                    guard.entries.clear();
+                }
+                guard
+                    .entries
+                    .get(rel)
+                    .map(|e| (Arc::clone(&e.bytes), e.etag.clone(), e.mime))
+            } else if let Some(entry) = guard.entries.get(rel) {
+                let fresh = fs::metadata(file_path).ok().is_some_and(|m| {
+                    let mtime_ns = m
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    m.len() as usize == entry.bytes.len() && mtime_ns == entry.mtime_ns
+                });
+                if fresh {
+                    Some((Arc::clone(&entry.bytes), entry.etag.clone(), entry.mime))
+                } else {
+                    guard.entries.remove(rel);
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let (bytes, etag, mime) = if let Some(hit) = cached_hit {
+        hit
+    } else {
+        let meta = fs::metadata(file_path)?;
+        let size = meta.len();
+        let mtime_ns = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let etag = format!("\"{size:x}-{mtime_ns:x}\"");
+        let mime = mime_for_path(file_path);
+        let raw = fs::read(file_path)?;
+        let bytes = Arc::new(raw);
+        if from_dist {
+            if let Ok(mut guard) = dist_cache.lock() {
+                guard.entries.insert(
+                    rel.to_string(),
+                    CachedEngineAsset {
+                        bytes: Arc::clone(&bytes),
+                        etag: etag.clone(),
+                        mime,
+                        mtime_ns,
+                    },
+                );
+            }
+        }
+        (bytes, etag, mime)
+    };
+
+    if let Some(inm) = if_none_match {
+        if etag_matches(inm, &etag) {
+            let hdr = format!(
+                "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n"
+            );
+            stream.write_all(hdr.as_bytes())?;
+            return Ok(());
+        }
+    }
+
+    let size = bytes.len();
+    let hdr = format!(
+        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
+    );
+    stream.write_all(hdr.as_bytes())?;
+    if !head_only {
+        stream.write_all(&bytes)?;
+    }
+    Ok(())
+}
+
 fn serve_file(
     stream: &mut TcpStream,
     file_path: &Path,
@@ -3039,6 +3190,7 @@ fn handle_connection(
     mut stream: TcpStream,
     paths: &Arc<AppPaths>,
     md5_cache: &Md5Cache,
+    dist_cache: &DistCache,
     media_port: u16,
     auth_token: Option<&str>,
     shutdown: &Arc<AtomicBool>,
@@ -3303,6 +3455,9 @@ fn handle_connection(
                     guard.clear();
                 }
             }
+            if let Ok(mut guard) = dist_cache.lock() {
+                guard.entries.clear();
+            }
             trim_working_set();
             let after_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
@@ -3501,17 +3656,44 @@ fn handle_connection(
 
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
+            if let Some(rel) = pathname.strip_prefix("/engine/") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css") {
+                    let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
+                        .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
+                    if let Some(file_path) = engine_path {
+                        if range_hdr.is_none() {
+                            serve_engine_cached(
+                                &mut stream,
+                                paths,
+                                dist_cache,
+                                rel,
+                                &file_path,
+                                if_none_match_hdr.as_deref(),
+                                head_only,
+                                &cors,
+                            )?;
+                        } else {
+                            serve_file(
+                                &mut stream,
+                                &file_path,
+                                range_hdr.as_deref(),
+                                if_none_match_hdr.as_deref(),
+                                head_only,
+                                &cors,
+                            )?;
+                        }
+                        if keep_alive {
+                            pending = leftover;
+                            continue;
+                        }
+                        return Ok(());
+                    }
+                }
+            }
             let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
                 resolve_safe_subpath(&paths.themes_assets_dir, rel)
             } else if let Some(rel) = pathname.strip_prefix("/user_media/") {
                 resolve_safe_subpath(&paths.user_media_dir, rel)
-            } else if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css") {
-                    resolve_safe_subpath(&paths.dist_dir, rel)
-                        .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel))
-                } else {
-                    None
-                }
             } else {
                 None
             };
@@ -3842,7 +4024,7 @@ mod tests {
         fs::write(um.join("check.bmp"), &bmp).unwrap();
         let paths = Arc::new(AppPaths::discover(Some(&root)));
         let cache = Arc::new(Mutex::new(HashMap::new()));
-        let mut srv = MediaServer::start_with_token(paths, cache, 0, Some("tok123".into())).unwrap();
+        let mut srv = MediaServer::start_with_token(Arc::clone(&paths), cache, 0, Some("tok123".into())).unwrap();
         let port = srv.port();
 
         let (st1, hdr1, body1) = http_raw(
@@ -3959,6 +4141,39 @@ mod tests {
         let jt: Value = serde_json::from_slice(&body_t200).unwrap();
         assert_eq!(jt["ok"], true);
         assert!(jt["afterKb"].is_u64());
+
+        // In-memory dist/ asset cache + kqueue auto-invalidation on file update
+        fs::create_dir_all(&paths.dist_dir).unwrap();
+        let css_path = paths.dist_dir.join("base.css");
+        fs::write(&css_path, b"body{color:#fff}").unwrap();
+        let (st_c1, hdr_c1, body_c1) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_c1, 200);
+        assert_eq!(body_c1, b"body{color:#fff}");
+        assert!(hdr_c1.contains("text/css"));
+        let css_etag = hdr_c1
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("base.css ETag")
+            .trim()
+            .to_string();
+        let (st_c304, _, _) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nIf-None-Match: {css_etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_c304, 304);
+        // Atomic replacement / rewrite in dist/ triggers kqueue invalidation
+        let css_tmp = paths.dist_dir.join("base.css.tmp");
+        fs::write(&css_tmp, b"body{color:#000;opacity:1}").unwrap();
+        fs::rename(&css_tmp, &css_path).unwrap();
+        let (st_c2, _, body_c2) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_c2, 200);
+        assert_eq!(body_c2, b"body{color:#000;opacity:1}");
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

@@ -108,7 +108,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.id = STYLE_ID;
       (document.head || document.documentElement).appendChild(el);
     }
-    const styleKey = `v19:${accent}:${craftOn ? 1 : 0}`;
+    const styleKey = `v20:${accent}:${craftOn ? 1 : 0}`;
     if (el.dataset.accent === styleKey) return;
     el.dataset.accent = styleKey;
 
@@ -241,6 +241,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 16px), transparent 100%);
       }
       #${PROG_ID} {
+        contain: strict;
         position: absolute;
         top: 0;
         left: 0;
@@ -261,8 +262,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         height: 100%;
         transform-origin: left center;
         transform: scaleX(0);
-        background: linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0%, ${accent} 72%, #ffffff 100%);
-        box-shadow: 0 0 8px ${accent};
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, rgb(var(--agy-react-rgb, ${accentRgb})) 74%, #ffffff 100%);
+        box-shadow: 0 0 8px rgba(var(--agy-react-rgb, ${accentRgb}), 0.85);
         will-change: transform;
       }
     ` : '';
@@ -330,6 +331,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         position: relative !important;
       }
       #${CLOCK_ID} {
+        contain: layout style !important;
         position: absolute !important;
         top: clamp(28px, 9.5%, 94px) !important;
         left: 0 !important;
@@ -468,6 +470,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       #${CLOCK_ID} .agy-clk-telem .agy-tl-warn { color: #fbbf24; }
       #${CLOCK_ID} .agy-clk-telem .agy-tl-hot { color: #fb7185; }
       #${INSPECTOR_ID} {
+        contain: layout style paint;
         position: absolute;
         left: 50%;
         transform: translateX(-50%);
@@ -594,6 +597,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         #${CLOCK_ID} .agy-clk-telem { margin-top: 5px; font-size: 9px; }
       }
       #${HUD_ID} {
+        contain: layout style;
         position: absolute;
         top: 10px;
         right: 14px;
@@ -761,6 +765,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         z-index: 4;
       }
       #${MAP_ID} {
+        contain: layout style;
         position: fixed;
         right: 8px;
         top: 50%;
@@ -2346,6 +2351,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncActiveMapDot(shell);
       if (maxS < 180) {
         bar.classList.remove('agy-prog-on');
+        if (fill) fill.style.transform = 'scaleX(0)';
         return;
       }
       bar.classList.add('agy-prog-on');
@@ -2574,6 +2580,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
       const isUltraLong = !isRunning && lineCount >= 55;
       const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
+      const isSaveWorthy = !isRunning && lineCount >= 6;
       const shellMode = isShellBlock(lang, text);
 
       let bar = pre.querySelector(':scope > .agy-code-bar');
@@ -2647,6 +2654,35 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         });
         const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
         bar.insertBefore(cpBtn, wrapBtn || null);
+      }
+
+      if (isSaveWorthy && !bar.querySelector('.agy-code-save-btn')) {
+        const EXT_MAP = { python: 'py', py: 'py', javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts', ts: 'ts', tsx: 'tsx', bash: 'sh', sh: 'sh', zsh: 'zsh', shell: 'sh', rust: 'rs', rs: 'rs', cpp: 'cpp', 'c++': 'cpp', c: 'c', sql: 'sql', json: 'json', yaml: 'yml', yml: 'yml', html: 'html', xml: 'xml', css: 'css', go: 'go', java: 'java', php: 'php', ruby: 'rb', md: 'md', markdown: 'md' };
+        const sBtn = document.createElement('button');
+        sBtn.type = 'button';
+        sBtn.className = 'agy-code-pill agy-code-save-btn';
+        sBtn.textContent = '↓';
+        sBtn.title = 'Tải nhanh khối code về máy (.py/.sh/.json/...)';
+        sBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const curCode = ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '');
+          const ext = EXT_MAP[detectCodeLang(pre)] || 'txt';
+          const fname = `snippet-${Date.now().toString(36).slice(-4)}.${ext}`;
+          const blob = new Blob([curCode + '\n'], { type: 'text/plain;charset=utf-8' });
+          const u = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = u;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(u), 3000);
+          sBtn.textContent = '✓';
+          sBtn.classList.add('active');
+          setTimeout(() => { sBtn.textContent = '↓'; sBtn.classList.remove('active'); }, 1100);
+          if (typeof showQuickToast === 'function') showQuickToast(`↓ Đã tải ${fname}`);
+        });
+        bar.appendChild(sBtn);
       }
 
       if (isWideWorthy && !bar.querySelector('.agy-code-wide-btn')) {

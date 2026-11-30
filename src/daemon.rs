@@ -682,6 +682,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         }
 
         if dist_watcher.as_ref().map(|w| w.poll_changed()).unwrap_or(true) {
+            media_srv.invalidate_dist_cache();
             let cur_payload_stamp = file_stamp(&paths.payload_js);
             if cur_payload_stamp != last_payload_stamp {
                 last_payload_stamp = cur_payload_stamp;

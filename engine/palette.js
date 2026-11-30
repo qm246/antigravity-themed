@@ -588,6 +588,24 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '⚡',
+        title: 'Trim Rust Daemon RAM & Dọn bộ nhớ đệm (malloc_zone_pressure_relief)',
+        meta: 'Rust Native',
+        kw: 'trim ram clean memory daemon free gc optimize toi uu bo nho',
+        run: () => {
+          const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+          if (!base) { showQuickToast('Chưa kết nối Rust Media Server'); return; }
+          const headers = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+          fetch(`${base}/trim_ram`, { method: 'POST', headers })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
+              if (res && res.ok) showQuickToast(`⚡ Daemon RAM: ${(res.afterKb / 1024).toFixed(2)} MB (giải phóng ${res.freedKb} KB)`);
+              else showQuickToast('Không thể trim RAM lúc này');
+            })
+            .catch(() => showQuickToast('Lỗi kết nối khi trim RAM'));
+        }
+      },
+      {
         icon: '≡',
         title: 'Độ thoáng đọc: Thoáng (Relaxed · Giãn dòng 1.70)',
         meta: cur.msgSpacing === 'relaxed' ? 'Đang dùng' : 'Notion-like',
