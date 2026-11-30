@@ -129,9 +129,23 @@ pub fn compact_js(src: &str) -> String {
                             || matches!(nxt, '.' | '-' | '#' | '$')
                             || CSS_AFTER_COLON.iter().any(|kw| tail.starts_with(kw))));
                 let drop_prev = prev == '{' || (prev == ';' && !is_html_entity) || (prev == '}' && !was_interp);
+                const BLOCK_END_TAGS: &[&str] = &[
+                    "</div>", "</label>", "</section>", "</header>", "</nav>", "</ul>", "</li>",
+                    "</tr>", "</td>", "</th>", "</table>", "</option>", "</select>", "</svg>",
+                    "</style>", "/>",
+                ];
+                let drop_inter_block = had_nl
+                    && prev == '>'
+                    && nxt == '<'
+                    && BLOCK_END_TAGS.iter().any(|tag| out.ends_with(tag));
+                if nxt == '}' && prev == ';' && !is_html_entity {
+                    out.pop();
+                    continue;
+                }
                 if is_imp
                     || is_css_val_sep
                     || drop_prev
+                    || drop_inter_block
                     || matches!(nxt, '{' | '}' | ';')
                 {
                     continue;

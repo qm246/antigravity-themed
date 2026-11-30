@@ -88,7 +88,318 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     showQuickToast(`${kind === 'video' ? '🎬' : '🖼'} ${item.name || 'Media'}`);
   }
 
+  function copyClip(text, toastLabel) {
+    const done = () => showQuickToast(toastLabel || 'Đã copy vào clipboard');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(done).catch(() => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.cssText = 'position:fixed;left:-9999px;opacity:0;';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        } catch (e) {}
+        done();
+      });
+    } else {
+      done();
+    }
+  }
+
+  // Pure-JS UTF-8 safe codecs + RFC 1321 MD5 (100% offline, 0 bytes in theme_payload.js)
+  const utf8Enc = (s) => new TextEncoder().encode(String(s));
+  const utf8Dec = (u8) => new TextDecoder('utf-8', { fatal: false }).decode(u8);
+  function toBase64(str, urlSafe) {
+    const bytes = utf8Enc(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin);
+    return urlSafe ? b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : b64;
+  }
+  function fromBase64(raw) {
+    let s = String(raw || '').trim().replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+    if (!s) return null;
+    while (s.length % 4) s += '=';
+    try {
+      const bin = atob(s);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return utf8Dec(u8);
+    } catch (e) {
+      return null;
+    }
+  }
+  function toHexStr(str) {
+    const bytes = utf8Enc(str);
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, '0');
+    return out;
+  }
+  function fromHexStr(raw) {
+    const clean = String(raw || '').trim().replace(/0x|\\x/gi, '').replace(/[\s:_-]+/g, '');
+    if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(clean)) return null;
+    const u8 = new Uint8Array(clean.length / 2);
+    for (let i = 0; i < u8.length; i++) u8[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    return utf8Dec(u8);
+  }
+  function decodeHtmlEntities(raw) {
+    const map = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return String(raw || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, g) => {
+      const low = g.toLowerCase();
+      if (low in map) return map[low];
+      if (low.startsWith('#x')) {
+        const cp = parseInt(low.slice(2), 16);
+        return Number.isFinite(cp) && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      }
+      if (low.startsWith('#')) {
+        const cp = parseInt(low.slice(1), 10);
+        return Number.isFinite(cp) && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      }
+      return m;
+    });
+  }
+  function md5Hex(str) {
+    const bytes = utf8Enc(str);
+    const n = bytes.length;
+    const wordsLen = (((n + 8) >>> 6) + 1) << 4;
+    const w = new Uint32Array(wordsLen);
+    for (let i = 0; i < n; i++) w[i >>> 2] |= bytes[i] << ((i & 3) << 3);
+    w[n >>> 2] |= 0x80 << ((n & 3) << 3);
+    w[wordsLen - 2] = (n << 3) >>> 0;
+    w[wordsLen - 1] = n >>> 29;
+    let a = 0x67452301, b = 0xefcdab89, c = 0x98badcfe, d = 0x10325476;
+    const S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+    const K = new Uint32Array(64);
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 0x100000000) >>> 0;
+    for (let i = 0; i < wordsLen; i += 16) {
+      let A = a, B = b, C = c, D = d;
+      for (let j = 0; j < 64; j++) {
+        let f, g;
+        if (j < 16) { f = (B & C) | (~B & D); g = j; }
+        else if (j < 32) { f = (D & B) | (~D & C); g = (5 * j + 1) & 15; }
+        else if (j < 48) { f = B ^ C ^ D; g = (3 * j + 5) & 15; }
+        else { f = C ^ (B | ~D); g = (7 * j) & 15; }
+        const tmp = D;
+        D = C;
+        C = B;
+        const x = (A + f + K[j] + w[i + g]) >>> 0;
+        const r = S[j];
+        B = (B + (((x << r) | (x >>> (32 - r))) >>> 0)) >>> 0;
+        A = tmp;
+      }
+      a = (a + A) >>> 0; b = (b + B) >>> 0; c = (c + C) >>> 0; d = (d + D) >>> 0;
+    }
+    return [a, b, c, d].map((v) => {
+      let h = '';
+      for (let i = 0; i < 4; i++) h += ((v >>> (i * 8)) & 255).toString(16).padStart(2, '0');
+      return h;
+    }).join('');
+  }
+  function parseJwtToken(raw) {
+    const tok = String(raw || '').trim().replace(/^bearer\s+/i, '');
+    const parts = tok.split('.');
+    if (parts.length !== 3 || !parts[0] || !parts[1]) return null;
+    const hStr = fromBase64(parts[0]);
+    const pStr = fromBase64(parts[1]);
+    if (!hStr || !pStr) return null;
+    try {
+      const header = JSON.parse(hStr);
+      const payload = JSON.parse(pStr);
+      if (!header || typeof header !== 'object' || !payload || typeof payload !== 'object') return null;
+      return { header, payload, sig: parts[2] || '' };
+    } catch (e) {
+      return null;
+    }
+  }
+  function fmtRelDuration(sec) {
+    const a = Math.abs(Math.round(sec));
+    if (a < 60) return `${a}s`;
+    if (a < 3600) return `${Math.floor(a / 60)}m ${a % 60}s`;
+    if (a < 86400) return `${Math.floor(a / 3600)}h ${Math.floor((a % 3600) / 60)}m`;
+    return `${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h`;
+  }
+
+  let hashCache = { input: '', sha1: '', sha256: '', sha512: '' };
+  let hashGen = 0;
+  let previewHtml = '';
+
+  function buildCodecActions(rawQuery) {
+    previewHtml = '';
+    const trimmed = String(rawQuery || '').trim();
+    if (!trimmed) return null;
+
+    // Auto-detect pasted JWT even without typing "jwt "
+    const jwtMatch = trimmed.match(/^jwt(?:\s+([\s\S]+))?$/i);
+    const autoJwt = !jwtMatch && /^eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*$/.test(trimmed);
+    if (jwtMatch || autoJwt) {
+      const tok = autoJwt ? trimmed : (jwtMatch[1] || '').trim();
+      if (!tok) {
+        return [{
+          icon: '🔑',
+          title: 'JWT Inspector — Dán token sau "jwt " (hoặc dán thẳng eyJ...)',
+          meta: '100% Offline',
+          run: () => {}
+        }];
+      }
+      const parsed = parseJwtToken(tok);
+      if (!parsed) {
+        return [{
+          icon: '⚠',
+          title: 'JWT không hợp lệ (cần dạng header.payload.signature Base64URL)',
+          meta: 'Parse error',
+          run: () => {}
+        }];
+      }
+      const hJson = JSON.stringify(parsed.header, null, 2);
+      const pJson = JSON.stringify(parsed.payload, null, 2);
+      const fullJson = JSON.stringify({ header: parsed.header, payload: parsed.payload }, null, 2);
+      const alg = String(parsed.header.alg || 'unknown');
+      const nowSec = Math.floor(Date.now() / 1000);
+      let expBadge = '<span style="color:#94a3b8;">NO EXP</span>';
+      if (typeof parsed.payload.exp === 'number') {
+        const diff = parsed.payload.exp - nowSec;
+        const dtStr = new Date(parsed.payload.exp * 1000).toLocaleString('vi-VN');
+        expBadge = diff > 0
+          ? `<span style="color:#34d399;">✓ CÒN HẠN (${fmtRelDuration(diff)} · ${escapeHtml(dtStr)})</span>`
+          : `<span style="color:#fb7185;">⚠ HẾT HẠN (${fmtRelDuration(diff)} trước · ${escapeHtml(dtStr)})</span>`;
+      }
+      const iatNote = typeof parsed.payload.iat === 'number'
+        ? ` · iat ${escapeHtml(new Date(parsed.payload.iat * 1000).toLocaleString('vi-VN'))}`
+        : '';
+      previewHtml = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:10px;">
+          <span>ALG <b style="color:${alg.toLowerCase() === 'none' ? '#fb7185' : accent};">${escapeHtml(alg)}</b>${iatNote}</span>
+          <span>${expBadge}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:7px;">
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;min-width:0;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:3px;">HEADER</div>
+            <pre style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10.5px;line-height:1.4;color:#cbd5e1;max-height:110px;overflow:auto;">${escapeHtml(hJson)}</pre>
+          </div>
+          <div style="background:rgba(3,5,10,0.82);border:1px solid rgba(255,255,255,0.08);border-radius:7px;padding:6px 8px;min-width:0;">
+            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:3px;">PAYLOAD</div>
+            <pre style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:10.5px;line-height:1.4;color:#f8fafc;max-height:110px;overflow:auto;">${escapeHtml(pJson)}</pre>
+          </div>
+        </div>
+      `;
+      return [
+        { icon: '📋', title: 'Copy Payload JSON', meta: `alg: ${alg}`, run: () => copyClip(pJson, '🔑 Đã copy JWT Payload JSON') },
+        { icon: '📋', title: 'Copy Header JSON', meta: parsed.sig ? 'Signed' : 'Unsigned', run: () => copyClip(hJson, '🔑 Đã copy JWT Header JSON') },
+        { icon: '📋', title: 'Copy Full Decoded JWT (Header + Payload)', meta: 'JSON', run: () => copyClip(fullJson, '🔑 Đã copy JWT JSON đầy đủ') }
+      ];
+    }
+
+    const m = trimmed.match(/^(b64u|b64d|b64|url2|urld|url|hexd|hex|htmld|html|hash)\s+([\s\S]+)$/i);
+    if (!m) {
+      if (/^(codec|b64|b64u|b64d|url|url2|urld|hex|hexd|html|htmld|hash)$/i.test(trimmed)) {
+        return [{
+          icon: '⇄',
+          title: 'Codec Offline: b64 / b64u / b64d / url / url2 / urld / hex / hexd / html / hash / jwt <chuỗi>',
+          meta: 'Nhập thêm dữ liệu',
+          run: () => {}
+        }];
+      }
+      return null;
+    }
+
+    const cmd = m[1].toLowerCase();
+    const arg = m[2];
+    const mkCopy = (icon, label, val, meta) => ({
+      icon,
+      title: `${label}: ${val.length > 72 ? val.slice(0, 72) + '…' : val}`,
+      meta: meta || 'Enter Copy',
+      run: () => copyClip(val, `✓ Đã copy ${label}`)
+    });
+
+    if (cmd === 'b64' || cmd === 'b64u') {
+      const std = toBase64(arg, false);
+      const uSafe = toBase64(arg, true);
+      return cmd === 'b64u'
+        ? [mkCopy('⇄', 'Base64URL', uSafe, `${uSafe.length} chars`), mkCopy('⇄', 'Base64', std, 'Standard')]
+        : [mkCopy('⇄', 'Base64', std, `${std.length} chars`), mkCopy('⇄', 'Base64URL', uSafe, 'URL-safe')];
+    }
+    if (cmd === 'b64d') {
+      const dec = fromBase64(arg);
+      if (dec === null) return [{ icon: '⚠', title: 'Chuỗi Base64 không hợp lệ', meta: 'Error', run: () => {} }];
+      previewHtml = `<div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:3px;">BASE64 DECODED (${dec.length} CHARS)</div><pre style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.45;color:#f8fafc;max-height:110px;overflow:auto;">${escapeHtml(dec)}</pre>`;
+      return [mkCopy('⇄', 'Decoded', dec, 'UTF-8')];
+    }
+    if (cmd === 'url' || cmd === 'url2') {
+      const once = encodeURIComponent(arg);
+      const twice = encodeURIComponent(once);
+      return cmd === 'url2'
+        ? [mkCopy('%', 'Double URL', twice, '2× Encode'), mkCopy('%', 'URL', once, '1× Encode')]
+        : [mkCopy('%', 'URL', once, '1× Encode'), mkCopy('%', 'Double URL', twice, '2× Encode')];
+    }
+    if (cmd === 'urld') {
+      let dec = arg;
+      try { dec = decodeURIComponent(arg.replace(/\+/g, ' ')); } catch (e) {
+        try { dec = decodeURIComponent(arg); } catch (e2) {
+          return [{ icon: '⚠', title: 'Chuỗi URL-encoded không hợp lệ', meta: 'Error', run: () => {} }];
+        }
+      }
+      previewHtml = `<div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:3px;">URL DECODED</div><pre style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.45;color:#f8fafc;max-height:110px;overflow:auto;">${escapeHtml(dec)}</pre>`;
+      return [mkCopy('%', 'URL Decoded', dec, 'UTF-8')];
+    }
+    if (cmd === 'hex') {
+      const hx = toHexStr(arg);
+      return [
+        mkCopy('0x', 'Hex', hx, `${hx.length / 2} B`),
+        mkCopy('0x', '0x Hex', `0x${hx}`, 'Literal')
+      ];
+    }
+    if (cmd === 'hexd') {
+      const dec = fromHexStr(arg);
+      if (dec === null) return [{ icon: '⚠', title: 'Chuỗi Hex không hợp lệ (cần số lượng ký tự hex chẵn)', meta: 'Error', run: () => {} }];
+      previewHtml = `<div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:3px;">HEX DECODED</div><pre style="margin:0;white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.45;color:#f8fafc;max-height:110px;overflow:auto;">${escapeHtml(dec)}</pre>`;
+      return [mkCopy('0x', 'Hex Decoded', dec, 'UTF-8')];
+    }
+    if (cmd === 'html') {
+      const enc = escapeHtml(arg);
+      const num = Array.from(arg).map((ch) => `&#x${ch.codePointAt(0).toString(16)};`).join('');
+      return [
+        mkCopy('&', 'HTML Entity', enc, 'Named'),
+        mkCopy('&', 'Hex Entity', num, 'Numeric')
+      ];
+    }
+    if (cmd === 'htmld') {
+      const dec = decodeHtmlEntities(arg);
+      return [mkCopy('&', 'HTML Decoded', dec, 'UTF-8')];
+    }
+    if (cmd === 'hash') {
+      const md5 = md5Hex(arg);
+      if (hashCache.input !== arg) {
+        hashCache = { input: arg, sha1: '...', sha256: '...', sha512: '...' };
+        const myG = ++hashGen;
+        if (window.crypto && window.crypto.subtle) {
+          const buf = utf8Enc(arg);
+          const toH = (ab) => Array.from(new Uint8Array(ab)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          Promise.all([
+            crypto.subtle.digest('SHA-256', buf).then(toH),
+            crypto.subtle.digest('SHA-1', buf).then(toH),
+            crypto.subtle.digest('SHA-512', buf).then(toH)
+          ]).then(([s256, s1, s512]) => {
+            if (myG !== hashGen || !box.isConnected) return;
+            hashCache = { input: arg, sha1: s1, sha256: s256, sha512: s512 };
+            render();
+          }).catch(() => {});
+        }
+      }
+      return [
+        mkCopy('#', 'SHA-256', hashCache.sha256, '256-bit'),
+        mkCopy('#', 'MD5', md5, '128-bit'),
+        mkCopy('#', 'SHA-1', hashCache.sha1, '160-bit'),
+        mkCopy('#', 'SHA-512', hashCache.sha512, '512-bit')
+      ];
+    }
+    return null;
+  }
+
   function buildActions(query) {
+    const codecItems = buildCodecActions(query);
+    if (codecItems) return codecItems;
     const cur = getState();
     const q = String(query || '').trim().toLowerCase();
     const items = [];
@@ -316,14 +627,23 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '📷',
+        title: document.documentElement.dataset.agyCleanShot === '1'
+          ? 'Tắt Clean Screenshot Mode (Hiện lại Sidebar & HUD)'
+          : 'Bật Clean Screenshot Mode (Ẩn Sidebar, Operator & HUD để chụp sạch)',
+        meta: '⌃⌥S',
+        kw: 'clean screenshot privacy chup man hinh an sidebar rieng tu',
+        run: () => { if (typeof window.__AGY_TOGGLE_CLEAN_SHOT__ === 'function') window.__AGY_TOGGLE_CLEAN_SHOT__(); }
+      },
+      {
         icon: '☾',
-        title: cur.nightDim ? 'Tắt Chế độ Dịu mắt Đêm (22h–6h)' : 'Bật Chế độ Dịu mắt Đêm (+8% Dim sau 22h)',
+        title: cur.nightDim ? 'Tắt Tự dịu Sáng / Tối / Đêm' : 'Bật Tự dịu Sáng / Tối / Đêm (19h +5% · 22h +10% & tông ấm)',
         meta: cur.nightDim ? 'Đang bật' : 'Đang tắt',
-        kw: 'night circadian dem diu mat',
+        kw: 'night circadian dem toi diu mat day evening',
         run: () => {
           const next = !cur.nightDim;
           applyTheme({ nightDim: next });
-          showQuickToast(next ? '☾ Night Dim (22h–6h): BẬT' : '☾ Night Dim: TẮT');
+          showQuickToast(next ? '☾ Auto Day/Night Profile: BẬT' : '☾ Auto Day/Night Profile: TẮT');
         }
       },
       {
@@ -515,9 +835,10 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     </div>
     <div style="display:flex;align-items:center;gap:10px;padding:10px 15px 11px;border-bottom:1px solid rgba(255,255,255,0.08);">
       <span style="color:${accent};font-size:14px;">✦</span>
-      <input id="agy-pal-input" type="text" placeholder="Gõ lệnh: jarvis, focus, pause, next, dim 65, tên preset hoặc video..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none!important;outline:none!important;box-shadow:none!important;color:#f8fafc;font-size:13.5px;" />
+      <input id="agy-pal-input" type="text" placeholder="Lệnh: b64d, url, hex, jwt, hash, dim 65, clean, focus, preset..." autocomplete="off" spellcheck="false" style="flex:1;background:transparent;border:none!important;outline:none!important;box-shadow:none!important;color:#f8fafc;font-size:13.5px;" />
       <span style="font-size:10px;color:#71717a;font-family:'SF Mono',ui-monospace,monospace;padding:2px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.10);">ESC</span>
     </div>
+    <div id="agy-pal-preview" style="display:none;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);font-family:'SF Mono',ui-monospace,monospace;"></div>
     <div id="agy-pal-list" style="max-height:330px;overflow-y:auto;padding:6px;"></div>
     <div id="agy-pal-ports" style="display:none;align-items:center;gap:6px;padding:6px 14px;border-top:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.015);overflow-x:auto;white-space:nowrap;font-family:'SF Mono',ui-monospace,monospace;font-size:10px;color:#94a3b8;"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 14px;border-top:1px solid rgba(255,255,255,0.07);font-size:10.5px;color:#71717a;">
@@ -591,6 +912,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
   }
 
   const input = box.querySelector('#agy-pal-input');
+  const previewEl = box.querySelector('#agy-pal-preview');
   const listEl = box.querySelector('#agy-pal-list');
   let filtered = [];
   let selIdx = 0;
@@ -612,6 +934,15 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
 
   function render() {
     filtered = buildActions(input.value);
+    if (previewEl) {
+      if (previewHtml) {
+        previewEl.style.display = 'block';
+        previewEl.innerHTML = previewHtml;
+      } else {
+        previewEl.style.display = 'none';
+        previewEl.innerHTML = '';
+      }
+    }
     if (selIdx >= filtered.length) selIdx = Math.max(0, filtered.length - 1);
     if (filtered.length === 0) {
       listEl.innerHTML = '<div style="padding:18px;text-align:center;font-size:12.5px;color:#71717a;">Không tìm thấy lệnh phù hợp</div>';

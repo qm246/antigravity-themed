@@ -1141,6 +1141,137 @@ pub fn top_processes(_limit: usize) -> Vec<ProcessRamInfo> {
     Vec::new()
 }
 
+/// Zero-polling macOS `kqueue` directory watcher (`EVFILT_VNODE`) using pure `libSystem.B.dylib`.
+#[cfg(target_os = "macos")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct MacKevent {
+    ident: usize,
+    filter: i16,
+    flags: u16,
+    fflags: u32,
+    data: isize,
+    udata: *mut std::ffi::c_void,
+}
+
+#[cfg(target_os = "macos")]
+#[repr(C)]
+struct MacTimespec {
+    tv_sec: isize,
+    tv_nsec: isize,
+}
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn open(path: *const i8, oflag: i32, ...) -> i32;
+    fn close(fd: i32) -> i32;
+    fn kqueue() -> i32;
+    fn kevent(
+        kq: i32,
+        changelist: *const MacKevent,
+        nchanges: i32,
+        eventlist: *mut MacKevent,
+        nevents: i32,
+        timeout: *const MacTimespec,
+    ) -> i32;
+}
+
+#[cfg(target_os = "macos")]
+pub struct DirWatcher {
+    kq: i32,
+    dir_fd: i32,
+}
+
+#[cfg(target_os = "macos")]
+impl DirWatcher {
+    pub fn new(dir: &Path) -> Option<Self> {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+
+        const O_EVTONLY: i32 = 0x8000;
+        const O_CLOEXEC: i32 = 0x0100_0000;
+        const EVFILT_VNODE: i16 = -4;
+        const EV_ADD: u16 = 0x0001;
+        const EV_ENABLE: u16 = 0x0004;
+        const EV_CLEAR: u16 = 0x0020;
+        const NOTE_DELETE: u32 = 0x0001;
+        const NOTE_WRITE: u32 = 0x0002;
+        const NOTE_EXTEND: u32 = 0x0004;
+        const NOTE_ATTRIB: u32 = 0x0008;
+        const NOTE_RENAME: u32 = 0x0020;
+
+        let c_path = CString::new(dir.as_os_str().as_bytes()).ok()?;
+        let dir_fd = unsafe { open(c_path.as_ptr(), O_EVTONLY | O_CLOEXEC) };
+        if dir_fd < 0 {
+            return None;
+        }
+        let kq = unsafe { kqueue() };
+        if kq < 0 {
+            unsafe { close(dir_fd) };
+            return None;
+        }
+        let change = MacKevent {
+            ident: dir_fd as usize,
+            filter: EVFILT_VNODE,
+            flags: EV_ADD | EV_ENABLE | EV_CLEAR,
+            fflags: NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_RENAME,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        };
+        let reg = unsafe { kevent(kq, &change, 1, std::ptr::null_mut(), 0, std::ptr::null()) };
+        if reg < 0 {
+            unsafe {
+                close(kq);
+                close(dir_fd);
+            }
+            return None;
+        }
+        Some(Self { kq, dir_fd })
+    }
+
+    pub fn wait_changed(&self, timeout: std::time::Duration) -> bool {
+        let ts = MacTimespec {
+            tv_sec: timeout.as_secs() as isize,
+            tv_nsec: timeout.subsec_nanos() as isize,
+        };
+        let mut ev = MacKevent {
+            ident: 0,
+            filter: 0,
+            flags: 0,
+            fflags: 0,
+            data: 0,
+            udata: std::ptr::null_mut(),
+        };
+        let n = unsafe { kevent(self.kq, std::ptr::null(), 0, &mut ev, 1, &ts) };
+        n > 0
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for DirWatcher {
+    fn drop(&mut self) {
+        unsafe {
+            close(self.kq);
+            close(self.dir_fd);
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub struct DirWatcher;
+
+#[cfg(not(target_os = "macos"))]
+impl DirWatcher {
+    pub fn new(_dir: &Path) -> Option<Self> {
+        None
+    }
+
+    pub fn wait_changed(&self, timeout: std::time::Duration) -> bool {
+        std::thread::sleep(timeout);
+        false
+    }
+}
+
 pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> {
     #[cfg(windows)]
     {
@@ -1244,6 +1375,22 @@ mod tests {
             for w in procs.windows(2) {
                 assert!(w[0].ram_mb >= w[1].ram_mb, "top_processes should be sorted descending");
             }
+
+            let watch_dir = std::env::temp_dir().join(format!("agy_kq_test_{pid}"));
+            let _ = std::fs::create_dir_all(&watch_dir);
+            let watcher = DirWatcher::new(&watch_dir).expect("kqueue DirWatcher should initialize");
+            assert!(
+                !watcher.wait_changed(std::time::Duration::from_millis(25)),
+                "quiet dir should not trigger kqueue event"
+            );
+            let probe_file = watch_dir.join("probe.txt");
+            std::fs::write(&probe_file, b"hello").unwrap();
+            assert!(
+                watcher.wait_changed(std::time::Duration::from_millis(200)),
+                "file creation should trigger kqueue EVFILT_VNODE immediately"
+            );
+            let _ = std::fs::remove_file(&probe_file);
+            let _ = std::fs::remove_dir_all(&watch_dir);
         }
     }
 }

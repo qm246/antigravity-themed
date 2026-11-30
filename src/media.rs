@@ -1708,28 +1708,22 @@ fn handle_glass_backdrop(
     serve_file(stream, &cache_path, None, if_none_match, head_only, cors)
 }
 
-fn handle_sketch_contours(
-    stream: &mut TcpStream,
-    query: &str,
-    if_none_match: Option<&str>,
-    head_only: bool,
+fn compute_or_get_sketch_cache(
     paths: &AppPaths,
-    cors: &str,
-) -> Result<()> {
-    let src_raw = parse_query_param(query, "src").unwrap_or_default();
-    let Some((media_path, _clean_rel)) = resolve_media_path_from_input(paths, &src_raw) else {
-        return send_text(stream, "404 Not Found", "Sketch media not found", cors);
+    src_raw: &str,
+    aspect_raw: f64,
+    pos_raw: &str,
+) -> std::result::Result<PathBuf, (&'static str, &'static str)> {
+    let Some((media_path, _clean_rel)) = resolve_media_path_from_input(paths, src_raw) else {
+        return Err(("404 Not Found", "Sketch media not found"));
     };
-    let aspect_raw = parse_query_param(query, "aspect")
-        .and_then(|s| s.parse::<f64>().ok())
-        .unwrap_or(1.6)
-        .clamp(0.4, 3.5);
-    // Quantize aspect to 0.02 steps so minor window resizes share cached contours
-    let aspect = (aspect_raw * 50.0).round() / 50.0;
-    let pos_norm = parse_query_param(query, "pos")
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "50% 50%".to_string());
+    let aspect_clamped = aspect_raw.clamp(0.4, 3.5);
+    let aspect = (aspect_clamped * 50.0).round() / 50.0;
+    let pos_norm = if pos_raw.trim().is_empty() {
+        "50% 50%".to_string()
+    } else {
+        pos_raw.trim().to_string()
+    };
 
     let file_name = media_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let is_video = get_media_kind(file_name) == Some("video");
@@ -1739,13 +1733,15 @@ fn handle_sketch_contours(
         if poster_path.is_file() {
             poster_path
         } else {
-            return send_text(stream, "404 Not Found", "Video poster not ready", cors);
+            return Err(("404 Not Found", "Video poster not ready"));
         }
     } else {
         media_path
     };
 
-    let meta = fs::metadata(&source_img)?;
+    let Ok(meta) = fs::metadata(&source_img) else {
+        return Err(("404 Not Found", "Sketch source unreadable"));
+    };
     let sig = format!(
         "sk_v1|{}|{}|{}|{:.2}|{}",
         source_img.to_string_lossy(),
@@ -1804,20 +1800,79 @@ fn handle_sketch_contours(
         };
 
         let Some(raw) = bmp_raw else {
-            return send_text(stream, "500 Internal Server Error", "Failed to decode sketch source", cors);
+            return Err(("500 Internal Server Error", "Failed to decode sketch source"));
         };
         let Some((w, h, rgb)) = decode_bmp_24_rgb(&raw) else {
-            return send_text(stream, "422 Unprocessable Entity", "Unsupported sketch bitmap", cors);
+            return Err(("422 Unprocessable Entity", "Unsupported sketch bitmap"));
         };
         drop(raw);
         let agys_bin = crate::sketch::extract_sketch_binary(&rgb, w, h, aspect, &pos_norm, 1380);
         drop(rgb);
-        crate::config::atomic_write(&cache_path, &agys_bin)?;
+        if crate::config::atomic_write(&cache_path, &agys_bin).is_err() {
+            return Err(("500 Internal Server Error", "Failed writing sketch cache"));
+        }
         prune_glass_cache(&cache_dir, 32);
         trim_working_set();
     }
+    Ok(cache_path)
+}
 
-    serve_file(stream, &cache_path, None, if_none_match, head_only, cors)
+/// Pre-warms the active wallpaper's `AGYS` sketch contour cache in background at daemon startup (no-op if already cached).
+pub fn prewarm_sketch_for_config(paths: &AppPaths) {
+    let cfg = read_config(&paths.config_json);
+    let wp_mode = cfg.get("wpMode").and_then(Value::as_str).unwrap_or("video");
+    let src = if wp_mode == "image" {
+        cfg.get("customWp").and_then(Value::as_str).unwrap_or("")
+    } else {
+        cfg.get("customVideo").and_then(Value::as_str).unwrap_or("")
+    };
+    if src.trim().is_empty() {
+        return;
+    }
+    let cache_dir = paths.themes_dir.join(".sketch_cache");
+    let aspect = fs::read_to_string(cache_dir.join(".last_aspect"))
+        .ok()
+        .and_then(|s| s.trim().parse::<f64>().ok())
+        .unwrap_or(1.50);
+    let pos = cfg
+        .get("bgPos")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty() && *s != "auto")
+        .unwrap_or("50% 50%");
+    let _ = compute_or_get_sketch_cache(paths, src, aspect, pos);
+}
+
+fn handle_sketch_contours(
+    stream: &mut TcpStream,
+    query: &str,
+    if_none_match: Option<&str>,
+    head_only: bool,
+    paths: &AppPaths,
+    cors: &str,
+) -> Result<()> {
+    let src_raw = parse_query_param(query, "src").unwrap_or_default();
+    let aspect_raw = parse_query_param(query, "aspect")
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(1.6)
+        .clamp(0.4, 3.5);
+    let pos_norm = parse_query_param(query, "pos")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "50% 50%".to_string());
+
+    let aspect_q = (aspect_raw * 50.0).round() / 50.0;
+    let cache_dir = paths.themes_dir.join(".sketch_cache");
+    let last_aspect_path = cache_dir.join(".last_aspect");
+    let aspect_str = format!("{aspect_q:.2}");
+    if fs::read_to_string(&last_aspect_path).ok().as_deref() != Some(aspect_str.as_str()) {
+        let _ = fs::create_dir_all(&cache_dir);
+        let _ = fs::write(&last_aspect_path, &aspect_str);
+    }
+
+    match compute_or_get_sketch_cache(paths, &src_raw, aspect_raw, &pos_norm) {
+        Ok(cache_path) => serve_file(stream, &cache_path, None, if_none_match, head_only, cors),
+        Err((status, msg)) => send_text(stream, status, msg, cors),
+    }
 }
 
 fn analyze_bmp_bytes(raw: &[u8]) -> Option<Value> {
@@ -2925,22 +2980,33 @@ fn handle_sse_events(
         return Ok(());
     }
     let mut last_media_sig = user_media_dir_signature(&paths.user_media_dir);
+    let media_watcher = crate::sys::DirWatcher::new(&paths.user_media_dir);
     let mut last_push = std::time::Instant::now();
 
     while !shutdown.load(Ordering::Relaxed) {
+        let mut media_dirty = false;
         for _ in 0..10 {
             if shutdown.load(Ordering::Relaxed) {
                 return Ok(());
             }
-            thread::sleep(Duration::from_millis(250));
+            if let Some(ref w) = media_watcher {
+                if w.wait_changed(Duration::from_millis(250)) {
+                    media_dirty = true;
+                    break;
+                }
+            } else {
+                thread::sleep(Duration::from_millis(250));
+            }
         }
 
-        let cur_media_sig = user_media_dir_signature(&paths.user_media_dir);
-        if cur_media_sig != last_media_sig {
-            last_media_sig = cur_media_sig;
-            let media = scan_user_media(paths, md5_cache);
-            if write_sse_event(stream, "media", &media).is_err() {
-                return Ok(());
+        if media_dirty || media_watcher.is_none() {
+            let cur_media_sig = user_media_dir_signature(&paths.user_media_dir);
+            if cur_media_sig != last_media_sig {
+                last_media_sig = cur_media_sig;
+                let media = scan_user_media(paths, md5_cache);
+                if write_sse_event(stream, "media", &media).is_err() {
+                    return Ok(());
+                }
             }
         }
 

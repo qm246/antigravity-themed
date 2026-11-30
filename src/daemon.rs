@@ -573,6 +573,17 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     )?;
     let media_port = media_srv.port();
 
+    // Background pre-warm of active wallpaper's Rust AGYS sketch cache (no-op if already cached on disk)
+    {
+        let p_warm = Arc::clone(&paths);
+        let _ = thread::Builder::new()
+            .name("agy-prewarm".into())
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                crate::media::prewarm_sketch_for_config(&p_warm);
+            });
+    }
+
     let sessions: SessionMap = Arc::new(Mutex::new(HashMap::new()));
     let missing_logged = Arc::new(AtomicBool::new(false));
 
