@@ -74,6 +74,51 @@ html[data-agy-jarvis="1"] #agy-jarvis-backdrop-canvas.agy-j-bg-on {
   transform: scale(1);
 }
 
+/* Central Holographic Antigravity Emblem inside J.A.R.V.I.S. 3D Core (0 live blur) */
+@keyframes agyJarvisLogoPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+#agy-jarvis-center-logo {
+  position: absolute;
+  left: 56%;
+  top: 45%;
+  width: clamp(84px, 11.5vmin, 134px);
+  height: clamp(84px, 11.5vmin, 134px);
+  z-index: 2;
+  pointer-events: none;
+  transform: translate3d(calc(-50% + var(--agy-jl-x, 0px)), calc(-50% + var(--agy-jl-y, 0px)), 0);
+  transition: left 0.45s cubic-bezier(0.22, 1, 0.36, 1), top 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, transform 0.22s ease-out;
+  contain: layout style;
+}
+#agy-jarvis-center-logo.agy-jl-chat {
+  width: clamp(68px, 9.2vmin, 108px);
+  height: clamp(68px, 9.2vmin, 108px);
+}
+#agy-jarvis-center-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 14px rgba(var(--agy-j-rgb, 245, 158, 11), 0.55));
+  animation: agyJarvisLogoPulse 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+#agy-jarvis-center-logo .agy-jl-halo {
+  transform-origin: 128px 128px;
+  animation: agyJarvisSpinCw 24s linear infinite;
+}
+.agy-shell[data-agy-thinking="1"] #agy-jarvis-center-logo svg {
+  animation-duration: 1.4s;
+  filter: drop-shadow(0 0 22px rgba(var(--agy-j-rgb, 245, 158, 11), 0.85));
+}
+.agy-shell[data-agy-thinking="1"] #agy-jarvis-center-logo .agy-jl-halo {
+  animation-duration: 5s;
+}
+html[data-agy-idle="1"] #agy-jarvis-center-logo svg,
+html[data-agy-idle="1"] #agy-jarvis-center-logo .agy-jl-halo {
+  animation-play-state: paused !important;
+}
+
 /* 240ms GPU Armor Engage Lock-On Sweep */
 @keyframes agyArmorTL { 0% { opacity: 0; transform: translate(34px, 26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
 @keyframes agyArmorTR { 0% { opacity: 0; transform: translate(-34px, 26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
@@ -358,7 +403,9 @@ html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-inner {
 }
 @media (prefers-reduced-motion: reduce) {
   #agy-jarvis-composer-core .agy-arc-outer,
-  #agy-jarvis-composer-core .agy-arc-inner {
+  #agy-jarvis-composer-core .agy-arc-inner,
+  #agy-jarvis-center-logo svg,
+  #agy-jarvis-center-logo .agy-jl-halo {
     animation: none !important;
   }
 }

@@ -10,6 +10,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   const STYLE_ID = 'agy-jarvis-styles';
   const CANVAS_ID = 'agy-jarvis-backdrop-canvas';
+  const LOGO_ID = 'agy-jarvis-center-logo';
   const FRAME_ID = 'agy-jarvis-frame';
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
@@ -669,6 +670,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const old = document.getElementById(CANVAS_ID);
     if (old) old.remove();
+    const oldLogo = document.getElementById(LOGO_ID);
+    if (oldLogo) oldLogo.remove();
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_WEBGL2__ = false;
@@ -720,6 +723,47 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
   }
 
+  function syncCenterLogo(layer, shell, st) {
+    if (!layer || !st.jarvisBackdrop || !st.wpEnabled || st.focusMode) {
+      const old = document.getElementById(LOGO_ID);
+      if (old) old.remove();
+      return;
+    }
+    let logo = document.getElementById(LOGO_ID);
+    if (!logo || logo.parentElement !== layer) {
+      if (logo) logo.remove();
+      logo = document.createElement('div');
+      logo.id = LOGO_ID;
+      logo.setAttribute('aria-hidden', 'true');
+      logo.innerHTML = `
+        <svg viewBox="0 0 256 256" fill="none">
+          <defs>
+            <linearGradient id="agyJCenterGrad" x1="12%" y1="88%" x2="88%" y2="12%">
+              <stop offset="0%" stop-color="var(--agy-j-sec, #38bdf8)" />
+              <stop offset="50%" stop-color="#ffffff" />
+              <stop offset="100%" stop-color="var(--agy-j-accent, #f59e0b)" />
+            </linearGradient>
+            <radialGradient id="agyJCenterFill" cx="50%" cy="46%" r="58%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30" />
+              <stop offset="55%" stop-color="var(--agy-j-accent, #f59e0b)" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="var(--agy-j-sec, #38bdf8)" stop-opacity="0.04" />
+            </radialGradient>
+          </defs>
+          <circle class="agy-jl-halo" cx="128" cy="128" r="114" stroke="var(--agy-j-accent, #f59e0b)" stroke-width="1.2" stroke-dasharray="16 12 4 12" opacity="0.45" />
+          <path d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z" fill="url(#agyJCenterFill)" stroke="url(#agyJCenterGrad)" stroke-width="4.2" stroke-linejoin="round" />
+        </svg>
+      `;
+      layer.appendChild(logo);
+    }
+    const hasMsgs = Boolean(shell && shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
+    const dim = Number(st.dimming) || 69;
+    const op = Math.max(0.24, Math.min(0.88, (hasMsgs ? 0.44 : 0.82) * (1.14 - (dim / 100) * 0.65)));
+    logo.style.left = hasMsgs ? '62%' : '56%';
+    logo.style.top = hasMsgs ? '44%' : '45%';
+    logo.style.opacity = op.toFixed(2);
+    logo.classList.toggle('agy-jl-chat', hasMsgs);
+  }
+
   function mountBackdropCanvas(shell, st) {
     if (!st.jarvisBackdrop || !st.wpEnabled || st.focusMode) {
       destroyWorkerCanvas();
@@ -736,6 +780,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
     if (activeCanvas && activeCanvas.isConnected && activeCanvas.parentElement === layer && worker) {
       activeCanvas.classList.add('agy-j-bg-on');
+      syncCenterLogo(layer, shell, st);
       postWorkerState();
       syncAudioPump();
       return;
@@ -745,6 +790,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const canvas = document.createElement('canvas');
     canvas.id = CANVAS_ID;
     layer.insertBefore(canvas, layer.firstChild);
+    syncCenterLogo(layer, shell, st);
     activeCanvas = canvas;
     const rect = layer.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect.width || window.innerWidth || 1280));
@@ -1002,7 +1048,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
     destroyWorkerCanvas();
-    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-home-deck'].forEach((id) => {
+    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, LOGO_ID, 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
@@ -1015,11 +1061,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const now = performance.now();
     if (now - lastPtrTs < 28) return;
     lastPtrTs = now;
-    worker.postMessage({
-      type: 'ptr',
-      mx: (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2,
-      my: (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2,
-    });
+    const mx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+    const my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    worker.postMessage({ type: 'ptr', mx, my });
+    const logo = document.getElementById(LOGO_ID);
+    if (logo) {
+      logo.style.setProperty('--agy-jl-x', `${(mx * 16).toFixed(1)}px`);
+      logo.style.setProperty('--agy-jl-y', `${(my * 12).toFixed(1)}px`);
+    }
   }, { passive: true, signal: ac.signal });
   window.addEventListener('agy:telemetry', (e) => {
     if (document.hidden || !e || !e.detail) return;
