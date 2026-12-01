@@ -156,7 +156,8 @@ impl MediaServer {
         let sse_wake_srv = Arc::clone(&sse_wake);
         let sse_clients = Arc::new(AtomicUsize::new(0));
         let mut init_entries = HashMap::new();
-        for css_name in ["base.css", "reader.css", "studio.css", "jarvis.css"] {
+        // P17: Preload only always-used base & reader stylesheets at cold boot; lazy-load studio/jarvis CSS on demand
+        for css_name in ["base.css", "reader.css"] {
             let css_path = paths.dist_dir.join(css_name);
             if let (Ok(meta), Ok(raw)) = (fs::metadata(&css_path), fs::read(&css_path)) {
                 let size = meta.len();
@@ -189,7 +190,8 @@ impl MediaServer {
             .name("agy-media-http".into())
             .stack_size(256 * 1024)
             .spawn(move || {
-                const POOL_WORKERS: usize = 6;
+                // P17: 4 pooled workers keeps HTTP/SSE responsive while trimming 2 idle OS thread stacks & malloc arenas
+                const POOL_WORKERS: usize = 4;
                 let (tx, rx) = mpsc::channel::<TcpStream>();
                 let shared_rx = Arc::new(Mutex::new(rx));
                 let mut workers: Vec<JoinHandle<()>> = Vec::with_capacity(POOL_WORKERS);
@@ -273,6 +275,16 @@ impl MediaServer {
     pub fn invalidate_dist_cache(&self) {
         if let Ok(mut guard) = self.dist_cache.lock() {
             guard.entries.clear();
+            guard.entries.shrink_to_fit();
+        }
+        #[cfg(target_os = "macos")]
+        {
+            extern "C" {
+                fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+            }
+            unsafe {
+                let _ = malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
+            }
         }
     }
 

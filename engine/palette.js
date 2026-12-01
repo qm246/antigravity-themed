@@ -1024,65 +1024,51 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => {
           const order = ['calm', 'normal', 'overdrive'];
           const next = order[(order.indexOf(cur.jarvisEnergy || 'normal') + 1) % order.length];
-          applyTheme({ jarvisMode: true, jarvisEnergy: next });
+          applyTheme(cur.jarvisMode ? { jarvisEnergy: next } : { jarvisMode: true, jarvisEnergy: next });
           showQuickToast(`⚡ J.A.R.V.I.S. Energy: ${next.toUpperCase()}`);
         }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 01 Mark VII Amber-Gold (Jayse Hansen)',
-        meta: cur.jarvisStyle === 'mark7' && cur.jarvisMode ? 'Active' : 'MK-VII',
-        kw: 'jarvis skin mark7 amber gold stark avengers',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'mark7' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. MK-VII Amber-Gold'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-2 Malibu Arc Palladium',
+        meta: cur.jarvisStyle === 'malibu' && cur.jarvisMode ? 'Active' : 'JP-2',
+        kw: 'jarvis skin jp2 malibu arc palladium cyan gold stark lab',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'malibu' } : { jarvisMode: true, jarvisStyle: 'malibu' }); showQuickToast('◈ JP-2 · Malibu Arc Palladium'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 02 Malibu Holographic Cyan (Arwes FUI)',
-        meta: cur.jarvisStyle === 'malibu' && cur.jarvisMode ? 'Active' : 'Malibu',
-        kw: 'jarvis skin malibu cyan arwes hologram lab',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'malibu' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Malibu Holo Cyan'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-3 Mark LXXXV Nano Titanium',
+        meta: cur.jarvisStyle === 'mark85' && cur.jarvisMode ? 'Active' : 'JP-3',
+        kw: 'jarvis skin jp3 mark85 nano titanium endgame stealth sapphire gold',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'mark85' } : { jarvisMode: true, jarvisStyle: 'mark85' }); showQuickToast('◈ JP-3 · Mark LXXXV Nano Titanium'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 03 Mark 85 Stealth Carbon (Minimal)',
-        meta: cur.jarvisStyle === 'mark85' && cur.jarvisMode ? 'Active' : 'MK-85',
-        kw: 'jarvis skin mark85 stealth carbon minimal apple',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'mark85' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. MK-85 Stealth Carbon'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-5 F.R.I.D.A.Y. Quantum Sapphire',
+        meta: cur.jarvisStyle === 'friday' && cur.jarvisMode ? 'Active' : 'JP-5',
+        kw: 'jarvis skin jp5 friday quantum sapphire cobalt jade silver ai',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'friday' } : { jarvisMode: true, jarvisStyle: 'friday' }); showQuickToast('◈ JP-5 · F.R.I.D.A.Y. Quantum Sapphire'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 04 Battle Mode Red Team (InfoSec SOC)',
-        meta: cur.jarvisStyle === 'crimson' && cur.jarvisMode ? 'Active' : 'Battle',
-        kw: 'jarvis skin crimson battle red team soc ctf infosec',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'crimson' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Battle Mode Red Team'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-6 Stark Bifrost Prism',
+        meta: cur.jarvisStyle === 'bifrost' && cur.jarvisMode ? 'Active' : 'JP-6',
+        kw: 'jarvis skin jp6 stark bifrost prism gold azure indigo tri spectral',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'bifrost' } : { jarvisMode: true, jarvisStyle: 'bifrost' }); showQuickToast('◈ JP-6 · Stark Bifrost Prism'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 05 Emerald Matrix (Cyber Ops)',
-        meta: cur.jarvisStyle === 'emerald' && cur.jarvisMode ? 'Active' : 'Matrix',
-        kw: 'jarvis skin emerald green matrix cyber ops pentest ctf',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'emerald' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Emerald Matrix'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-7 Wakanda Kimoyo Holo',
+        meta: cur.jarvisStyle === 'kimoyo' && cur.jarvisMode ? 'Active' : 'JP-7',
+        kw: 'jarvis skin jp7 wakanda kimoyo holo vibranium azure violet',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'kimoyo' } : { jarvisMode: true, jarvisStyle: 'kimoyo' }); showQuickToast('◈ JP-7 · Wakanda Kimoyo Holo'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 06 Aether Violet (Neural Prism)',
-        meta: cur.jarvisStyle === 'ultraviolet' && cur.jarvisMode ? 'Active' : 'Violet',
-        kw: 'jarvis skin ultraviolet purple violet aether prism',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'ultraviolet' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Aether Violet'); }
-      },
-      {
-        icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 07 Aurora Frost (Nordic Holo)',
-        meta: cur.jarvisStyle === 'aurora' && cur.jarvisMode ? 'Active' : 'Aurora',
-        kw: 'jarvis skin aurora teal indigo frost nordic',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'aurora' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Aurora Frost'); }
-      },
-      {
-        icon: '◆',
-        title: 'J.A.R.V.I.S. Skin: 08 Rose Gold Luxe (Noir Edition)',
-        meta: cur.jarvisStyle === 'obsidian_gold' && cur.jarvisMode ? 'Active' : 'Luxe',
-        kw: 'jarvis skin rose gold pink warm obsidian luxe',
-        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'obsidian_gold' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Rose Gold Luxe'); }
+        title: 'J.A.R.V.I.S. Tri-Color: JP-8 Orbital Stealth Tungsten',
+        meta: cur.jarvisStyle === 'tungsten' && cur.jarvisMode ? 'Active' : 'JP-8',
+        kw: 'jarvis skin jp8 orbital stealth tungsten night ops calm champagne',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'tungsten' } : { jarvisMode: true, jarvisStyle: 'tungsten' }); showQuickToast('◈ JP-8 · Orbital Stealth Tungsten'); }
       },
       {
         icon: '🎞',
@@ -1468,6 +1454,14 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     try { palAc.abort(); } catch (e) {}
     if (window.__AGY_PALETTE_CLOSE__ === close) window.__AGY_PALETTE_CLOSE__ = null;
     backdrop.remove();
+    // P16: Auto-release lazy palette factory 8s after closing to keep V8 heap slim
+    if (window.__AGY_PALETTE_GC_T__) clearTimeout(window.__AGY_PALETTE_GC_T__);
+    window.__AGY_PALETTE_GC_T__ = setTimeout(() => {
+      window.__AGY_PALETTE_GC_T__ = 0;
+      if (!document.getElementById('agy-quick-palette-backdrop') && typeof ctx.releaseOneShotModule === 'function') {
+        ctx.releaseOneShotModule('palette');
+      }
+    }, 8000);
   }
   window.__AGY_PALETTE_CLOSE__ = close;
   window.addEventListener('keydown', (e) => {

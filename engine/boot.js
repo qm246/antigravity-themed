@@ -14,15 +14,14 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     setBootBgPaused,
   } = ctx;
 
+  // J10: Curated 6 Tri-Color Stark Signature Palettes
   const JARVIS_SKINS = {
-    mark7: { primary: '#f59e0b', sec: '#38bdf8', code: 'MARK VII', title: 'MARK VII · AMBER TACTICAL HUD' },
-    malibu: { primary: '#22d3ee', sec: '#ffb300', code: 'MALIBU', title: 'MALIBU LAB · AETHER VISOR' },
-    mark85: { primary: '#38bdf8', sec: '#cbd5e1', code: 'MARK LXXXV', title: 'MARK LXXXV · STEALTH CARBON' },
-    crimson: { primary: '#f43f5e', sec: '#f59e0b', code: 'BATTLE', title: 'RED TEAM · TACTICAL VISOR' },
-    emerald: { primary: '#10b981', sec: '#22d3ee', code: 'MATRIX', title: 'EMERALD MATRIX · CYBER OPS' },
-    ultraviolet: { primary: '#a855f7', sec: '#38bdf8', code: 'AETHER', title: 'AETHER VIOLET · NEURAL PRISM' },
-    aurora: { primary: '#2dd4bf', sec: '#818cf8', code: 'AURORA', title: 'AURORA FROST · NORDIC HOLO' },
-    obsidian_gold: { primary: '#f4a261', sec: '#f472b6', code: 'LUXE', title: 'ROSE GOLD LUXE · NOIR EDITION' },
+    malibu: { primary: '#22d3ee', sec: '#fbbf24', code: 'MALIBU', title: 'JP-2 · MALIBU ARC PALLADIUM' },
+    mark85: { primary: '#60a5fa', sec: '#f59e0b', code: 'MK-85', title: 'JP-3 · MK-85 NANO TITANIUM' },
+    friday: { primary: '#3b82f6', sec: '#2dd4bf', code: 'FRIDAY', title: 'JP-5 · F.R.I.D.A.Y. QUANTUM SAPPHIRE' },
+    bifrost: { primary: '#fbbf24', sec: '#38bdf8', code: 'BIFROST', title: 'JP-6 · STARK BIFROST PRISM' },
+    kimoyo: { primary: '#38bdf8', sec: '#a78bfa', code: 'KIMOYO', title: 'JP-7 · WAKANDA KIMOYO HOLO' },
+    tungsten: { primary: '#eab308', sec: '#7dd3fc', code: 'TUNGSTEN', title: 'JP-8 · ORBITAL STEALTH TUNGSTEN' },
   };
 
   function pickJarvisVoiceSpec() {
@@ -501,7 +500,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     if (bootShell) bootShell.dataset.agyStageHold = '1';
 
     const isJarvisBoot = modeArg === 'jarvis' ? true : (modeArg === 'normal' ? false : Boolean(st.jarvisMode));
-    const jSkin = JARVIS_SKINS[st.jarvisStyle] || JARVIS_SKINS.mark7;
+    const jSkin = JARVIS_SKINS[st.jarvisStyle] || JARVIS_SKINS.malibu;
     const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
     const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
     const themeAcc = isJarvisBoot ? jSkin.primary : ((uiTheme && uiTheme.primary) || '#94a3b8');

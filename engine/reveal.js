@@ -541,25 +541,30 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         try { window.__AGY_RELEASE_HOME_STAGE__(stagger); } catch (e) {}
       }
     };
+    const scheduleSelfGc = (delayMs = 800) => {
+      const rc = document.getElementById('agy-sketch-reveal-canvas');
+      if (rc) { rc.width = 0; rc.height = 0; rc.remove(); }
+      if (typeof ctx.releaseOneShotModule === 'function') {
+        setTimeout(() => {
+          if (!window.__AGY_REVEAL_RAF__) ctx.releaseOneShotModule('reveal');
+        }, delayMs);
+      }
+    };
     if (!layer || !mediaWrap || !canvas) {
       releaseStage(false);
+      scheduleSelfGc(150);
       return;
     }
 
     const isVideoMode = st.wpMode === 'video';
     if (!st.wpEnabled) {
-      canvas.width = 0;
-      canvas.height = 0;
-      canvas.style.display = 'none';
       layer.classList.add('agy-bg-hidden');
       releaseStage(false);
+      scheduleSelfGc(150);
       return;
     }
 
     if (instant || !st.sketchReveal) {
-      canvas.width = 0;
-      canvas.height = 0;
-      canvas.style.display = 'none';
       mediaWrap.style.webkitMaskImage = 'none';
       mediaWrap.style.maskImage = 'none';
       layer.style.background = 'transparent';
@@ -572,6 +577,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
         layer.classList.add('agy-bg-hidden');
       }
       releaseStage(false);
+      scheduleSelfGc(150);
       return;
     }
 
@@ -787,11 +793,7 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
           if (!isVideoMode || !videoEl || !videoEl.getAttribute('data-src')) {
             layer.classList.add('agy-bg-hidden');
           }
-          if (typeof ctx.releaseOneShotModule === 'function') {
-            setTimeout(() => {
-              if (!window.__AGY_REVEAL_RAF__) ctx.releaseOneShotModule('reveal');
-            }, 800);
-          }
+          scheduleSelfGc(800);
         }
       }
 

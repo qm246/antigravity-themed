@@ -14,78 +14,62 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
 
+  // J10: Curated 6 Tri-Color Stark Signature Palettes (zero legacy single-color skins)
+  const SKIN_ORDER = ['malibu', 'mark85', 'friday', 'bifrost', 'kimoyo', 'tungsten'];
   const SKIN_META = {
-    mark7: {
-      code: 'MK-VII',
-      tag: 'J.A.R.V.I.S. // MK-VII STARK HUD',
-      bg0: [7 / 255, 6 / 255, 9 / 255],
-      bg1: [20 / 255, 14 / 255, 9 / 255],
-      p1: [245 / 255, 158 / 255, 11 / 255],
-      p2: [56 / 255, 189 / 255, 248 / 255],
-      p3: [252 / 255, 211 / 255, 77 / 255],
-    },
     malibu: {
       code: 'MALIBU',
-      tag: 'MALIBU LAB // AETHER HOLOGRAM',
-      bg0: [3 / 255, 8 / 255, 17 / 255],
-      bg1: [7 / 255, 23 / 255, 42 / 255],
+      tag: 'JP-2 // MALIBU ARC PALLADIUM',
+      bg0: [4 / 255, 9 / 255, 20 / 255],
+      bg1: [10 / 255, 31 / 255, 54 / 255],
       p1: [34 / 255, 211 / 255, 238 / 255],
-      p2: [255 / 255, 179 / 255, 0 / 255],
-      p3: [186 / 255, 230 / 255, 253 / 255],
+      p2: [251 / 255, 191 / 255, 36 / 255],
+      p3: [224 / 255, 247 / 255, 255 / 255],
     },
     mark85: {
       code: 'MK-85',
-      tag: 'STARK OS // MK-85 STEALTH CARBON',
-      bg0: [6 / 255, 8 / 255, 13 / 255],
-      bg1: [14 / 255, 19 / 255, 31 / 255],
+      tag: 'JP-3 // MK-85 NANO TITANIUM',
+      bg0: [6 / 255, 9 / 255, 16 / 255],
+      bg1: [18 / 255, 27 / 255, 45 / 255],
+      p1: [96 / 255, 165 / 255, 250 / 255],
+      p2: [245 / 255, 158 / 255, 11 / 255],
+      p3: [226 / 255, 232 / 255, 240 / 255],
+    },
+    friday: {
+      code: 'FRIDAY',
+      tag: 'JP-5 // F.R.I.D.A.Y. QUANTUM SAPPHIRE',
+      bg0: [4 / 255, 8 / 255, 20 / 255],
+      bg1: [10 / 255, 28 / 255, 56 / 255],
+      p1: [59 / 255, 130 / 255, 246 / 255],
+      p2: [45 / 255, 212 / 255, 191 / 255],
+      p3: [248 / 255, 250 / 255, 252 / 255],
+    },
+    bifrost: {
+      code: 'BIFROST',
+      tag: 'JP-6 // STARK BIFROST PRISM',
+      bg0: [6 / 255, 7 / 255, 18 / 255],
+      bg1: [20 / 255, 19 / 255, 46 / 255],
+      p1: [251 / 255, 191 / 255, 36 / 255],
+      p2: [56 / 255, 189 / 255, 248 / 255],
+      p3: [129 / 255, 140 / 255, 248 / 255],
+    },
+    kimoyo: {
+      code: 'KIMOYO',
+      tag: 'JP-7 // WAKANDA KIMOYO HOLO',
+      bg0: [7 / 255, 6 / 255, 18 / 255],
+      bg1: [25 / 255, 17 / 255, 52 / 255],
       p1: [56 / 255, 189 / 255, 248 / 255],
-      p2: [203 / 255, 213 / 255, 225 / 255],
+      p2: [167 / 255, 139 / 255, 250 / 255],
       p3: [241 / 255, 245 / 255, 249 / 255],
     },
-    crimson: {
-      code: 'BATTLE',
-      tag: 'BATTLE MODE // RED TEAM TACTICAL',
-      bg0: [8 / 255, 4 / 255, 7 / 255],
-      bg1: [26 / 255, 9 / 255, 15 / 255],
-      p1: [244 / 255, 63 / 255, 94 / 255],
-      p2: [245 / 255, 158 / 255, 11 / 255],
-      p3: [254 / 255, 205 / 255, 211 / 255],
-    },
-    emerald: {
-      code: 'MATRIX',
-      tag: 'EMERALD MATRIX // CYBER OPS',
-      bg0: [4 / 255, 12 / 255, 11 / 255],
-      bg1: [8 / 255, 32 / 255, 26 / 255],
-      p1: [16 / 255, 185 / 255, 129 / 255],
-      p2: [34 / 255, 211 / 255, 238 / 255],
-      p3: [167 / 255, 243 / 255, 208 / 255],
-    },
-    ultraviolet: {
-      code: 'AETHER',
-      tag: 'AETHER VIOLET // NEURAL PRISM',
-      bg0: [10 / 255, 6 / 255, 18 / 255],
-      bg1: [26 / 255, 14 / 255, 44 / 255],
-      p1: [168 / 255, 85 / 255, 247 / 255],
-      p2: [56 / 255, 189 / 255, 248 / 255],
-      p3: [233 / 255, 213 / 255, 255 / 255],
-    },
-    aurora: {
-      code: 'AURORA',
-      tag: 'AURORA FROST // NORDIC HOLO',
-      bg0: [5 / 255, 11 / 255, 19 / 255],
-      bg1: [11 / 255, 26 / 255, 42 / 255],
-      p1: [45 / 255, 212 / 255, 191 / 255],
-      p2: [129 / 255, 140 / 255, 248 / 255],
-      p3: [204 / 255, 251 / 255, 241 / 255],
-    },
-    obsidian_gold: {
-      code: 'LUXE',
-      tag: 'ROSE GOLD LUXE // NOIR EDITION',
-      bg0: [12 / 255, 7 / 255, 10 / 255],
-      bg1: [32 / 255, 16 / 255, 22 / 255],
-      p1: [244 / 255, 162 / 255, 97 / 255],
-      p2: [244 / 255, 114 / 255, 182 / 255],
-      p3: [254 / 255, 215 / 255, 170 / 255],
+    tungsten: {
+      code: 'TUNGSTEN',
+      tag: 'JP-8 // ORBITAL STEALTH TUNGSTEN',
+      bg0: [6 / 255, 7 / 255, 10 / 255],
+      bg1: [20 / 255, 23 / 255, 31 / 255],
+      p1: [234 / 255, 179 / 255, 8 / 255],
+      p2: [125 / 255, 211 / 255, 252 / 255],
+      p3: [203 / 255, 213 / 255, 225 / 255],
     },
   };
 
@@ -306,7 +290,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
 
     function initGL() {
-      gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
+      gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power', desynchronized: true });
       if (!gl) { lastGlErr = 'no webgl2 context'; return false; }
 
       const V300 = '#version 300 es\n';
@@ -318,7 +302,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         V300 +
         'precision highp float;' +
         'in vec2 vUv;out vec4 outColor;' +
-        'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2;' +
+        'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2,uP3;' +
         'uniform float uTime,uRad,uEnergy,uBass,uVis,uPulseR,uPulseA,uPulseEm;' +
         'void main(){' +
           'vec2 px=vUv*uRes;' +
@@ -326,14 +310,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'float dist=length(d);' +
           'float bgT=clamp(1.0-dist*0.34,0.0,1.0);' +
           'vec3 col=mix(uBg0,uBg1,bgT*bgT);' +
-          'float halo=exp(-dist*dist*0.52)*(0.20+uEnergy*0.16+uBass*0.15)*uVis;' +
-          'float secHalo=exp(-pow(max(0.0,dist-0.85),2.0)*1.4)*(0.09+uBass*0.10)*uVis;' +
-          'float nuc=exp(-dist*dist*16.0)*(0.48+uEnergy*0.36+uBass*0.18)*uVis;' +
-          'col+=uP1*halo+uP2*secHalo+mix(uP1,vec3(1.0),0.58)*nuc;' +
+          'float halo=exp(-dist*dist*0.50)*(0.21+uEnergy*0.16+uBass*0.15)*uVis;' +
+          'float secHalo=exp(-pow(max(0.0,dist-0.84),2.0)*1.35)*(0.11+uBass*0.11)*uVis;' +
+          'float triHalo=exp(-pow(max(0.0,dist-1.36),2.0)*1.8)*(0.065+uEnergy*0.04)*uVis;' +
+          'float nuc=exp(-dist*dist*15.0)*(0.46+uEnergy*0.34+uBass*0.18)*uVis;' +
+          'col+=uP1*halo+uP2*secHalo+uP3*triHalo+mix(uP1,uP3,0.68)*nuc;' +
           'float ripple=sin(dist*11.0-uTime*(1.4+uEnergy*2.5))*0.5+0.5;' +
-          'float rippleMask=exp(-dist*1.15)*smoothstep(0.15,0.6,dist);' +
-          'col+=uP1*(ripple*rippleMask*(0.028+uEnergy*0.032)*uVis);' +
-          'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*140.0)*uPulseA*uVis;vec3 wCol=mix(uP1,vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave;}' +
+          'float rippleMask=exp(-dist*1.12)*smoothstep(0.14,0.62,dist);' +
+          'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.030+uEnergy*0.034)*uVis);' +
+          'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*140.0)*uPulseA*uVis;vec3 wCol=mix(mix(uP1,uP3,0.35),vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave;}' +
           'outColor=vec4(col,1.0);' +
         '}'
       );
@@ -421,15 +406,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'float grad=clamp((vLocal.x-vLocal.y)*1.1+0.5,0.0,1.0);' +
           'vec3 baseCol=mix(uP2,uP1,grad);' +
           'float sheen=pow(0.5+0.5*sin(vLocal.x*5.2-vLocal.y*3.4+uRotY*2.0+uTime*0.8),3.0);' +
-          'vec3 col=mix(baseCol,vec3(1.0),0.22+sheen*0.42);' +
+          'vec3 col=mix(baseCol,uP3,0.28+sheen*0.54);' +
           'float alpha=0.0;' +
           'if(vKind>=0.95){' +
             'float across=abs(vKind-1.5)*2.0;' +
             'float tube=exp(-across*across*3.4);' +
-            'col=mix(baseCol,vec3(1.0),0.45+tube*0.45);' +
-            'alpha=tube*(0.52+uEnergy*0.28)*vDepth*uVis;' +
+            'col=mix(baseCol,uP3,0.48+tube*0.46);' +
+            'alpha=tube*(0.54+uEnergy*0.28)*vDepth*uVis;' +
           '}else if(vKind>0.4){' +
-            'col=mix(uP1,uP3,0.45+sheen*0.35);' +
+            'col=mix(uP1,uP3,0.48+sheen*0.38);' +
             'alpha=(0.14+sheen*0.14+uEnergy*0.08)*vDepth*uVis;' +
           '}else{' +
             'alpha=(0.065+sheen*0.095+uEnergy*0.055)*vDepth*uVis;' +
@@ -439,7 +424,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       );
 
       if (!progBg || !progPts || !progLine || !progLogo) return false;
-      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
+      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uP3','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uUseModelRot','uP1','uP2','uP3','uBaseAlpha'].forEach((k) => { uLine[k] = gl.getUniformLocation(progLine, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uVis','uP1','uP2','uP3'].forEach((k) => { uLogo[k] = gl.getUniformLocation(progLogo, k); });
@@ -547,7 +532,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
       gl.viewport(0, 0, pw, ph);
-      const skinSig = skin.p1[0].toFixed(3) + ',' + skin.p2[0].toFixed(3) + ',' + skin.bg1[0].toFixed(3);
+      const skinSig = skin.p1[0].toFixed(3) + ',' + skin.p2[0].toFixed(3) + ',' + skin.p3[0].toFixed(3) + ',' + skin.bg1[0].toFixed(3);
       const resSig = pw + 'x' + ph;
       const skinDirty = skinSig !== lastSkinSig;
       const resDirty = resSig !== lastResSig;
@@ -578,6 +563,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         gl.uniform3fv(uBg.uBg1, skin.bg1);
         gl.uniform3fv(uBg.uP1, skin.p1);
         gl.uniform3fv(uBg.uP2, skin.p2);
+        gl.uniform3fv(uBg.uP3, skin.p3);
       }
       gl.uniform1f(uBg.uTime, ts * 0.001);
       gl.uniform1f(uBg.uRad, rad);
@@ -699,7 +685,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const drawMs = performance.now() - tDraw0;
       avgDrawMs = avgDrawMs * 0.88 + drawMs * 0.12;
       if (step && (ts - lastDprAdjTs) > 2500) {
-        const wantDpr = (avgDrawMs > 6.5) ? 1.0 : baseDpr;
+        const modeCap = energyMode === 'calm' ? 1.0 : baseDpr;
+        const wantDpr = (avgDrawMs > 6.5) ? 1.0 : modeCap;
         if (Math.abs(wantDpr - curDpr) > 0.05) {
           curDpr = wantDpr;
           dpr = curDpr;
@@ -714,11 +701,20 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       }
     }
 
+    // P14: Adaptive FPS Throttling (60-120Hz active -> 30Hz Calm/idle -> 20Hz deep static reading)
     function loop(ts) {
       rafId = 0;
       if (!running) return;
-      const isHot = thinking || smoothStream > 0.03 || audioBass > 0.02 || pulseAlpha > 0.01 || (ts - lastActiveTs) < 3500;
-      if (!isHot && (ts - lastDrawTs) < 33) {
+      const idleMs = ts - lastActiveTs;
+      const hasLiveSignal = thinking || smoothStream > 0.03 || audioBass > 0.02 || pulseAlpha > 0.01;
+      let minInterval = 0;
+      if (energyMode === 'calm') {
+        minInterval = hasLiveSignal ? 16 : (idleMs > 10000 ? 50 : 33);
+      } else if (!hasLiveSignal) {
+        if (idleMs > 12000) minInterval = 50;
+        else if (idleMs > 3500) minInterval = 33;
+      }
+      if (minInterval > 0 && (ts - lastDrawTs) < minInterval) {
         rafId = requestAnimationFrame(loop);
         return;
       }
@@ -732,14 +728,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (m.type === 'init') {
         canvas = m.canvas;
         W = m.w; H = m.h;
+        if (m.energyMode) energyMode = m.energyMode;
         baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
-        curDpr = baseDpr;
+        curDpr = energyMode === 'calm' ? 1.0 : baseDpr;
         dpr = curDpr;
         canvas.width = Math.floor(W * dpr);
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
-        if (m.energyMode) energyMode = m.energyMode;
         if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
@@ -763,7 +759,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
         if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
         baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
-        curDpr = Math.min(curDpr, baseDpr);
+        curDpr = energyMode === 'calm' ? 1.0 : Math.min(curDpr, baseDpr);
         dpr = curDpr;
         const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
         if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
@@ -775,7 +771,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           running = false;
           if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
           lastTs = 0;
-          // RAM/VRAM Trim: release full-res GPU framebuffer tiles while keeping compiled WebGL2 shaders warm!
           if (canvas && (canvas.width > 1 || canvas.height > 1)) {
             canvas.width = 1;
             canvas.height = 1;
@@ -799,9 +794,20 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           }
         }
       } else if (m.type === 'state') {
+        const prevEnergy = energyMode;
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
         if (m.energyMode) energyMode = m.energyMode;
+        if (canvas && !hibernated && prevEnergy !== energyMode && W > 0 && H > 0) {
+          const targetDpr = energyMode === 'calm' ? 1.0 : baseDpr;
+          if (Math.abs(targetDpr - curDpr) > 0.05) {
+            curDpr = targetDpr;
+            dpr = curDpr;
+            canvas.width = Math.floor(W * dpr);
+            canvas.height = Math.floor(H * dpr);
+            lastResSig = '';
+          }
+        }
         if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
         if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
         if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
@@ -929,7 +935,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function getSkin(st) {
-    const k = st && SKIN_META[st.jarvisStyle] ? st.jarvisStyle : 'mark7';
+    const k = st && SKIN_META[st.jarvisStyle] ? st.jarvisStyle : 'malibu';
     return SKIN_META[k];
   }
 
@@ -983,6 +989,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     try { pk.worker.terminate(); } catch (e) {}
     try { if (pk.workerUrl) URL.revokeObjectURL(pk.workerUrl); } catch (e) {}
     try { if (pk.canvas && pk.canvas.parentNode) pk.canvas.remove(); } catch (e) {}
+    // P16: Full zero-residue release when J.A.R.V.I.S. remains OFF past idle grace period
+    if (!getState().jarvisMode) {
+      const cssEl = document.getElementById(STYLE_ID);
+      if (cssEl) cssEl.remove();
+      if (typeof ctx.releaseOneShotModule === 'function') ctx.releaseOneShotModule('jarvis');
+    }
   }
 
   function parkWorkerCanvas() {
@@ -1010,7 +1022,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_HIBERNATED__ = true;
-    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 30000);
+    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 18000);
   }
 
   function destroyWorkerCanvas() {
@@ -1286,7 +1298,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     ring.innerHTML = `
       <div class="agy-jar-hdr"><span>◈ STARK COMMAND RING</span><button type="button" data-jar="close">✕</button></div>
       <div class="agy-jar-grid">
-        <button type="button" class="agy-jar-btn" data-jar="skin"><b>◆ Đổi màu nền (8)</b><span>${SKIN_META[st.jarvisStyle] ? SKIN_META[st.jarvisStyle].code : 'MK-VII'}</span></button>
+        <button type="button" class="agy-jar-btn" data-jar="skin"><b>◆ Đổi màu nền (6)</b><span>${SKIN_META[st.jarvisStyle] ? SKIN_META[st.jarvisStyle].code : 'MALIBU'}</span></button>
         <button type="button" class="agy-jar-btn" data-jar="core"><b>◎ Lõi WebGL2</b><span>${st.jarvisCore === 'reactor' ? 'JW-4A Silk' : 'JW-4C Neural'}</span></button>
         <button type="button" class="agy-jar-btn" data-jar="energy"><b>⚡ Năng lượng lõi</b><span>${eLabel}</span></button>
         <button type="button" class="agy-jar-btn" data-jar="voice"><b>🎙 Voice Cues</b><span>${vcOn ? 'BẬT' : 'TẮT'}</span></button>
@@ -1348,9 +1360,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function cycleJarvisSkin() {
-    const order = ['mark7', 'malibu', 'mark85', 'crimson', 'emerald', 'ultraviolet', 'aurora', 'obsidian_gold'];
-    const cur = getState().jarvisStyle || 'mark7';
-    const next = order[(order.indexOf(cur) + 1) % order.length];
+    const cur = SKIN_META[getState().jarvisStyle] ? getState().jarvisStyle : 'malibu';
+    const next = SKIN_ORDER[(SKIN_ORDER.indexOf(cur) + 1) % SKIN_ORDER.length];
     playFuiSfx('skin');
     applyTheme({ jarvisStyle: next });
     if (typeof showQuickToast === 'function') {
@@ -1447,13 +1458,31 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
 
     const sbEl = document.getElementById(TELEM_ID);
-    if (sbEl && d) {
-      const ramEl = sbEl.querySelector('[data-jt="ram"]');
-      const barEl = sbEl.querySelector('.agy-jst-bar > i');
+    if (sbEl) {
+      const CIRC = 81.68;
+      const setArc = (key, pct, txt) => {
+        const arc = sbEl.querySelector(`[data-jg-arc="${key}"]`);
+        const val = sbEl.querySelector(`[data-jg-val="${key}"]`);
+        const p = Math.max(0.05, Math.min(1, Number(pct) || 0.05));
+        if (arc) arc.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(2);
+        if (val && txt != null) val.textContent = txt;
+      };
+      if (d) {
+        setArc('mem', ramPct, `${Math.round(ramPct * 100)}%`);
+        const ramSub = sbEl.querySelector('[data-jt="ram"]');
+        if (ramSub) ramSub.textContent = `${usedGb.toFixed(1)}/${totGb.toFixed(0)}G`;
+      }
+      const bi = window.__AGY_BATTERY_INFO__;
+      const pwrPct = (bi && bi.supported && Number.isFinite(bi.level)) ? Math.max(0.05, Math.min(1, bi.level / 100)) : 1.0;
+      const pwrTxt = (bi && bi.supported && Number.isFinite(bi.level)) ? `${bi.charging ? '⚡' : ''}${bi.level}%` : 'AC';
+      setArc('pwr', pwrPct, pwrTxt);
+      const stNow = getState();
+      const em = (stNow.jarvisEnergy === 'calm' || stNow.jarvisEnergy === 'overdrive') ? stNow.jarvisEnergy : 'normal';
+      const emPct = em === 'calm' ? 0.36 : (em === 'overdrive' ? 1.0 : 0.68);
+      const emTxt = em === 'calm' ? 'CALM' : (em === 'overdrive' ? 'OVDR' : 'NORM');
+      setArc('core', emPct, emTxt);
       const modeEl = sbEl.querySelector('[data-jt="mode"]');
-      if (ramEl) ramEl.textContent = `${usedGb.toFixed(1)} / ${totGb.toFixed(0)} GB`;
-      if (barEl) barEl.style.transform = `scaleX(${ramPct.toFixed(3)})`;
-      if (modeEl) modeEl.textContent = getState().jarvisBackdrop ? 'WEBGL2 GPU' : '4K VIDEO';
+      if (modeEl) modeEl.textContent = stNow.jarvisBackdrop ? 'WEBGL2' : '4K VID';
     }
   }
 
@@ -1478,6 +1507,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       .catch(() => {});
   }
 
+  // J11: Micro Arc Telemetry Gauges (3 lightweight SVG arcs: MEM / PWR / CORE · <1KB · 0 extra timers)
   function mountSidebarTelemetry(shell, st) {
     const sb = shell.querySelector('.bg-sidebar');
     if (!sb) return;
@@ -1486,17 +1516,44 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (el) el.remove();
       el = document.createElement('div');
       el.id = TELEM_ID;
-      el.title = 'Bấm để mở Quick Palette ⌃⌥K';
+      el.title = 'Bấm MEM/PWR mở Quick Palette ⌃⌥K · Bấm CORE đổi Energy Mode';
+      const mkGauge = (key, cls, lbl, initVal) => `
+        <div class="agy-jst-g ${cls}" data-jg="${key}">
+          <svg class="agy-jst-svg" viewBox="0 0 34 34" aria-hidden="true">
+            <circle class="agy-jst-trk" cx="17" cy="17" r="13"></circle>
+            <circle class="agy-jst-arc" data-jg-arc="${key}" cx="17" cy="17" r="13" stroke-dasharray="81.68" stroke-dashoffset="42"></circle>
+          </svg>
+          <span class="agy-jst-val" data-jg-val="${key}">${initVal}</span>
+          <span class="agy-jst-lbl">${lbl}</span>
+        </div>`;
       el.innerHTML = `
-        <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S. CORE</span><span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2 GPU' : '4K VIDEO'}</span></div>
-        <div class="agy-jst-bar"><i></i></div>
-        <div class="agy-jst-row"><span>MEM · M1 PRO</span><span data-jt="ram">-- / 32 GB</span></div>
+        <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S.</span><span data-jt="ram">--/32G</span><span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2' : '4K VID'}</span></div>
+        <div class="agy-jst-gauges">
+          ${mkGauge('mem', 'agy-jst-g-p1', 'MEM', '--%')}
+          ${mkGauge('pwr', 'agy-jst-g-p2', 'PWR', 'AC')}
+          ${mkGauge('core', 'agy-jst-g-p3', 'CORE', 'NORM')}
+        </div>
       `;
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        const g = e.target && e.target.closest ? e.target.closest('[data-jg]') : null;
+        if (g && g.dataset.jg === 'core') {
+          e.stopPropagation();
+          const orderE = ['calm', 'normal', 'overdrive'];
+          const curE = getState().jarvisEnergy || 'normal';
+          const nextE = orderE[(orderE.indexOf(curE) + 1) % orderE.length];
+          playFuiSfx('skin');
+          applyTheme({ jarvisEnergy: nextE });
+          if (typeof showQuickToast === 'function') {
+            const names = { calm: '🌙 JW-4C Energy: CALM (30Hz · 1.0x DPR)', normal: '◈ JW-4C Energy: NORMAL', overdrive: '⚡ JW-4C Energy: OVERDRIVE' };
+            showQuickToast(names[nextE]);
+          }
+          return;
+        }
         if (typeof openQuickPalette === 'function') openQuickPalette();
       });
       sb.appendChild(el);
       refreshTelemetryOnce();
+      applyTelemetryDom();
     } else {
       applyTelemetryDom();
     }
@@ -1616,6 +1673,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const lbl = document.querySelector(`#${CORE_ID} .agy-j-core-lbl`);
     if (lbl && !doneFlashTimer) {
       lbl.textContent = `${skin.code} · ONLINE`;
+    }
+    const sbEl = document.getElementById(TELEM_ID);
+    if (sbEl) {
+      const arc = sbEl.querySelector('[data-jg-arc="core"]');
+      const val = sbEl.querySelector('[data-jg-val="core"]');
+      const emPct = energyMode === 'calm' ? 0.36 : (energyMode === 'overdrive' ? 1.0 : 0.68);
+      if (arc) arc.style.strokeDashoffset = (81.68 * (1 - emPct)).toFixed(2);
+      if (val) val.textContent = energyMode === 'calm' ? 'CALM' : (energyMode === 'overdrive' ? 'OVDR' : 'NORM');
     }
   };
   window.__AGY_JARVIS_SET_CALM__ = (on) => {

@@ -1,103 +1,93 @@
 /* Antigravity J.A.R.V.I.S. Soft Holographic HUD Mode — Static RAM-Cached Stylesheet */
 /* Invariants: 0 live backdrop-filter blur, 0 :has(), 0 universal * rules */
 
-html[data-agy-jarvis="1"] {
-  --agy-j-accent: #f5b041;
-  --agy-j-rgb: 245, 176, 65;
-  --agy-j-sec: #5cc8f5;
-  --agy-j-sec-rgb: 92, 200, 245;
-  --agy-j-surface: linear-gradient(168deg, rgba(18, 15, 13, 0.78) 0%, rgba(11, 10, 12, 0.84) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(21, 18, 16, 0.86) 0%, rgba(12, 11, 13, 0.90) 100%);
-  --agy-j-sb: rgba(10, 9, 10, 0.80);
-  --agy-j-rad: 15px;
-  --agy-j-dot: rgba(245, 176, 65, 0.11);
+/* J10: Curated 6 Tri-Color Stark Signature Palettes (0 single-color skins) */
+/* Default = JP-2 Malibu Arc Palladium */
+html[data-agy-jarvis="1"],
+html[data-agy-jarvis="1"][data-agy-jarvis-style="malibu"] {
+  --agy-j-accent: #22d3ee;
+  --agy-j-rgb: 34, 211, 238;
+  --agy-j-sec: #fbbf24;
+  --agy-j-sec-rgb: 251, 191, 36;
+  --agy-j-hi: #e0f7ff;
+  --agy-j-surface: linear-gradient(168deg, rgba(8, 22, 38, 0.77) 0%, rgba(4, 11, 22, 0.84) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 27, 46, 0.85) 0%, rgba(5, 14, 26, 0.90) 100%);
+  --agy-j-sb: rgba(4, 11, 22, 0.81);
+  --agy-j-rad: 16px;
+  --agy-j-dot: rgba(34, 211, 238, 0.12);
   --agy-primary: var(--agy-j-accent) !important;
   --agy-accent-rgb: var(--agy-j-rgb) !important;
   --agy-react-rgb: var(--agy-j-rgb) !important;
 }
 
-html[data-agy-jarvis="1"][data-agy-jarvis-style="malibu"] {
-  --agy-j-accent: #38d9f0;
-  --agy-j-rgb: 56, 217, 240;
-  --agy-j-sec: #f6c453;
-  --agy-j-sec-rgb: 246, 196, 83;
-  --agy-j-surface: linear-gradient(168deg, rgba(8, 20, 34, 0.76) 0%, rgba(5, 13, 24, 0.83) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 24, 41, 0.84) 0%, rgba(6, 15, 28, 0.90) 100%);
-  --agy-j-sb: rgba(5, 13, 24, 0.80);
-  --agy-j-rad: 16px;
-  --agy-j-dot: rgba(56, 217, 240, 0.12);
-}
-
+/* JP-3: Mark LXXXV Nano Titanium */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="mark85"] {
-  --agy-j-accent: #67c8f8;
-  --agy-j-rgb: 103, 200, 248;
-  --agy-j-sec: #d8e1ec;
-  --agy-j-sec-rgb: 216, 225, 236;
-  --agy-j-surface: linear-gradient(168deg, rgba(14, 18, 27, 0.76) 0%, rgba(9, 12, 19, 0.83) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(17, 22, 33, 0.85) 0%, rgba(11, 15, 24, 0.90) 100%);
-  --agy-j-sb: rgba(8, 11, 18, 0.80);
-  --agy-j-rad: 18px;
-  --agy-j-dot: rgba(186, 206, 230, 0.09);
+  --agy-j-accent: #60a5fa;
+  --agy-j-rgb: 96, 165, 250;
+  --agy-j-sec: #f59e0b;
+  --agy-j-sec-rgb: 245, 158, 11;
+  --agy-j-hi: #e2e8f0;
+  --agy-j-surface: linear-gradient(168deg, rgba(14, 20, 32, 0.77) 0%, rgba(7, 11, 18, 0.84) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(17, 25, 39, 0.85) 0%, rgba(9, 13, 22, 0.90) 100%);
+  --agy-j-sb: rgba(7, 10, 17, 0.81);
+  --agy-j-rad: 17px;
+  --agy-j-dot: rgba(148, 185, 238, 0.10);
 }
 
-html[data-agy-jarvis="1"][data-agy-jarvis-style="crimson"] {
-  --agy-j-accent: #f6657c;
-  --agy-j-rgb: 246, 101, 124;
-  --agy-j-sec: #f5b041;
-  --agy-j-sec-rgb: 245, 176, 65;
-  --agy-j-surface: linear-gradient(168deg, rgba(20, 10, 15, 0.78) 0%, rgba(12, 7, 10, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(25, 12, 18, 0.86) 0%, rgba(14, 8, 12, 0.90) 100%);
-  --agy-j-sb: rgba(11, 6, 9, 0.82);
-  --agy-j-rad: 15px;
-  --agy-j-dot: rgba(246, 101, 124, 0.11);
-}
-
-html[data-agy-jarvis="1"][data-agy-jarvis-style="emerald"] {
-  --agy-j-accent: #10b981;
-  --agy-j-rgb: 16, 185, 129;
-  --agy-j-sec: #22d3ee;
-  --agy-j-sec-rgb: 34, 211, 238;
-  --agy-j-surface: linear-gradient(168deg, rgba(7, 20, 17, 0.78) 0%, rgba(5, 13, 12, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(9, 26, 22, 0.86) 0%, rgba(6, 16, 15, 0.90) 100%);
-  --agy-j-sb: rgba(5, 13, 11, 0.82);
+/* JP-5: F.R.I.D.A.Y. Quantum Sapphire */
+html[data-agy-jarvis="1"][data-agy-jarvis-style="friday"] {
+  --agy-j-accent: #3b82f6;
+  --agy-j-rgb: 59, 130, 246;
+  --agy-j-sec: #2dd4bf;
+  --agy-j-sec-rgb: 45, 212, 191;
+  --agy-j-hi: #f8fafc;
+  --agy-j-surface: linear-gradient(168deg, rgba(8, 20, 42, 0.77) 0%, rgba(4, 10, 22, 0.84) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 25, 52, 0.85) 0%, rgba(5, 13, 27, 0.90) 100%);
+  --agy-j-sb: rgba(4, 10, 22, 0.81);
   --agy-j-rad: 16px;
-  --agy-j-dot: rgba(16, 185, 129, 0.11);
-}
-
-html[data-agy-jarvis="1"][data-agy-jarvis-style="ultraviolet"] {
-  --agy-j-accent: #a855f7;
-  --agy-j-rgb: 168, 85, 247;
-  --agy-j-sec: #38bdf8;
-  --agy-j-sec-rgb: 56, 189, 248;
-  --agy-j-surface: linear-gradient(168deg, rgba(17, 11, 28, 0.78) 0%, rgba(10, 7, 18, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 14, 36, 0.86) 0%, rgba(12, 9, 22, 0.90) 100%);
-  --agy-j-sb: rgba(9, 6, 16, 0.82);
-  --agy-j-rad: 17px;
-  --agy-j-dot: rgba(168, 85, 247, 0.11);
-}
-
-html[data-agy-jarvis="1"][data-agy-jarvis-style="aurora"] {
-  --agy-j-accent: #2dd4bf;
-  --agy-j-rgb: 45, 212, 191;
-  --agy-j-sec: #818cf8;
-  --agy-j-sec-rgb: 129, 140, 248;
-  --agy-j-surface: linear-gradient(168deg, rgba(9, 19, 26, 0.76) 0%, rgba(6, 12, 20, 0.84) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 34, 0.85) 0%, rgba(8, 15, 24, 0.90) 100%);
-  --agy-j-sb: rgba(6, 12, 19, 0.80);
-  --agy-j-rad: 17px;
   --agy-j-dot: rgba(45, 212, 191, 0.11);
 }
 
-html[data-agy-jarvis="1"][data-agy-jarvis-style="obsidian_gold"] {
-  --agy-j-accent: #f4a261;
-  --agy-j-rgb: 244, 162, 97;
-  --agy-j-sec: #f472b6;
-  --agy-j-sec-rgb: 244, 114, 182;
-  --agy-j-surface: linear-gradient(168deg, rgba(21, 13, 16, 0.78) 0%, rgba(12, 8, 11, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(26, 16, 20, 0.86) 0%, rgba(15, 10, 14, 0.90) 100%);
-  --agy-j-sb: rgba(11, 7, 10, 0.82);
+/* JP-6: Stark Bifrost Prism */
+html[data-agy-jarvis="1"][data-agy-jarvis-style="bifrost"] {
+  --agy-j-accent: #fbbf24;
+  --agy-j-rgb: 251, 191, 36;
+  --agy-j-sec: #38bdf8;
+  --agy-j-sec-rgb: 56, 189, 248;
+  --agy-j-hi: #818cf8;
+  --agy-j-surface: linear-gradient(168deg, rgba(17, 16, 36, 0.78) 0%, rgba(8, 9, 20, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(21, 20, 44, 0.86) 0%, rgba(10, 11, 25, 0.90) 100%);
+  --agy-j-sb: rgba(8, 9, 20, 0.82);
   --agy-j-rad: 16px;
-  --agy-j-dot: rgba(244, 162, 97, 0.11);
+  --agy-j-dot: rgba(251, 191, 36, 0.11);
+}
+
+/* JP-7: Wakanda Kimoyo Holo */
+html[data-agy-jarvis="1"][data-agy-jarvis-style="kimoyo"] {
+  --agy-j-accent: #38bdf8;
+  --agy-j-rgb: 56, 189, 248;
+  --agy-j-sec: #a78bfa;
+  --agy-j-sec-rgb: 167, 139, 250;
+  --agy-j-hi: #f1f5f9;
+  --agy-j-surface: linear-gradient(168deg, rgba(18, 13, 38, 0.78) 0%, rgba(8, 7, 20, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(23, 17, 48, 0.86) 0%, rgba(10, 9, 25, 0.90) 100%);
+  --agy-j-sb: rgba(8, 7, 20, 0.82);
+  --agy-j-rad: 17px;
+  --agy-j-dot: rgba(167, 139, 250, 0.11);
+}
+
+/* JP-8: Orbital Stealth Tungsten */
+html[data-agy-jarvis="1"][data-agy-jarvis-style="tungsten"] {
+  --agy-j-accent: #eab308;
+  --agy-j-rgb: 234, 179, 8;
+  --agy-j-sec: #7dd3fc;
+  --agy-j-sec-rgb: 125, 211, 252;
+  --agy-j-hi: #cbd5e1;
+  --agy-j-surface: linear-gradient(168deg, rgba(17, 20, 26, 0.79) 0%, rgba(8, 10, 14, 0.86) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(21, 25, 32, 0.87) 0%, rgba(10, 12, 17, 0.91) 100%);
+  --agy-j-sb: rgba(8, 9, 13, 0.83);
+  --agy-j-rad: 15px;
+  --agy-j-dot: rgba(203, 213, 225, 0.09);
 }
 
 /* Hide Antigravity's static gray Home watermark when 3D J.A.R.V.I.S. Antigravity hologram is live */
@@ -370,21 +360,60 @@ html[data-agy-jarvis="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-
   font-weight: 600;
   letter-spacing: 0.08em;
 }
-#agy-jarvis-sb-telem .agy-jst-bar {
-  height: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
+/* J11: Micro Arc Telemetry Gauges */
+#agy-jarvis-sb-telem .agy-jst-gauges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 2px;
 }
-#agy-jarvis-sb-telem .agy-jst-bar > i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  transform-origin: left center;
-  transform: scaleX(0.35);
-  background: linear-gradient(90deg, rgba(var(--agy-j-sec-rgb), 0.65), var(--agy-j-accent));
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+#agy-jarvis-sb-telem .agy-jst-g {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px 3px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+#agy-jarvis-sb-telem .agy-jst-g:hover {
+  background: rgba(var(--agy-j-rgb), 0.10);
+  border-color: rgba(var(--agy-j-rgb), 0.34);
+}
+#agy-jarvis-sb-telem .agy-jst-svg {
+  width: 34px;
+  height: 34px;
+  transform: rotate(-90deg);
+}
+#agy-jarvis-sb-telem .agy-jst-trk {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 2.5;
+}
+#agy-jarvis-sb-telem .agy-jst-arc {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#agy-jarvis-sb-telem .agy-jst-g-p1 .agy-jst-arc { stroke: var(--agy-j-accent); }
+#agy-jarvis-sb-telem .agy-jst-g-p2 .agy-jst-arc { stroke: var(--agy-j-sec); }
+#agy-jarvis-sb-telem .agy-jst-g-p3 .agy-jst-arc { stroke: var(--agy-j-hi, #e2e8f0); }
+#agy-jarvis-sb-telem .agy-jst-val {
+  position: absolute;
+  top: 15px;
+  font: 600 8px/1 'SF Mono', ui-monospace, monospace;
+  color: rgba(248, 250, 252, 0.92);
+  letter-spacing: -0.02em;
+}
+#agy-jarvis-sb-telem .agy-jst-lbl {
+  margin-top: 2px;
+  font: 600 8px/1 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.10em;
+  color: rgba(148, 163, 184, 0.85);
 }
 
 /* Titlebar, Silk Toast & Micro-HUD Soft Accent Alignment */

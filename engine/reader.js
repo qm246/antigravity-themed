@@ -1585,11 +1585,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
     const lang = detectCodeLang(pre);
     const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
+    const inOldTurn = Boolean(pre.closest && pre.closest('[data-agy-old-turn="1"]'));
     const isLong = !isRunning && (lineCount >= 22 || pre.scrollHeight > 400);
-    const isUltraLong = !isRunning && lineCount >= 35;
+    // P15: Auto-fold >35 lines in older turns (>4 from bottom) or >=55 lines anywhere + contain layout/paint
+    const isUltraLong = !isRunning && ((inOldTurn && lineCount > 35) || lineCount >= 55);
     const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
     const isSaveWorthy = !isRunning && lineCount >= 6;
     const shellMode = isShellBlock(lang, text);
+    pre.classList.add('agy-code-contained');
 
     let bar = pre.querySelector(':scope > .agy-code-bar');
     if (!bar) {
@@ -1610,6 +1613,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         e.stopPropagation();
         const on = pre.classList.toggle('agy-code-wrap');
         wrapBtn.classList.toggle('active', on);
+        wrapBtn.textContent = on ? 'Wrap ON' : 'Wrap';
       });
       bar.appendChild(wrapBtn);
       pre.appendChild(bar);
@@ -1617,7 +1621,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
     const metaEl = bar.querySelector('.agy-code-meta');
     if (metaEl) {
-      metaEl.textContent = shortLang ? `${shortLang} · ${lineCount}L` : `${lineCount}L`;
+      // N11: Crisp language badge + exact line count
+      metaEl.innerHTML = shortLang
+        ? `<b class="agy-code-lang-tag">${escapeHtml(shortLang)}</b><span>${lineCount} lines</span>`
+        : `<span>${lineCount} lines</span>`;
     }
 
     if (shellMode && !bar.querySelector('.agy-code-shcopy-btn')) {
@@ -1629,13 +1636,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       shBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const curCode = (pre.querySelector('code') || pre).textContent || '';
-        copyText(cleanShellText(curCode)).then(() => {
-          shBtn.textContent = 'Copied ✓';
-          shBtn.classList.add('active');
+        const cleaned = cleanShellText(curCode);
+        const lnCnt = Math.max(1, cleaned.split('\n').length);
+        copyText(cleaned).then(() => {
+          shBtn.textContent = `${lnCnt}L · Copied ✓`;
+          shBtn.classList.add('active', 'agy-code-copied');
           setTimeout(() => {
             shBtn.textContent = '$ Copy';
-            shBtn.classList.remove('active');
-          }, 1200);
+            shBtn.classList.remove('active', 'agy-code-copied');
+          }, 1350);
         });
       });
       const oldCp = bar.querySelector('.agy-code-copy-btn');
@@ -1650,14 +1659,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
       cpBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const curCode = (pre.querySelector('code') || pre).textContent || '';
-        copyText(curCode.replace(/\n$/, '')).then(() => {
-          cpBtn.textContent = 'Copied ✓';
-          cpBtn.classList.add('active');
+        const curCode = ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '');
+        const lnCnt = Math.max(1, curCode.split('\n').length);
+        copyText(curCode).then(() => {
+          cpBtn.textContent = `${lnCnt}L · Copied ✓`;
+          cpBtn.classList.add('active', 'agy-code-copied');
           setTimeout(() => {
             cpBtn.textContent = 'Copy';
-            cpBtn.classList.remove('active');
-          }, 1200);
+            cpBtn.classList.remove('active', 'agy-code-copied');
+          }, 1350);
         });
       });
       const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
@@ -2408,7 +2418,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         window.__AGY_SFX_BUS__ = null;
         window.__AGY_VOICE_CUE_CACHE__ = null;
       }
-    }, 8000);
+    }, 4500);
     return bus;
   }
 
@@ -3086,6 +3096,61 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }, 0);
   }
 
+  // N10: Home Ambient Quick Pill (Normal Mode empty Home only — 1-click Scene / AMB-5 / Focus 25m)
+  const HOME_PILL_ID = 'agy-home-quick-pill';
+  function syncHomeQuickPill(shell, onHome, st) {
+    const existing = document.getElementById(HOME_PILL_ID);
+    const shouldShow = Boolean(shell && onHome && st && !st.focusMode && !st.jarvisMode && st.wpEnabled);
+    if (!shouldShow) {
+      if (existing) existing.remove();
+      return;
+    }
+    const mainBody = shell.querySelector('[data-main-content-body="true"]');
+    if (!mainBody) return;
+    if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
+    let pill = existing;
+    if (!pill || pill.parentElement !== mainBody) {
+      if (pill) pill.remove();
+      pill = document.createElement('div');
+      pill.id = HOME_PILL_ID;
+      pill.innerHTML = `
+        <button type="button" data-hq="scene" title="Đổi sang cảnh video / ảnh nền tiếp theo (⌃⌥N)">🎬 Đổi cảnh</button>
+        <span class="agy-hqp-sep"></span>
+        <button type="button" data-hq="amb" title="Bật/tắt âm thanh nền AMB-5 Starship Cabin">🛸 AMB-5</button>
+        <span class="agy-hqp-sep"></span>
+        <button type="button" data-hq="pomo" title="Bắt đầu / tạm dừng phiên Focus Pomodoro">⏱ Focus 25m</button>
+      `;
+      pill.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-hq]') : null;
+        if (!b) return;
+        e.stopPropagation();
+        const act = b.dataset.hq;
+        if (act === 'scene') {
+          if (typeof cycleNextScene === 'function') cycleNextScene(1, true);
+        } else if (act === 'amb') {
+          const curA = getState().ambientSound || 'off';
+          const nextA = (curA === 'starship' || curA === 'brown') ? 'off' : 'starship';
+          applyTheme({ ambientSound: nextA });
+          if (typeof showQuickToast === 'function') showQuickToast(nextA === 'off' ? '🔇 Đã tắt AMB-5 Starship Cabin' : '🛸 Đã bật AMB-5 Starship Cabin');
+        } else if (act === 'pomo') {
+          togglePomo();
+          setTimeout(() => syncHomeQuickPill(findActiveShell(), true, getState()), 60);
+        }
+      });
+      mainBody.appendChild(pill);
+    }
+    const ambOn = st.ambientSound === 'starship' || st.ambientSound === 'brown';
+    const ambBtn = pill.querySelector('[data-hq="amb"]');
+    if (ambBtn) ambBtn.classList.toggle('is-on', ambOn);
+    const ps = readPomo();
+    const pomoBtn = pill.querySelector('[data-hq="pomo"]');
+    if (pomoBtn) {
+      const runningP = Boolean(ps && ps.active && !ps.paused);
+      pomoBtn.classList.toggle('is-on', runningP);
+      pomoBtn.textContent = (ps && ps.active) ? `⏱ ${fmtMMSS(ps.remSec)}` : '⏱ Focus 25m';
+    }
+  }
+
   function syncPromptPill(shell, enabled) {
     const old = document.getElementById(PROMPT_PILL_ID);
     if (!enabled || !shell) {
@@ -3326,6 +3391,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     const onHomeNow = !hasChat && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
     syncHomeParallax(onHomeNow, st);
+    syncHomeQuickPill(shell, onHomeNow, st);
     if (document.documentElement && document.documentElement.dataset.agyRedact === '1') {
       applyRedactions(shell);
     }
@@ -3383,6 +3449,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     removeMicroHud();
     removeComposerPet();
     syncPromptPill(null, false);
+    syncHomeQuickPill(null, false, null);
     removePinBar();
     window.__AGY_INSPECT_INST__ = null;
     if (window.__AGY_TOOLS_INST__ && typeof window.__AGY_TOOLS_INST__.closeAll === 'function') {

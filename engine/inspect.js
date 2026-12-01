@@ -22,6 +22,19 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
   const FINDER_ID = 'agy-chat-finder';
   const LB_ID = 'agy-img-lightbox';
 
+  // P16: Auto-release lazy inspect factory 8s after all overlays close so V8 GC reclaims RAM
+  function scheduleInspectGc() {
+    if (window.__AGY_INSPECT_GC_T__) clearTimeout(window.__AGY_INSPECT_GC_T__);
+    window.__AGY_INSPECT_GC_T__ = setTimeout(() => {
+      window.__AGY_INSPECT_GC_T__ = 0;
+      if (document.getElementById(WIDE_ID) || document.getElementById(FINDER_ID) || document.getElementById(LB_ID)) return;
+      window.__AGY_INSPECT_INST__ = null;
+      if (window.__AGY_INTERNAL__ && typeof window.__AGY_INTERNAL__.releaseOneShotModule === 'function') {
+        window.__AGY_INTERNAL__.releaseOneShotModule('inspect');
+      }
+    }, 8000);
+  }
+
   function openWideInspector(kind, sourceEl, metaLabel) {
     const prev = document.getElementById(WIDE_ID);
     if (prev) prev.remove();
@@ -103,6 +116,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       try { wideAc.abort(); } catch (e) {}
       if (window.__AGY_WIDE_CLOSE__ === close) window.__AGY_WIDE_CLOSE__ = null;
       wrap.remove();
+      scheduleInspectGc();
     };
     window.__AGY_WIDE_CLOSE__ = close;
     acts.appendChild(mkBtn('ESC ✕', close));
@@ -155,7 +169,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     let sel = 0;
     let hasJumped = false;
 
-    const close = () => box.remove();
+    const close = () => { box.remove(); scheduleInspectGc(); };
     const findBestBlock = (container, qLow) => {
       const blocks = container.querySelectorAll('pre, table, h1, h2, h3, li, p, blockquote');
       for (const b of blocks) {
@@ -397,6 +411,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       try { lbAc.abort(); } catch (e) {}
       if (window.__AGY_LB_CLOSE__ === close) window.__AGY_LB_CLOSE__ = null;
       lb.remove();
+      scheduleInspectGc();
     };
     window.__AGY_LB_CLOSE__ = close;
     window.addEventListener('keydown', (e) => {

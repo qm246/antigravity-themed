@@ -6,11 +6,45 @@
   const DEFAULT_THEME_KEY = THEME_KEYS[0] || 'Default';
   const $id = (id) => document.getElementById(id);
 
+  // P13: Full BUILD_VER cache bust + zero-leak stale closure & stylesheet purge on hot-reload
   if (window.__AGY_MOD_VER__ !== BUILD_VER) {
     window.__AGY_MOD_VER__ = BUILD_VER;
+    if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
+      try { window.__AGY_JARVIS_CLEANUP__(true); } catch (e) {}
+    }
     window.__AGY_LOADED_MODS__ = {};
     window.__AGY_READER_SYNC__ = null;
     window.__AGY_READER_LOADING__ = false;
+    window.__AGY_JARVIS_SYNC__ = null;
+    window.__AGY_JARVIS_LOADING__ = false;
+    window.__AGY_JARVIS_FAST_UPDATE__ = null;
+    window.__AGY_STUDIO_INST__ = null;
+    window.__AGY_INSPECT_INST__ = null;
+    window.__AGY_TOOLS_INST__ = null;
+    window.__AGY_AMBIENT_INST__ = null;
+    ['READER', 'JARVIS', 'STUDIO', 'PALETTE', 'BOOT', 'REVEAL', 'TOOLS', 'AMBIENT', 'INSPECT'].forEach((k) => {
+      try { delete window[`__AGY_LAZY_${k}__`]; } catch (e) {}
+    });
+    ['agy-reader-styles', 'agy-jarvis-styles', 'agy-studio-styles'].forEach((id) => {
+      const staleCss = $id(id);
+      if (staleCss) staleCss.remove();
+    });
+  }
+
+  // J10: Curated 6 Tri-Color Stark Signature Palettes (all legacy single-color keys cleanly normalized)
+  const JARVIS_VALID_SKINS = ['malibu', 'mark85', 'friday', 'bifrost', 'kimoyo', 'tungsten'];
+  const JARVIS_LEGACY_MAP = {
+    mark7: 'bifrost',
+    crimson: 'bifrost',
+    emerald: 'friday',
+    ultraviolet: 'kimoyo',
+    aurora: 'friday',
+    obsidian_gold: 'tungsten'
+  };
+  function normalizeJarvisStyle(raw) {
+    const k = String(raw || '').trim().toLowerCase();
+    if (JARVIS_VALID_SKINS.includes(k)) return k;
+    return JARVIS_LEGACY_MAP[k] || 'malibu';
   }
 
   function loadLazyModule(name) {
@@ -720,11 +754,12 @@
       customCss: String(ls('custom_css') ?? init.customCss ?? '').slice(0, 16384),
       bootOperator: String(ls('boot_operator') ?? init.bootOperator ?? 'MINH').trim().slice(0, 20) || 'MINH',
       msgSpacing: ['compact', 'normal', 'relaxed'].includes(rawSp) ? rawSp : 'normal',
-      ambientSound: ['off', 'rain', 'brown', 'wind'].includes(ls('ambient_sound') || init.ambientSound) ? (ls('ambient_sound') || init.ambientSound) : 'off',
+      ambientSound: ['off', 'starship', 'rain', 'brown', 'wind'].includes(ls('ambient_sound') || init.ambientSound) ? (ls('ambient_sound') || init.ambientSound) : 'off',
       pomoPreset: ['25/5', '50/10', '15/3'].includes(ls('pomo_preset') || init.pomoPreset) ? (ls('pomo_preset') || init.pomoPreset) : '25/5',
       sceneRotate: ['off', 'daynight', '15m', '30m', 'session'].includes(ls('scene_rotate') || init.sceneRotate) ? (ls('scene_rotate') || init.sceneRotate) : 'off',
-      jarvisStyle: ['mark7', 'malibu', 'mark85', 'crimson'].includes(ls('jarvis_style') || init.jarvisStyle) ? (ls('jarvis_style') || init.jarvisStyle) : 'mark7',
-      jarvisCore: ['sphere', 'reactor'].includes(ls('jarvis_core') || init.jarvisCore) ? (ls('jarvis_core') || init.jarvisCore) : 'sphere'
+      jarvisStyle: normalizeJarvisStyle(ls('jarvis_style') || init.jarvisStyle),
+      jarvisCore: ['sphere', 'reactor'].includes(ls('jarvis_core') || init.jarvisCore) ? (ls('jarvis_core') || init.jarvisCore) : 'sphere',
+      jarvisEnergy: ['calm', 'normal', 'overdrive'].includes(ls('jarvis_energy') || init.jarvisEnergy) ? (ls('jarvis_energy') || init.jarvisEnergy) : 'normal'
     };
     for (let i = 0; i < BOOL_SPECS.length; i++) {
       const [f, k, d] = BOOL_SPECS[i];
@@ -880,23 +915,20 @@
     const st = getState();
     const layer = $id('agy-live-bg-layer');
     const mediaWrap = $id('agy-live-media-wrap');
-    const canvas = $id('agy-sketch-reveal-canvas');
     const videoEl = $id('agy-live-bg-video');
-    if (!layer || !mediaWrap || !canvas) return;
+    if (!layer || !mediaWrap) return;
 
     const isVideoMode = st.wpMode === 'video';
-    if (!st.wpEnabled || st.focusMode) {
-      canvas.width = 0;
-      canvas.height = 0;
-      canvas.style.display = 'none';
-      layer.classList.add('agy-bg-hidden');
+    if (!st.wpEnabled || st.focusMode || (st.jarvisMode && st.jarvisBackdrop)) {
+      const oldRc = $id('agy-sketch-reveal-canvas');
+      if (oldRc) oldRc.remove();
+      if (!st.wpEnabled || st.focusMode) layer.classList.add('agy-bg-hidden');
       return;
     }
 
     if (instant || !st.sketchReveal) {
-      canvas.width = 0;
-      canvas.height = 0;
-      canvas.style.display = 'none';
+      const oldRc = $id('agy-sketch-reveal-canvas');
+      if (oldRc) oldRc.remove();
       mediaWrap.style.webkitMaskImage = 'none';
       mediaWrap.style.maskImage = 'none';
       layer.style.background = 'transparent';
@@ -909,6 +941,16 @@
         layer.classList.add('agy-bg-hidden');
       }
       return;
+    }
+
+    // P16: Create sketch reveal canvas lazily only when reveal actually runs (0 idle compositor layers!)
+    if (!$id('agy-sketch-reveal-canvas')) {
+      const rc = document.createElement('canvas');
+      rc.id = 'agy-sketch-reveal-canvas';
+      rc.width = 0;
+      rc.height = 0;
+      rc.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none;';
+      layer.appendChild(rc);
     }
 
     loadLazyModule('reveal')
@@ -1021,10 +1063,9 @@
     cleanupOutgoingVideo();
     const xf = $id('agy-video-xfade');
     if (xf) {
-      xf.style.opacity = '0';
-      xf.style.backgroundImage = '';
       xf.width = 0;
       xf.height = 0;
+      xf.remove();
     }
     if (!videoEl) return;
     videoEl.pause();
@@ -1049,7 +1090,25 @@
     }
     if (!st.wpEnabled || st.focusMode) {
       releaseVideoDecoder($id('agy-live-bg-video'));
+      const idleRc = $id('agy-sketch-reveal-canvas');
+      if (idleRc) idleRc.remove();
       if (layer) layer.classList.add('agy-bg-hidden');
+      return;
+    }
+
+    // P16: Release 4K hardware VideoToolbox decoder + image bitmap RAM while J.A.R.V.I.S. 3D WebGL2 backdrop is active!
+    if (st.jarvisMode && st.jarvisBackdrop) {
+      releaseVideoDecoder($id('agy-live-bg-video'));
+      const idleImg = $id('agy-live-bg-img');
+      if (idleImg && (idleImg.getAttribute('src') || idleImg.style.display !== 'none')) {
+        idleImg.removeAttribute('src');
+        idleImg.style.display = 'none';
+      }
+      const idleRc = $id('agy-sketch-reveal-canvas');
+      if (idleRc) idleRc.remove();
+      const mw = $id('agy-live-media-wrap');
+      if (mw) mw.style.display = 'none';
+      if (layer) layer.classList.remove('agy-bg-hidden');
       return;
     }
 
@@ -1060,31 +1119,33 @@
       layer.innerHTML = `
         <div id="agy-live-media-wrap" style="position:absolute;inset:0;overflow:hidden;">
           <video id="agy-live-bg-video" muted loop playsinline preload="metadata" disablepictureinpicture disableremoteplayback style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
-          <canvas id="agy-video-xfade" width="0" height="0" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;transition:opacity 0.42s ease;"></canvas>
           <img id="agy-live-bg-img" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;" />
           <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease,background 0.28s ease;"></div>
         </div>
-        <canvas id="agy-sketch-reveal-canvas" width="0" height="0" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none;"></canvas>
       `;
       shell.insertBefore(layer, shell.firstChild);
     }
-    if (!$id('agy-sketch-reveal-canvas')) {
-      const rc = document.createElement('canvas');
-      rc.id = 'agy-sketch-reveal-canvas';
-      rc.width = 0;
-      rc.height = 0;
-      rc.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;display:none;';
-      layer.appendChild(rc);
-    }
 
     const xfIdle = $id('agy-video-xfade');
-    if (xfIdle && xfIdle.style.opacity === '0' && (xfIdle.width || xfIdle.height || xfIdle.style.backgroundImage)) {
+    if (xfIdle && xfIdle.style.opacity === '0' && !xfIdle.dataset.agyXfActive) {
       xfIdle.width = 0;
       xfIdle.height = 0;
-      xfIdle.style.backgroundImage = '';
+      xfIdle.remove();
     }
 
-    const mediaWrap = $id('agy-live-media-wrap');
+    let mediaWrap = $id('agy-live-media-wrap');
+    if (!mediaWrap) {
+      mediaWrap = document.createElement('div');
+      mediaWrap.id = 'agy-live-media-wrap';
+      mediaWrap.style.cssText = 'position:absolute;inset:0;overflow:hidden;';
+      mediaWrap.innerHTML = `
+        <video id="agy-live-bg-video" muted loop playsinline preload="metadata" disablepictureinpicture disableremoteplayback style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
+        <img id="agy-live-bg-img" alt="" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;" />
+        <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease,background 0.28s ease;"></div>
+      `;
+      layer.appendChild(mediaWrap);
+    }
+    mediaWrap.style.display = '';
     let videoEl = $id('agy-live-bg-video');
     const imgEl = $id('agy-live-bg-img');
     const scrimEl = $id('agy-live-scrim');
@@ -1281,7 +1342,7 @@
           window.__AGY_XFADE_TIMER__ = setTimeout(() => {
             xf.width = 0;
             xf.height = 0;
-            xf.style.backgroundImage = '';
+            xf.remove();
             window.__AGY_XFADE_TIMER__ = 0;
           }, 380);
         };
@@ -1697,7 +1758,7 @@
         window.__AGY_J_STYLE_RAF__ = requestAnimationFrame(() => {
           window.__AGY_J_STYLE_RAF__ = 0;
           if (document.documentElement) {
-            const nextStyle = st.jarvisStyle || 'mark7';
+            const nextStyle = normalizeJarvisStyle(st.jarvisStyle);
             if (document.documentElement.dataset.agyJarvisStyle !== nextStyle) {
               document.documentElement.dataset.agyJarvisStyle = nextStyle;
             }
@@ -1899,7 +1960,7 @@
     setFlag('agyUav', effectiveUserAvatar ? '1' : '');
     setFlag('agyAav', effectiveAgentAvatar ? '1' : '');
     setFlag('agyJarvis', st.jarvisMode ? '1' : '');
-    setFlag('agyJarvisStyle', st.jarvisMode ? (st.jarvisStyle || 'mark7') : '');
+    setFlag('agyJarvisStyle', st.jarvisMode ? normalizeJarvisStyle(st.jarvisStyle) : '');
     syncIdleAttr(st);
 
     const rootStyle = rootEl && rootEl.style;
@@ -2818,7 +2879,7 @@
     syncEmptyGreeting, cycleNextScene, syncLiveMediaAccent,
     mountBootSequence, triggerSketchBloomReveal,
     openCustomThemeModal, openQuickPalette,
-    loadLazyModule, setBootBgPaused, releaseOneShotModule
+    loadLazyModule, setBootBgPaused, releaseOneShotModule, normalizeJarvisStyle
   };
 
   invalidateStateCache();

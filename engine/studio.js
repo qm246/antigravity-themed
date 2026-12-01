@@ -905,21 +905,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 </select>
               </div>
             </div>
-            <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
+            <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;">
               ${[
-                ['mark7', 'MK-VII Amber', '#f59e0b', 'Vàng hổ phách Stark'],
-                ['malibu', 'Malibu Cyan', '#22d3ee', 'Xanh băng Hologram'],
-                ['mark85', 'MK-85 Stealth', '#38bdf8', 'Bạch kim tối giản'],
-                ['crimson', 'Battle Red', '#f43f5e', 'Đỏ ruby Red Team'],
-                ['emerald', 'Emerald Matrix', '#10b981', 'Ngọc lục bảo Cyber'],
-                ['ultraviolet', 'Aether Violet', '#a855f7', 'Tím lăng kính sâu'],
-                ['aurora', 'Aurora Frost', '#2dd4bf', 'Cực quang Bắc Âu'],
-                ['obsidian_gold', 'Rose Gold Luxe', '#f4a261', 'Vàng hồng ấm dịu']
-              ].map(([id, lbl, col, sub]) => {
+                ['malibu', 'JP-2 Malibu Arc', '#22d3ee', '#fbbf24', '#e0f7ff', 'Palladium trắng băng · Cyan · Vàng'],
+                ['mark85', 'JP-3 MK-85 Nano', '#60a5fa', '#f59e0b', '#e2e8f0', 'Titan bạch kim · Sapphire · Đồng'],
+                ['friday', 'JP-5 F.R.I.D.A.Y.', '#3b82f6', '#2dd4bf', '#f8fafc', 'Cobalt lượng tử · Ngọc băng · Bạc'],
+                ['bifrost', 'JP-6 Stark Bifrost', '#fbbf24', '#38bdf8', '#818cf8', 'Vàng nắng · Holo lam · Tím chàm'],
+                ['kimoyo', 'JP-7 Kimoyo Holo', '#38bdf8', '#a78bfa', '#f1f5f9', 'Điện lam · Vibranium · Bạc trắng'],
+                ['tungsten', 'JP-8 Tungsten Ops', '#eab308', '#7dd3fc', '#cbd5e1', 'Champagne trầm · Thép xanh · Đêm']
+              ].map(([id, lbl, c1, c2, c3, sub]) => {
                 const active = st.jarvisStyle === id;
                 return `
-                  <button type="button" class="agy-jarvis-skin-btn" data-jskin="${id}" style="padding: 7px 9px; border-radius: 9px; text-align: left; cursor: pointer; background: ${active ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.34)'}; border: 1px solid ${active ? col : 'rgba(255,255,255,0.12)'}; display: flex; flex-direction: column; gap: 2px;">
-                    <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: #f8fafc;"><i style="width: 7px; height: 7px; border-radius: 50%; background: ${col}; display: inline-block;"></i>${lbl}</span>
+                  <button type="button" class="agy-jarvis-skin-btn" data-jskin="${id}" style="padding: 8px 10px; border-radius: 10px; text-align: left; cursor: pointer; background: ${active ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.34)'}; border: 1px solid ${active ? c1 : 'rgba(255,255,255,0.12)'}; display: flex; flex-direction: column; gap: 3px;">
+                    <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 600; color: #f8fafc;">
+                      <span>${lbl}</span>
+                      <span style="display: inline-flex; gap: 3px;"><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c1}; display: inline-block;"></i><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c2}; display: inline-block;"></i><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c3}; display: inline-block;"></i></span>
+                    </span>
                     <span style="font-size: 10px; color: #94a3b8;">${sub}</span>
                   </button>
                 `;
@@ -1673,7 +1674,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     if (jarvisEnergySel) {
       jarvisEnergySel.addEventListener('change', (e) => {
         const em = (e.target.value === 'calm' || e.target.value === 'overdrive') ? e.target.value : 'normal';
-        applyTheme({ jarvisMode: true, jarvisEnergy: em });
+        applyTheme(getState().jarvisMode ? { jarvisEnergy: em } : { jarvisMode: true, jarvisEnergy: em });
         if (showQuickToast) {
           const m = { calm: '🌙 JW-4C Energy: Calm (Dịu nhẹ)', normal: '◈ JW-4C Energy: Normal', overdrive: '⚡ JW-4C Energy: Overdrive' };
           showQuickToast(m[em]);
@@ -1683,9 +1684,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     container.querySelectorAll('.agy-jarvis-skin-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const skin = btn.dataset.jskin || 'mark7';
-        applyTheme({ jarvisMode: true, jarvisStyle: skin }, { crossfade: true });
-        if (showQuickToast) showQuickToast(`◈ Đã kích hoạt J.A.R.V.I.S. Skin: ${skin.toUpperCase()}`);
+        const skin = btn.dataset.jskin || 'malibu';
+        const alreadyOn = Boolean(getState().jarvisMode);
+        applyTheme(alreadyOn ? { jarvisStyle: skin } : { jarvisMode: true, jarvisStyle: skin }, { crossfade: !alreadyOn });
+        if (showQuickToast) showQuickToast(`◈ J.A.R.V.I.S. Tri-Color: ${skin.toUpperCase()}`);
         renderThemePanels(container);
       });
     });
