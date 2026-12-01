@@ -2347,6 +2347,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="zen" aria-label="Toggle Zen Reader">◎</button>
         <button type="button" data-hud="jarvis" aria-label="Toggle J.A.R.V.I.S. HUD Mode">◈</button>
+        <button type="button" data-hud="keys" title="Bảng tra cứu phím tắt nhanh (⌃⌥/)" aria-label="Keyboard Shortcuts">⌨</button>
         <button type="button" data-hud="dock" title="Mở nhanh Custom Theme Studio (Dock phải)" aria-label="Open Docked Studio">◨</button>
         <i class="agy-hud-bar"></i>
       `;
@@ -2379,6 +2380,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           applyTheme({ jarvisMode: next }, { crossfade: true });
           if (typeof showQuickToast === 'function') showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
           updateMicroHud();
+        } else if (act === 'keys' && typeof window.__AGY_OPEN_SHORTCUTS__ === 'function') {
+          window.__AGY_OPEN_SHORTCUTS__();
         } else if (act === 'dock' && typeof openCustomThemeModal === 'function') {
           window.__AGY_STUDIO_DOCKED__ = true;
           openCustomThemeModal();
@@ -3112,12 +3115,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           <span class="agy-nst-lbl">${lbl}</span>
         </div>`;
       el.innerHTML = `
-        <div class="agy-nst-row">
+        <div class="agy-nst-row" title="Click đúp để thu gọn / mở rộng thẻ Telemetry">
           <span class="agy-nst-title">OBSIDIAN</span>
           <span data-nt="ram">--/32G</span>
           <span class="agy-nst-right">
             <span>NORMAL</span>
-            <button type="button" class="agy-nst-gear" data-nset="1" title="Antigravity Settings (Chuột phải: Mở Theme Studio)" aria-label="Antigravity Settings">⚙</button>
+            <button type="button" class="agy-nst-gear" data-nstudio="1" title="Custom Theme Studio (✦)" aria-label="Custom Theme Studio">✦</button>
+            <button type="button" class="agy-nst-gear" data-nset="1" title="Antigravity Settings (⚙)" aria-label="Antigravity Settings">⚙</button>
           </span>
         </div>
         <div class="agy-nst-gauges">
@@ -3126,7 +3130,30 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           ${mkG('mode', 'agy-nst-p3', 'MODE', '4K', 'Bấm chuyển sang J.A.R.V.I.S. Mode (⌃⌥J)')}
         </div>
       `;
+      try {
+        if (localStorage.getItem('agy_telem_compact_v1') === '1') el.dataset.compact = '1';
+      } catch (e) {}
+      el.addEventListener('dblclick', (e) => {
+        if (!e.target || !e.target.closest || !e.target.closest('.agy-nst-row')) return;
+        if (e.target.closest('button')) return;
+        e.stopPropagation();
+        const nextC = el.dataset.compact === '1' ? '0' : '1';
+        if (nextC === '1') el.dataset.compact = '1';
+        else delete el.dataset.compact;
+        try { localStorage.setItem('agy_telem_compact_v1', nextC); } catch (err) {}
+        playStageSfx('skin');
+        if (typeof showQuickToast === 'function') {
+          showQuickToast(nextC === '1' ? '⊟ Obsidian Dock: Chế độ Thu gọn' : '⊞ Obsidian Dock: Đầy đủ 3 đồng hồ');
+        }
+      });
       el.addEventListener('click', (e) => {
+        const stu = e.target && e.target.closest ? e.target.closest('[data-nstudio]') : null;
+        if (stu) {
+          e.stopPropagation();
+          playStageSfx('skin');
+          if (typeof openCustomThemeModal === 'function') openCustomThemeModal();
+          return;
+        }
         const gear = e.target && e.target.closest ? e.target.closest('[data-nset]') : null;
         if (gear) {
           e.stopPropagation();

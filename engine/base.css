@@ -485,12 +485,48 @@ html[data-agy-aav="1"] .agy-shell [data-testid="agent-response"]::before {
 #agy-custom-theme-sidebar-btn:hover { opacity: 1 !important; }
 #agy-custom-theme-sidebar-btn:hover svg { color: var(--agy-primary) !important; }
 
-/* Settings Modal & Studio Dialog */
+/* V8: Subtle Chat Sticky Header Hairline (0 live blur, browser-hole safe) */
+html[data-agy-wp="1"] body:not([data-has-browser-hole="true"]) .agy-shell [data-main-content-header]:not([data-has-browser-hole="true"]) {
+  border-bottom: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14) !important;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03) !important;
+}
+
+/* V9: Settings Modal & Studio Dialog Dual-Mode Obsidian Glass Polish (0 live blur) */
 .settings-modal-container {
-  background: var(--agy-modal-bg) !important;
-  border: 1px solid var(--agy-border) !important;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), 0 0 24px var(--agy-main-glow) !important;
+  position: relative !important;
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.97), rgba(6, 9, 16, 0.99)) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 68px rgba(0, 0, 0, 0.82), 0 0 28px var(--agy-main-glow) !important;
   backdrop-filter: none !important;
+}
+.settings-modal-container::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.65), transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+.settings-modal-container :is(div, section, nav, main)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.settings-modal-container :is(div, section, nav, main)::-webkit-scrollbar-track {
+  background: transparent;
+}
+.settings-modal-container :is(div, section, nav, main)::-webkit-scrollbar-thumb {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26);
+  border-radius: 999px;
+}
+.settings-modal-container :is(div, section, nav, main)::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.52);
+}
+.settings-modal-container :is(button, input, select):focus-visible {
+  outline: 1.5px solid var(--agy-primary) !important;
+  outline-offset: 2px !important;
 }
 #agy-custom-theme-modal-dialog {
   background: var(--agy-modal-bg) !important;
@@ -562,8 +598,9 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
   outline-offset: 2px !important;
 }
 
-/* V5: Fold native Antigravity Settings row when Telemetry Dock owns the gear trigger (0 :has(), React-safe) */
-html[data-agy-telem-dock="1"] .agy-shell .bg-sidebar [data-agy-docked-settings="1"] {
+/* V5 & V6: Fold native Settings + Custom Theme sidebar rows when Telemetry Dock owns [✦][⚙] (0 :has(), React-safe) */
+html[data-agy-telem-dock="1"] .agy-shell .bg-sidebar [data-agy-docked-settings="1"],
+html[data-agy-telem-dock="1"] #agy-custom-theme-sidebar-btn {
   display: none !important;
 }
 

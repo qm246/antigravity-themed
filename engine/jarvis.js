@@ -1554,12 +1554,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           <span class="agy-jst-lbl">${lbl}</span>
         </div>`;
       el.innerHTML = `
-        <div class="agy-jst-row">
+        <div class="agy-jst-row" title="Click đúp để thu gọn / mở rộng thẻ Telemetry">
           <span class="agy-jst-accent">J.A.R.V.I.S.</span>
           <span data-jt="ram">--/32G</span>
           <span class="agy-jst-right">
             <span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2' : '4K VID'}</span>
-            <button type="button" class="agy-jst-gear" data-jset="1" title="Antigravity Settings (Chuột phải: Mở Theme Studio)" aria-label="Antigravity Settings">⚙</button>
+            <button type="button" class="agy-jst-gear" data-jstudio="1" title="Custom Theme Studio (✦)" aria-label="Custom Theme Studio">✦</button>
+            <button type="button" class="agy-jst-gear" data-jset="1" title="Antigravity Settings (⚙)" aria-label="Antigravity Settings">⚙</button>
           </span>
         </div>
         <div class="agy-jst-gauges">
@@ -1568,6 +1569,22 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           ${mkGauge('core', 'agy-jst-g-p3', 'CORE', 'NORM', 'Bấm để đổi Energy Mode (Calm / Normal / Overdrive)')}
         </div>
       `;
+      try {
+        if (localStorage.getItem('agy_telem_compact_v1') === '1') el.dataset.compact = '1';
+      } catch (e) {}
+      el.addEventListener('dblclick', (e) => {
+        if (!e.target || !e.target.closest || !e.target.closest('.agy-jst-row')) return;
+        if (e.target.closest('button')) return;
+        e.stopPropagation();
+        const nextC = el.dataset.compact === '1' ? '0' : '1';
+        if (nextC === '1') el.dataset.compact = '1';
+        else delete el.dataset.compact;
+        try { localStorage.setItem('agy_telem_compact_v1', nextC); } catch (err) {}
+        playFuiSfx('skin');
+        if (typeof showQuickToast === 'function') {
+          showQuickToast(nextC === '1' ? '⊟ J.A.R.V.I.S. Dock: Chế độ Thu gọn' : '⊞ J.A.R.V.I.S. Dock: Đầy đủ 3 đồng hồ');
+        }
+      });
       el.addEventListener('contextmenu', (e) => {
         const gear = e.target && e.target.closest ? e.target.closest('[data-jset]') : null;
         if (gear) {
@@ -1592,6 +1609,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         });
       });
       el.addEventListener('click', (e) => {
+        const stu = e.target && e.target.closest ? e.target.closest('[data-jstudio]') : null;
+        if (stu) {
+          e.stopPropagation();
+          playFuiSfx('skin');
+          if (typeof ctx.openCustomThemeModal === 'function') ctx.openCustomThemeModal();
+          return;
+        }
         const gear = e.target && e.target.closest ? e.target.closest('[data-jset]') : null;
         if (gear) {
           e.stopPropagation();
