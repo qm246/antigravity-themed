@@ -11,14 +11,15 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="malibu"] {
   --agy-j-sec-rgb: 229, 185, 92;
   --agy-j-hi: #9de7f4;
   --agy-j-hi-rgb: 157, 231, 244;
-  --agy-j-surface: linear-gradient(168deg, rgba(10, 20, 34, 0.82) 0%, rgba(5, 10, 20, 0.89) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 40, 0.88) 0%, rgba(6, 12, 23, 0.93) 100%);
-  --agy-j-sb: rgba(6, 12, 22, 0.85);
+  --agy-j-surface: linear-gradient(168deg, rgba(10, 20, 34, var(--agy-card-a1, 0.37)) 0%, rgba(5, 10, 20, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 40, var(--agy-comp-a1, 0.46)) 0%, rgba(6, 12, 23, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(6, 12, 22, 0.38);
   --agy-j-rad: 16px;
   --agy-j-dot: rgba(56, 210, 232, 0.085);
   --agy-primary: var(--agy-j-accent) !important;
   --agy-accent-rgb: var(--agy-j-rgb) !important;
   --agy-react-rgb: var(--agy-j-rgb) !important;
+  --agy-sb-outer-bg: var(--agy-j-sb) !important;
 }
 
 /* JP-3: Mark LXXXV Nano Titanium */
@@ -29,9 +30,9 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="mark85"] {
   --agy-j-sec-rgb: 227, 163, 82;
   --agy-j-hi: #b8d8f8;
   --agy-j-hi-rgb: 184, 216, 248;
-  --agy-j-surface: linear-gradient(168deg, rgba(13, 21, 36, 0.82) 0%, rgba(7, 11, 21, 0.89) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(16, 25, 42, 0.88) 0%, rgba(8, 13, 25, 0.93) 100%);
-  --agy-j-sb: rgba(7, 12, 22, 0.85);
+  --agy-j-surface: linear-gradient(168deg, rgba(13, 21, 36, var(--agy-card-a1, 0.37)) 0%, rgba(7, 11, 21, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(16, 25, 42, var(--agy-comp-a1, 0.46)) 0%, rgba(8, 13, 25, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(7, 12, 22, 0.38);
   --agy-j-rad: 17px;
   --agy-j-dot: rgba(92, 160, 235, 0.085);
 }
@@ -44,9 +45,9 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="friday"] {
   --agy-j-sec-rgb: 56, 203, 184;
   --agy-j-hi: #a5e4f5;
   --agy-j-hi-rgb: 165, 228, 245;
-  --agy-j-surface: linear-gradient(168deg, rgba(10, 20, 38, 0.82) 0%, rgba(5, 10, 22, 0.89) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 44, 0.88) 0%, rgba(6, 12, 26, 0.93) 100%);
-  --agy-j-sb: rgba(6, 11, 22, 0.85);
+  --agy-j-surface: linear-gradient(168deg, rgba(10, 20, 38, var(--agy-card-a1, 0.37)) 0%, rgba(5, 10, 22, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 44, var(--agy-comp-a1, 0.46)) 0%, rgba(6, 12, 26, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(6, 11, 22, 0.38);
   --agy-j-rad: 16px;
   --agy-j-dot: rgba(56, 203, 184, 0.085);
 }
@@ -59,9 +60,9 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="bifrost"] {
   --agy-j-sec-rgb: 75, 184, 229;
   --agy-j-hi: #a294ed;
   --agy-j-hi-rgb: 162, 148, 237;
-  --agy-j-surface: linear-gradient(168deg, rgba(18, 17, 36, 0.82) 0%, rgba(8, 9, 20, 0.89) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 20, 44, 0.88) 0%, rgba(10, 11, 24, 0.93) 100%);
-  --agy-j-sb: rgba(9, 10, 21, 0.85);
+  --agy-j-surface: linear-gradient(168deg, rgba(18, 17, 36, var(--agy-card-a1, 0.37)) 0%, rgba(8, 9, 20, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 20, 44, var(--agy-comp-a1, 0.46)) 0%, rgba(10, 11, 24, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(9, 10, 21, 0.38);
   --agy-j-rad: 16px;
   --agy-j-dot: rgba(229, 184, 85, 0.085);
 }
@@ -74,9 +75,9 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="kimoyo"] {
   --agy-j-sec-rgb: 168, 132, 232;
   --agy-j-hi: #d8c2f8;
   --agy-j-hi-rgb: 216, 194, 248;
-  --agy-j-surface: linear-gradient(168deg, rgba(20, 15, 38, 0.82) 0%, rgba(9, 8, 22, 0.89) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(24, 18, 46, 0.88) 0%, rgba(11, 9, 26, 0.93) 100%);
-  --agy-j-sb: rgba(10, 8, 22, 0.85);
+  --agy-j-surface: linear-gradient(168deg, rgba(20, 15, 38, var(--agy-card-a1, 0.37)) 0%, rgba(9, 8, 22, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(24, 18, 46, var(--agy-comp-a1, 0.46)) 0%, rgba(11, 9, 26, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(10, 8, 22, 0.38);
   --agy-j-rad: 17px;
   --agy-j-dot: rgba(168, 132, 232, 0.085);
 }
@@ -89,9 +90,9 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="tungsten"] {
   --agy-j-sec-rgb: 96, 180, 221;
   --agy-j-hi: #f1dc9b;
   --agy-j-hi-rgb: 241, 220, 155;
-  --agy-j-surface: linear-gradient(168deg, rgba(18, 20, 28, 0.83) 0%, rgba(9, 11, 16, 0.90) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 25, 35, 0.89) 0%, rgba(11, 13, 20, 0.93) 100%);
-  --agy-j-sb: rgba(9, 11, 16, 0.86);
+  --agy-j-surface: linear-gradient(168deg, rgba(18, 20, 28, var(--agy-card-a1, 0.37)) 0%, rgba(9, 11, 16, var(--agy-card-a2, 0.46)) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 25, 35, var(--agy-comp-a1, 0.46)) 0%, rgba(11, 13, 20, var(--agy-comp-a2, 0.56)) 100%);
+  --agy-j-sb: rgba(9, 11, 16, 0.38);
   --agy-j-rad: 15px;
   --agy-j-dot: rgba(223, 181, 88, 0.075);
 }
@@ -124,10 +125,10 @@ html[data-agy-jarvis="1"] #agy-jarvis-backdrop-canvas.agy-j-bg-on {
 }
 
 /* 280ms Soft Holographic Frame Lock-On */
-@keyframes agyArmorTL { 0% { opacity: 0; transform: translate(16px, 12px) scale(1.16); } 100% { opacity: 0.18; transform: translate(0, 0) scale(1); } }
-@keyframes agyArmorTR { 0% { opacity: 0; transform: translate(-16px, 12px) scale(1.16); } 100% { opacity: 0.18; transform: translate(0, 0) scale(1); } }
-@keyframes agyArmorBL { 0% { opacity: 0; transform: translate(16px, -12px) scale(1.16); } 100% { opacity: 0.18; transform: translate(0, 0) scale(1); } }
-@keyframes agyArmorBR { 0% { opacity: 0; transform: translate(-16px, -12px) scale(1.16); } 100% { opacity: 0.18; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorTL { 0% { opacity: 0; transform: translate(16px, 12px) scale(1.16); } 100% { opacity: 0.30; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorTR { 0% { opacity: 0; transform: translate(-16px, 12px) scale(1.16); } 100% { opacity: 0.30; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorBL { 0% { opacity: 0; transform: translate(16px, -12px) scale(1.16); } 100% { opacity: 0.30; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorBR { 0% { opacity: 0; transform: translate(-16px, -12px) scale(1.16); } 100% { opacity: 0.30; transform: translate(0, 0) scale(1); } }
 #agy-jarvis-frame.agy-j-engaging .agy-jf-tl { animation: agyArmorTL 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 #agy-jarvis-frame.agy-j-engaging .agy-jf-tr { animation: agyArmorTR 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 #agy-jarvis-frame.agy-j-engaging .agy-jf-bl { animation: agyArmorBL 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
@@ -152,59 +153,62 @@ html[data-agy-jarvis="1"] #agy-jarvis-backdrop-canvas.agy-j-bg-on {
 }
 #agy-jarvis-frame .agy-jf-c {
   position: absolute;
-  width: 11px;
-  height: 11px;
-  opacity: 0.18;
+  width: 16px;
+  height: 16px;
+  opacity: 0.30;
 }
-#agy-jarvis-frame .agy-jf-tl { top: 12px; left: 14px; border-top: 1px solid rgba(var(--agy-j-rgb), 0.65); border-left: 1px solid rgba(var(--agy-j-rgb), 0.65); border-top-left-radius: 5px; }
-#agy-jarvis-frame .agy-jf-tr { top: 12px; right: 14px; border-top: 1px solid rgba(var(--agy-j-rgb), 0.65); border-right: 1px solid rgba(var(--agy-j-rgb), 0.65); border-top-right-radius: 5px; }
-#agy-jarvis-frame .agy-jf-bl { bottom: 12px; left: 14px; border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.65); border-left: 1px solid rgba(var(--agy-j-rgb), 0.65); border-bottom-left-radius: 5px; }
-#agy-jarvis-frame .agy-jf-br { bottom: 12px; right: 14px; border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.65); border-right: 1px solid rgba(var(--agy-j-rgb), 0.65); border-bottom-right-radius: 5px; }
+#agy-jarvis-frame .agy-jf-tl { top: 12px; left: 14px; border-top: 1px solid rgba(var(--agy-j-rgb), 0.72); border-left: 1px solid rgba(var(--agy-j-rgb), 0.72); border-top-left-radius: 6px; }
+#agy-jarvis-frame .agy-jf-tr { top: 12px; right: 14px; border-top: 1px solid rgba(var(--agy-j-sec-rgb), 0.65); border-right: 1px solid rgba(var(--agy-j-sec-rgb), 0.65); border-top-right-radius: 6px; }
+#agy-jarvis-frame .agy-jf-bl { bottom: 12px; left: 14px; border-bottom: 1px solid rgba(var(--agy-j-sec-rgb), 0.65); border-left: 1px solid rgba(var(--agy-j-sec-rgb), 0.65); border-bottom-left-radius: 6px; }
+#agy-jarvis-frame .agy-jf-br { bottom: 12px; right: 14px; border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.72); border-right: 1px solid rgba(var(--agy-j-rgb), 0.72); border-bottom-right-radius: 6px; }
 #agy-jarvis-frame .agy-jf-tag {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   position: absolute;
   top: 13px;
-  left: 34px;
+  left: 36px;
+  opacity: 0.58;
   font-family: 'SF Pro Text', -apple-system, 'SF Mono', monospace;
   font-size: 9px;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(var(--agy-j-rgb), 0.54);
+  color: rgba(var(--agy-j-rgb), 0.72);
   user-select: none;
 }
 
 /* AI Response Cards — Calm Stark Glass (low-saturation hairline, minimal noise) */
-html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"] {
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"] {
   position: relative !important;
   background: var(--agy-j-surface) !important;
   border: 1px solid rgba(var(--agy-j-rgb), 0.15) !important;
   border-radius: var(--agy-j-rad) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 8px 22px rgba(0, 0, 0, 0.40) !important;
+    0 8px 22px rgba(0, 0, 0, 0.34) !important;
   clip-path: none !important;
   transition: border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
-html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]:hover {
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"]:hover {
   border-color: rgba(var(--agy-j-rgb), 0.28) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 10px 26px rgba(0, 0, 0, 0.46) !important;
+    0 10px 26px rgba(0, 0, 0, 0.40) !important;
 }
-html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]::before {
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"]::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 16%;
-  right: 16%;
+  left: 14%;
+  right: 14%;
   height: 1px;
   pointer-events: none;
   z-index: 2;
-  background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-j-rgb), 0.72) 50%, transparent 100%);
-  opacity: 0.36;
+  background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-j-rgb), 0.72) 34%, rgba(var(--agy-j-sec-rgb), 0.55) 66%, transparent 100%);
+  opacity: 0.44;
 }
-html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]::after {
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"]::after {
   content: none;
 }
 
@@ -233,7 +237,7 @@ html[data-agy-jarvis="1"] :is(.agy-shell [data-testid="agent-response"], .agy-sh
 html[data-agy-jarvis="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre {
   border: 1px solid rgba(var(--agy-j-rgb), 0.16) !important;
   border-radius: 12px !important;
-  background: rgba(6, 9, 15, 0.86) !important;
+  background: rgba(5, 9, 16, 0.58) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.34) !important;
 }
 html[data-agy-jarvis="1"] body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre > .agy-code-bar {
@@ -253,7 +257,7 @@ html[data-agy-jarvis="1"] body:not([data-has-browser-hole="true"]) .agy-shell [d
   box-shadow: inset 1px 0 0 rgba(var(--agy-j-sec-rgb), 0.14), inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.14) !important;
 }
 html[data-agy-jarvis="1"] body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-strip="true"]:not([data-has-browser-hole="true"]) {
-  background: rgba(6, 10, 20, 0.90) !important;
+  background: rgba(6, 10, 20, 0.58) !important;
   border-left: 1px solid rgba(var(--agy-j-rgb), 0.28) !important;
   border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.18) !important;
 }
@@ -303,8 +307,8 @@ html[data-agy-jarvis="1"] .agy-shell .surface-composer-card {
   gap: 5px;
   padding: 2px 8px 2px 5px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(16, 20, 30, 0.90), rgba(8, 11, 18, 0.92));
-  border: 1px solid rgba(var(--agy-j-rgb), 0.20);
+  background: linear-gradient(180deg, rgba(12, 18, 30, 0.68), rgba(6, 10, 18, 0.76));
+  border: 1px solid rgba(var(--agy-j-rgb), 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 4px 12px rgba(0, 0, 0, 0.40);
   font-family: 'SF Pro Text', -apple-system, 'SF Mono', monospace;
   font-size: 9px;
@@ -380,7 +384,7 @@ html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation
   margin: 8px 9px 10px;
   padding: 9px 11px;
   border-radius: 13px;
-  background: linear-gradient(165deg, rgba(14, 18, 28, 0.72), rgba(7, 10, 16, 0.80));
+  background: linear-gradient(165deg, rgba(12, 18, 30, 0.42), rgba(6, 10, 18, 0.52));
   border: 1px solid rgba(var(--agy-j-rgb), 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 5px 16px rgba(0, 0, 0, 0.26);
   font-family: 'SF Pro Text', -apple-system, 'SF Mono', monospace;
@@ -627,6 +631,10 @@ html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-meta {
   align-items: center;
   gap: 6px;
 }
+html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-brand {
+  color: rgba(var(--agy-j-rgb), 0.82);
+  font-weight: 600;
+}
 html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-dot {
   width: 5px;
   height: 5px;
@@ -678,9 +686,10 @@ html[data-agy-jarvis="1"] #agy-jarvis-frame .agy-jf-tag {
   transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
 html[data-agy-jarvis="1"] #agy-jarvis-frame .agy-jf-tag:hover {
-  color: #ffffff;
+  color: var(--agy-j-hi, #ffffff);
   border-color: rgba(var(--agy-j-rgb), 0.55);
   background: rgba(var(--agy-j-rgb), 0.16);
+  opacity: 0.94;
 }
 #agy-j-arc-ring {
   position: fixed;
@@ -837,19 +846,19 @@ html[data-agy-jarvis="1"] body [data-radix-popper-content-wrapper] :is([role="me
 /* V11: J.A.R.V.I.S. Thinking / Tool Accordion, Step-Plan & Changed-Files Tactical Framing */
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="worked-for-collapsible"] {
   border-color: rgba(var(--agy-j-rgb), 0.18) !important;
-  background: rgba(7, 12, 22, 0.56) !important;
+  background: rgba(7, 12, 22, 0.24) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="worked-for-collapsible"]:hover,
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="worked-for-collapsible"][aria-expanded="true"] {
   border-color: rgba(var(--agy-j-rgb), 0.42) !important;
-  background: rgba(8, 14, 26, 0.80) !important;
+  background: rgba(8, 14, 26, 0.44) !important;
   box-shadow: inset 2.5px 0 0 var(--agy-j-accent) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="step-plan"] {
-  background: linear-gradient(168deg, rgba(8, 13, 24, 0.90), rgba(5, 8, 16, 0.94)) !important;
+  background: linear-gradient(168deg, rgba(8, 13, 24, 0.36), rgba(5, 8, 16, 0.46)) !important;
   border: 1px solid rgba(var(--agy-j-rgb), 0.28) !important;
   border-left: 2.5px solid var(--agy-j-accent) !important;
-  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.12), 0 10px 28px rgba(0, 0, 0, 0.46) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.10), 0 8px 22px rgba(0, 0, 0, 0.32) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="step-plan-chip"] {
   background: rgba(var(--agy-j-rgb), 0.14) !important;
@@ -857,9 +866,9 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="step-plan-chip"] {
   color: var(--agy-j-hi, #e2f6ff) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="changed-files-card"] {
-  background: linear-gradient(168deg, rgba(8, 13, 24, 0.90), rgba(5, 8, 16, 0.95)) !important;
+  background: linear-gradient(168deg, rgba(8, 13, 24, 0.38), rgba(5, 8, 16, 0.48)) !important;
   border: 1px solid rgba(var(--agy-j-rgb), 0.30) !important;
-  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.12), 0 10px 30px rgba(0, 0, 0, 0.48) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.10), 0 8px 24px rgba(0, 0, 0, 0.34) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="changed-files-card-header"] {
   background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.10), rgba(var(--agy-j-sec-rgb), 0.06)) !important;
@@ -901,7 +910,7 @@ html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="project-head
 
 /* V13 & V14: J.A.R.V.I.S. User Message Actions, Attached Media & Prompt Menu Framing (0 live blur) */
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="user-message-actions"] {
-  background: rgba(7, 12, 24, 0.94) !important;
+  background: rgba(7, 12, 24, 0.64) !important;
   border-color: rgba(var(--agy-j-rgb), 0.34) !important;
   box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.12), 0 8px 22px rgba(0, 0, 0, 0.56) !important;
 }
@@ -928,7 +937,7 @@ html[data-agy-jarvis="1"] body .agy-shell .context-scope-mention:hover {
 }
 html[data-agy-jarvis="1"] body .agy-shell .surface-composer :is([data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"]) {
   border: 1px solid rgba(var(--agy-j-rgb), 0.30) !important;
-  background: linear-gradient(165deg, rgba(10, 16, 28, 0.84), rgba(6, 10, 18, 0.92)) !important;
+  background: linear-gradient(165deg, rgba(10, 16, 28, 0.52), rgba(6, 10, 18, 0.62)) !important;
   box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.11) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell .surface-composer :is([data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"]):hover {
@@ -1147,7 +1156,7 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="input-cancel-button"]:ho
   color: var(--agy-j-hi, #ffffff) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="overview-panel-host"] {
-  background: rgba(6, 11, 22, 0.88) !important;
+  background: rgba(6, 11, 22, 0.62) !important;
   border-left: 1px solid rgba(var(--agy-j-rgb), 0.24) !important;
   box-shadow: inset 1px 0 0 rgba(var(--agy-j-rgb), 0.10);
 }
@@ -1181,7 +1190,7 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="overlay-scrollbar-thumb"
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="markdown-table-menu"],
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="cascade-system-message-toolbar"] button {
   border-color: rgba(var(--agy-j-rgb), 0.26) !important;
-  background: rgba(6, 11, 22, 0.86) !important;
+  background: rgba(6, 11, 22, 0.58) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="markdown-table-menu"]:hover,
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="cascade-system-message-toolbar"] button:hover {
@@ -1218,8 +1227,11 @@ html[data-agy-jarvis="1"][data-agy-spacing="relaxed"] body :is(.agy-shell [data-
   border-bottom-color: rgba(var(--agy-j-rgb), 0.24) !important;
 }
 html[data-agy-jarvis="1"] body #agy-prompt-pill {
-  background: rgba(6, 11, 22, 0.90) !important;
-  border-color: rgba(var(--agy-j-rgb), 0.34) !important;
+  top: -13px !important;
+  left: 178px !important;
+  height: 21px !important;
+  background: rgba(6, 11, 22, 0.58) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.30) !important;
   color: var(--agy-j-hi, #e2f6ff) !important;
 }
 html[data-agy-jarvis="1"] body #agy-prompt-pill:hover {
@@ -1253,10 +1265,10 @@ html[data-agy-jarvis="1"] body .agy-diff-hunk {
   color: var(--agy-j-hi, #e2f6ff);
 }
 html[data-agy-jarvis="1"] body #agy-edge-top {
-  background: linear-gradient(to bottom, rgba(4, 8, 16, 0.62) 0%, rgba(var(--agy-j-rgb), 0.055) 45%, transparent 100%) !important;
+  background: linear-gradient(to bottom, rgba(4, 8, 16, 0.28) 0%, rgba(var(--agy-j-rgb), 0.04) 45%, transparent 100%) !important;
 }
 html[data-agy-jarvis="1"] body #agy-edge-bot {
-  background: linear-gradient(to top, rgba(4, 8, 16, 0.56) 0%, rgba(var(--agy-j-rgb), 0.048) 45%, transparent 100%) !important;
+  background: linear-gradient(to top, rgba(4, 8, 16, 0.24) 0%, rgba(var(--agy-j-rgb), 0.035) 45%, transparent 100%) !important;
 }
 
 /* V33: J.A.R.V.I.S. Tri-Color Code Expand Pill (0 live blur) */

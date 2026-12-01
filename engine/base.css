@@ -79,7 +79,12 @@ html[data-agy-hdr="1"][data-agy-ug="1"][data-agy-baked="1"] .agy-shell::before {
   background-repeat: no-repeat;
 }
 html[data-agy-hdr="1"][data-agy-ug="1"] .agy-shell.agy-revealing::before { opacity: 0 !important; }
-html[data-agy-hdr="1"][data-agy-ug="1"] .agy-shell [class*="@container/titlebar"] {
+html[data-agy-hdr="1"][data-agy-ug="1"]:not([data-agy-baked="1"]) .agy-shell [class*="@container/titlebar"] {
+  background: linear-gradient(180deg, rgba(6, 10, 18, 0.34), rgba(6, 10, 18, 0.14)) !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--agy-hdr-border, rgba(56, 189, 248, 0.10)) !important;
+}
+html[data-agy-hdr="1"][data-agy-ug="1"][data-agy-baked="1"] .agy-shell [class*="@container/titlebar"] {
   background: transparent !important;
   backdrop-filter: none !important;
   border-bottom: 1px solid var(--agy-hdr-border, rgba(56, 189, 248, 0.10)) !important;
@@ -135,7 +140,7 @@ html[data-agy-wp="1"] body:not([data-has-browser-hole="true"]) .agy-shell [data-
   box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 html[data-agy-wp="1"] body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-strip="true"]:not([data-has-browser-hole="true"]) {
-  background: rgba(8, 11, 18, 0.86) !important;
+  background: rgba(8, 11, 18, 0.56) !important;
   border-left: 1px solid var(--agy-ai-border) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
 }
@@ -160,7 +165,7 @@ html[data-agy-wp="1"] .agy-shell [data-side-panel-body="true"]::-webkit-scrollba
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.48);
 }
 html[data-agy-wp="1"] body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not([data-agy-has-hole="1"]) pre {
-  background: rgba(5, 7, 11, 0.90) !important;
+  background: rgba(5, 8, 14, 0.58) !important;
   border: 1px solid var(--agy-ai-border) !important;
   border-radius: 10px !important;
 }
@@ -317,15 +322,18 @@ html[data-agy-input="smoked_float"] .surface-composer-card { box-shadow: inset 0
 .agy-shell .agy-user-bubble {
   font-size: var(--agy-font-scale, 100%) !important;
 }
+.agy-shell [data-testid="agent-response"] :is(p, li, td, th) {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
 .agy-shell [data-testid="agent-response"] pre {
   contain: layout style !important;
-  background: rgba(5, 7, 11, 0.90) !important;
+  background: rgba(5, 8, 14, 0.58) !important;
   border-radius: var(--agy-rad-sm) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 10px rgba(0, 0, 0, 0.35) !important;
 }
 .agy-shell [data-testid="agent-response"] :not(pre) > code {
-  background: rgba(6, 9, 15, 0.82) !important;
+  background: rgba(6, 9, 15, 0.52) !important;
   border: 1px solid rgba(255, 255, 255, 0.11) !important;
   border-radius: 5px !important;
   padding: 1px 5px !important;

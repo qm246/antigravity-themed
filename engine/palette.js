@@ -188,33 +188,33 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   const COMBOS = [
     {
       label: 'Combo: Frosted Obsidian',
-      hint: 'Obsidian Ash · Specular Rim · Dim 60%',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 60, vignette: 44, aiCardOpacity: 84, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
+      hint: 'Obsidian Ash · Specular Rim · Dim 40%',
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 40, vignette: 24, aiCardOpacity: 46, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
       label: 'Combo: Storm Night Sky',
-      hint: 'Storm Indigo · Midnight Ink · Dim 56%',
-      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 56, vignette: 46, aiCardOpacity: 84, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
+      hint: 'Storm Indigo · Midnight Ink · Dim 40%',
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 40, vignette: 26, aiCardOpacity: 48, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
     },
     {
       label: 'Combo: Mist Pines',
-      hint: 'Gothic Mist · Smoked Glass · Dim 58%',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 58, vignette: 45, aiCardOpacity: 82, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
+      hint: 'Gothic Mist · Smoked Glass · Dim 38%',
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 38, vignette: 22, aiCardOpacity: 46, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
     },
     {
       label: 'Combo: Amber Study Night',
-      hint: 'Amber Dusk · Frosted Obsidian · Dim 62%',
-      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 62, vignette: 50, aiCardOpacity: 86, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
+      hint: 'Amber Dusk · Frosted Obsidian · Dim 44%',
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 44, vignette: 28, aiCardOpacity: 50, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
       label: 'Combo: Tactical Crimson',
-      hint: 'Crimson Noir · Tactical · Dim 64%',
-      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 64, vignette: 48, aiCardOpacity: 85, glowIntensity: 25, videoSpeed: 0.85, uiRadius: 8 }
+      hint: 'Crimson Noir · Tactical · Dim 46%',
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 46, vignette: 30, aiCardOpacity: 52, glowIntensity: 28, videoSpeed: 0.85, uiRadius: 9 }
     },
     {
       label: 'Combo: OLED Code Night',
-      hint: 'Abyssal Pitch · Dim 74%',
-      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 74, vignette: 58, aiCardOpacity: 88, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 8 }
+      hint: 'Abyssal Pitch · Dim 54%',
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 54, vignette: 36, aiCardOpacity: 58, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 7 }
     }
   ];
 
@@ -1324,23 +1324,23 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       {
         icon: '💎',
         title: 'Độ trong suốt kính: Crystal Clear (Sáng trong khoe Video 4K)',
-        meta: 'Dim 44%',
+        meta: 'Dim 30%',
         kw: 'glass preset crystal clear trong suot video 4k normal mode',
-        run: () => { applyTheme({ dimming: 44, aiCardOpacity: 64, vignette: 18, glowIntensity: 100 }); showQuickToast('💎 Kính: Crystal Clear'); }
+        run: () => { applyTheme({ dimming: 30, aiCardOpacity: 32, vignette: 12, glowIntensity: 85 }); showQuickToast('💎 Kính: Crystal Clear'); }
       },
       {
         icon: '◈',
         title: 'Độ trong suốt kính: Balanced Obsidian (Cân bằng chuẩn)',
-        meta: 'Dim 66%',
+        meta: 'Dim 44%',
         kw: 'glass preset balanced obsidian can bang normal mode',
-        run: () => { applyTheme({ dimming: 66, aiCardOpacity: 76, vignette: 30, glowIntensity: 85 }); showQuickToast('◈ Kính: Balanced Obsidian'); }
+        run: () => { applyTheme({ dimming: 44, aiCardOpacity: 48, vignette: 24, glowIntensity: 65 }); showQuickToast('◈ Kính: Balanced Obsidian'); }
       },
       {
         icon: '🖤',
         title: 'Độ trong suốt kính: Deep Ink (Tối sâu tập trung đọc code)',
-        meta: 'Dim 82%',
+        meta: 'Dim 64%',
         kw: 'glass preset deep ink toi sau tap trung code normal mode',
-        run: () => { applyTheme({ dimming: 82, aiCardOpacity: 90, vignette: 46, glowIntensity: 55 }); showQuickToast('🖤 Kính: Deep Ink'); }
+        run: () => { applyTheme({ dimming: 64, aiCardOpacity: 72, vignette: 38, glowIntensity: 45 }); showQuickToast('🖤 Kính: Deep Ink'); }
       },
       {
         icon: '🎞',

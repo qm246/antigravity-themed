@@ -424,8 +424,8 @@ html[data-agy-craft="1"] .agy-shell ::selection {
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"] {
   contain: layout style !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, transparent 52px) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.40), 0 0 0 0.5px rgba(255, 255, 255, 0.04) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.036) 0%, transparent 56px) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 6px 18px rgba(0, 0, 0, 0.36), 0 0 0 0.5px rgba(255, 255, 255, 0.05) !important;
   transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"]:hover {
@@ -600,10 +600,10 @@ html[data-agy-craft="1"] #agy-horizon-glow {
   height: 160px;
   pointer-events: none;
   z-index: 0;
-  border-top: 1px solid rgba(var(--agy-react-rgb, 148, 163, 184), 0.10);
+  border-top: 1px solid rgba(var(--agy-react-rgb, 148, 163, 184), 0.16);
   background:
-    radial-gradient(ellipse 68% 100% at 50% 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.065) 0%, transparent 72%),
-    radial-gradient(ellipse 38% 55% at 50% 0%, rgba(255, 255, 255, 0.022) 0%, transparent 70%);
+    radial-gradient(ellipse 68% 100% at 50% 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.095) 0%, transparent 72%),
+    radial-gradient(ellipse 38% 55% at 50% 0%, rgba(255, 255, 255, 0.028) 0%, transparent 70%);
 }
 html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre {
   transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
@@ -788,11 +788,11 @@ html[data-agy-craft="1"] #agy-edge-bot {
 }
 html[data-agy-craft="1"] #agy-edge-top {
   top: 0;
-  background: linear-gradient(to bottom, rgba(4, 6, 12, 0.58) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.045) 45%, transparent 100%);
+  background: linear-gradient(to bottom, rgba(4, 6, 12, 0.28) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.04) 45%, transparent 100%);
 }
 html[data-agy-craft="1"] #agy-edge-bot {
   bottom: 0;
-  background: linear-gradient(to top, rgba(4, 6, 12, 0.52) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.04) 45%, transparent 100%);
+  background: linear-gradient(to top, rgba(4, 6, 12, 0.24) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.035) 45%, transparent 100%);
 }
 html[data-agy-craft="1"] #agy-edge-top.agy-edge-on,
 html[data-agy-craft="1"] #agy-edge-bot.agy-edge-on {
@@ -1361,7 +1361,7 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   gap: 4px;
   padding: 0 9px;
   border-radius: 999px;
-  background: rgba(9, 13, 22, 0.88);
+  background: rgba(9, 13, 22, 0.58);
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: rgba(226, 232, 240, 0.82);
@@ -1573,7 +1573,7 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   margin: 8px 10px 10px;
   padding: 8px 9px 7px;
   border-radius: 13px;
-  background: linear-gradient(168deg, rgba(14, 18, 28, 0.86), rgba(8, 10, 18, 0.92));
+  background: linear-gradient(168deg, rgba(14, 18, 28, 0.44), rgba(8, 10, 18, 0.54));
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 22px rgba(0, 0, 0, 0.42);
   font-family: 'SF Mono', ui-monospace, Menlo, monospace;
@@ -1819,22 +1819,22 @@ html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-she
 /* V11: Native Thinking / Tool-Call Accordion, Step-Plan & Changed-Files Cards (Normal Obsidian, 0 live blur) */
 html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"] {
   border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(10, 14, 22, 0.42);
+  background: rgba(10, 14, 22, 0.20);
   border-radius: 9px;
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"]:hover,
 html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"][aria-expanded="true"] {
   border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.30);
-  background: rgba(12, 16, 26, 0.72);
+  background: rgba(12, 16, 26, 0.40);
   box-shadow: inset 2px 0 0 rgba(var(--agy-accent-rgb, 148, 163, 184), 0.65);
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="step-plan"] {
-  background: linear-gradient(168deg, rgba(11, 15, 24, 0.84), rgba(7, 10, 17, 0.90)) !important;
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.34), rgba(7, 10, 17, 0.44)) !important;
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.16) !important;
   border-left: 2px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.68) !important;
   border-radius: 11px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.26) !important;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"] {
   padding: 2px 8px !important;
@@ -1849,10 +1849,10 @@ html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"]:hover {
   transform: translateY(-0.5px);
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card"] {
-  background: linear-gradient(168deg, rgba(11, 15, 24, 0.86), rgba(7, 10, 17, 0.92)) !important;
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.36), rgba(7, 10, 17, 0.46)) !important;
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.16) !important;
   border-radius: 12px !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.34) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.26) !important;
   overflow: hidden;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card-header"] {
@@ -1861,7 +1861,7 @@ html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card-header"] {
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="load-older-messages-button"] {
   border-radius: 999px !important;
-  background: rgba(11, 15, 24, 0.84) !important;
+  background: rgba(11, 15, 24, 0.52) !important;
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.18) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   transition: border-color 0.15s ease, transform 0.14s ease !important;
@@ -1873,14 +1873,14 @@ html[data-agy-craft="1"] .agy-shell [data-testid="load-older-messages-button"]:h
 /* V12: Sidebar Top Controls Polish (New Conversation & Project Headers) */
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"] {
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.17) !important;
-  background: linear-gradient(168deg, rgba(16, 22, 34, 0.70), rgba(10, 14, 22, 0.80)) !important;
+  background: linear-gradient(168deg, rgba(16, 22, 34, 0.40), rgba(10, 14, 22, 0.50)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   border-radius: 10px !important;
   transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease !important;
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"]:hover {
   border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.42) !important;
-  background: linear-gradient(168deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14), rgba(12, 17, 28, 0.86)) !important;
+  background: linear-gradient(168deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14), rgba(12, 17, 28, 0.62)) !important;
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"]:active {
   transform: scale(0.98) !important;
@@ -1892,7 +1892,7 @@ html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="project-header"] {
 
 /* V13: User Message Actions Glass Pill, Revert Hover & Attached Media Framing (Normal Obsidian, 0 live blur) */
 html[data-agy-craft="1"] .agy-shell [data-testid="user-message-actions"] {
-  background: rgba(10, 14, 24, 0.88) !important;
+  background: rgba(10, 14, 24, 0.64) !important;
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.17) !important;
   border-radius: 999px !important;
   padding: 2px 5px !important;
@@ -2373,7 +2373,7 @@ html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell .agy-user-bubble-
 .agy-tbl-bar {
   padding: 2px 3px;
   border-radius: 8px;
-  background: rgba(6, 9, 15, 0.72);
+  background: rgba(6, 9, 15, 0.48);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) table tbody tr {

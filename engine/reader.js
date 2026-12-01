@@ -3597,10 +3597,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           } else if (card.dataset.agyDeepOld) {
             delete card.dataset.agyDeepOld;
           }
-          // J13 + P37 + P44: Minimal quiet Response Header mounted once
+          // J13 + P37 + P44: Sleek Minimalized J.A.R.V.I.S. Response Header (left-aligned, Bug 3 safe)
           if (st.jarvisMode && (!isRunningNow || ri < resCards.length - 1)) {
             let rh = card.querySelector(':scope > .agy-j-resp-hdr');
-            if (!rh || rh.dataset.agyCalmHdr !== '1') {
+            if (!rh || rh.dataset.agyCalmHdr !== '2') {
               if (rh) rh.textContent = '';
               const rawTxt = (card.textContent || '').trim();
               const words = Math.max(1, rawTxt.split(/\s+/).filter(Boolean).length);
@@ -3610,10 +3610,15 @@ window.__AGY_LAZY_READER__ = function(ctx) {
                 rh.className = 'agy-j-resp-hdr';
                 card.insertBefore(rh, card.firstChild);
               }
-              rh.dataset.agyCalmHdr = '1';
+              rh.dataset.agyCalmHdr = '2';
+              rh.dataset.agyHdrSkin = sCode;
               const turnPad = turnNum.padStart(2, '0');
               const foldLbl = card.dataset.agyJfold === '1' ? 'Mở rộng' : 'Thu gọn';
-              rh.innerHTML = `<span class="agy-j-rh-meta"><i class="agy-j-rh-dot" aria-hidden="true"></i><span>T${turnPad}</span><span class="agy-j-rh-sec">· ${words}w</span></span>${showFold ? `<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">${foldLbl}</button>` : ''}`;
+              rh.innerHTML = `<span class="agy-j-rh-meta"><span class="agy-j-rh-brand">◈ ${escapeHtml(sCode)}</span><span class="agy-j-rh-sec">· T${turnPad} · ${words}w</span></span>${showFold ? `<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">${foldLbl}</button>` : ''}`;
+            } else if (rh.dataset.agyHdrSkin !== sCode) {
+              rh.dataset.agyHdrSkin = sCode;
+              const bEl = rh.querySelector('.agy-j-rh-brand');
+              if (bEl) bEl.textContent = `◈ ${sCode}`;
             }
           }
         }

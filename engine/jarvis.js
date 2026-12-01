@@ -88,7 +88,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
     let coreMode = 'sphere', energyMode = 'normal', chroma = 0.94;
-    let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
+    let thinking = false, hasMsgs = false, dimming = 46, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
     let clockRad = 0, sClockRad = 0, hibernated = false;
@@ -542,11 +542,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       lastSkinSig = skinSig;
       lastResSig = resSig;
 
-      const dimFactor = Math.max(0.50, Math.min(1.06, 1.18 - (dimming / 100) * 0.50));
-      const clockFrameBoost = sClockRad > 24 ? 0.94 : 1.0;
-      const eVisMul = energyMode === 'calm' ? 0.78 : (energyMode === 'overdrive' ? 1.24 : 1.04);
-      const chromaMul = Math.max(0.68, Math.min(1.42, chroma || 1.08));
-      const visMul = (hasMsgs ? 0.78 : 1.04) * dimFactor * (1 - smoothCalm * 0.14) * clockFrameBoost * eVisMul * chromaMul;
+      const dimFactor = Math.max(0.68, Math.min(1.12, 1.24 - (dimming / 100) * 0.42));
+      const clockFrameBoost = sClockRad > 24 ? 0.96 : 1.0;
+      const eVisMul = energyMode === 'calm' ? 0.94 : (energyMode === 'overdrive' ? 1.26 : 1.08);
+      const chromaMul = Math.max(0.68, Math.min(1.42, chroma || 0.96));
+      const visMul = (hasMsgs ? 0.95 : 1.08) * dimFactor * (1 - smoothCalm * 0.10) * clockFrameBoost * eVisMul * chromaMul;
       const cx = (W * scxFrac + smx * 14) * dpr;
       const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
@@ -748,7 +748,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         thinking = Boolean(m.thinking);
         if (typeof m.blurred === 'boolean') blurred = m.blurred;
         hasMsgs = Boolean(m.hasMsgs);
-        dimming = Number(m.dimming) || 69;
+        dimming = Number(m.dimming) || 46;
         running = Boolean(m.animate);
         lastActiveTs = performance.now();
         const ok = initGL();
@@ -822,7 +822,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
         if (m.thinking !== undefined) thinking = Boolean(m.thinking);
         if (m.hasMsgs !== undefined) hasMsgs = Boolean(m.hasMsgs);
-        if (m.dimming !== undefined) dimming = Number(m.dimming) || 69;
+        if (m.dimming !== undefined) dimming = Number(m.dimming) || 46;
         lastActiveTs = performance.now();
         if (hibernated) return;
         if (m.animate !== undefined) {
@@ -1078,7 +1078,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       cxFrac,
       cyFrac,
       clockRad,
-      dimming: Number(st.dimming) || 69,
+      dimming: Number(st.dimming) || 46,
       animate: isCanvasAllowed(st),
       blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
     });
@@ -1220,7 +1220,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
-          dimming: Number(st.dimming) || 69,
+          dimming: Number(st.dimming) || 46,
           animate: isCanvasAllowed(st),
           blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
         }, [off]);
@@ -1274,7 +1274,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const skin = getSkin(st);
     const tagEl = frame.querySelector('.agy-jf-tag');
-    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'} ▾`;
+    const fullTag = `${skin.code} · ${st.jarvisCore === 'reactor' ? 'ARC' : 'NEURAL'} ▾`;
     if (tagEl && tagEl.textContent !== fullTag) tagEl.textContent = fullTag;
     if (tagEl && !tagEl.dataset.agyRingBound) {
       tagEl.dataset.agyRingBound = '1';
@@ -1453,11 +1453,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           if (el) {
             el.classList.remove('agy-j-core-done');
             const l = el.querySelector('.agy-j-core-lbl');
-            if (l) l.textContent = `${getSkin(getState()).code}`;
+            if (l) l.textContent = `${getSkin(getState()).code} · ONLINE`;
           }
         }, 1200);
       } else if (!doneFlashTimer && lbl) {
-        lbl.textContent = `${skin.code}`;
+        lbl.textContent = `${skin.code} · ONLINE`;
       }
     }
     wasThinking = thinking;
