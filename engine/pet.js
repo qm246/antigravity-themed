@@ -1,12 +1,39 @@
 window.__AGY_LAZY_PET__ = function(helpers) {
   const {
     PET_ID,
+    PET_STYLE_ID,
     PET_POS_KEY,
     PET_SLEEP_KEY,
     getState,
     playStageSfx,
     releaseOneShotModule,
   } = helpers;
+  const petStyleId = PET_STYLE_ID || 'agy-pet-styles';
+
+  function ensurePetStyles() {
+    const baseMedia = window.__AGY_MEDIA_BASE_URL__
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!baseMedia) return;
+    const baseLink = document.getElementById('antigravity-custom-theme-base-css');
+    const verMatch = baseLink ? String(baseLink.getAttribute('href') || '').match(/[?&]v=([^&]+)/) : null;
+    const qs = verMatch ? `?v=${verMatch[1]}` : '';
+    const wantHref = `${baseMedia}/engine/pet.css${qs}`;
+    let el = document.getElementById(petStyleId);
+    if (el && el.tagName !== 'LINK') {
+      el.remove();
+      el = null;
+    }
+    if (!el) {
+      el = document.createElement('link');
+      el.id = petStyleId;
+      el.rel = 'stylesheet';
+      el.href = wantHref;
+      (document.head || document.documentElement).appendChild(el);
+    } else if (el.getAttribute('href') !== wantHref) {
+      el.href = wantHref;
+    }
+  }
 
   const PET_LINES_NORMAL = [
     'Gâu~ Yuki canh khung chat nè! ✦',
@@ -37,6 +64,8 @@ window.__AGY_LAZY_PET__ = function(helpers) {
     });
     const old = document.getElementById(PET_ID);
     if (old) old.remove();
+    const stEl = document.getElementById(petStyleId);
+    if (stEl) stEl.remove();
     if (document.documentElement) delete document.documentElement.dataset.agyPet;
     window.__AGY_PET_INST__ = null;
     if (typeof releaseOneShotModule === 'function') releaseOneShotModule('pet');
@@ -110,6 +139,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
       removeComposerPet();
       return;
     }
+    ensurePetStyles();
     const comp = shell.querySelector('.surface-composer');
     if (!comp) return;
     if (document.documentElement && document.documentElement.dataset.agyPet !== '1') {

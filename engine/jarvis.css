@@ -349,11 +349,23 @@ html[data-agy-jarvis="1"] .agy-shell .surface-composer-card {
   color: #6ee7b7;
 }
 
-/* Sidebar Soft Active Glow & Rounded Telemetry Card */
-html[data-agy-jarvis="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
-  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.16) 0%, rgba(var(--agy-j-sec-rgb), 0.04) 100%) !important;
-  box-shadow: inset 2.5px 0 0 rgba(var(--agy-j-rgb), 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+/* Sidebar Soft Active Glow, Hover Glide & Rounded Telemetry Card */
+html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]:hover:not([data-agy-active-conv="1"]) {
+  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.10) 0%, rgba(var(--agy-j-sec-rgb), 0.03) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.06) !important;
   border-radius: 10px !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]::before {
+  background: linear-gradient(180deg, var(--agy-j-accent), var(--agy-j-sec)) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
+  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.16) 0%, rgba(var(--agy-j-sec-rgb), 0.05) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.10) !important;
+  border-radius: 10px !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-pinned-conv="1"]::after {
+  background: var(--agy-j-sec, #fbbf24);
+  box-shadow: 0 0 0 2px rgba(var(--agy-j-sec-rgb, 251, 191, 36), 0.22), 0 0 9px rgba(var(--agy-j-sec-rgb, 251, 191, 36), 0.85);
 }
 #agy-jarvis-sb-telem {
   margin: 8px 9px 10px;
@@ -888,4 +900,25 @@ html[data-agy-jarvis="1"] .agy-shell [data-testid="user-message-media-scroll"] i
 html[data-agy-jarvis="1"] #agy-prompt-menu {
   border-color: rgba(var(--agy-j-rgb), 0.38) !important;
   box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.14), 0 18px 46px rgba(0, 0, 0, 0.82), 0 0 22px rgba(var(--agy-j-rgb), 0.14) !important;
+}
+
+/* V16: J.A.R.V.I.S. Context Chips (@file) & Composer Selector Pills (Tri-Color, 0 live blur) */
+html[data-agy-jarvis="1"] body .agy-shell .context-scope-mention {
+  background: rgba(var(--agy-j-rgb), 0.13) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.36) !important;
+  color: var(--agy-j-hi, #e2f6ff) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .context-scope-mention:hover {
+  background: rgba(var(--agy-j-rgb), 0.22) !important;
+  border-color: var(--agy-j-accent) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .surface-composer :is([data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"]) {
+  border: 1px solid rgba(var(--agy-j-rgb), 0.30) !important;
+  background: linear-gradient(165deg, rgba(10, 16, 28, 0.84), rgba(6, 10, 18, 0.92)) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.11) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .surface-composer :is([data-testid="model-selector-trigger"], [data-testid="permissions-selector-trigger"]):hover {
+  border-color: rgba(var(--agy-j-rgb), 0.62) !important;
+  background: linear-gradient(135deg, rgba(var(--agy-j-rgb), 0.16), rgba(var(--agy-j-sec-rgb), 0.10)) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.16), 0 0 14px rgba(var(--agy-j-rgb), 0.16) !important;
 }

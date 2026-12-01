@@ -123,6 +123,23 @@ pub fn is_allowed_origin(origin: &str, media_port: u16) -> bool {
     false
 }
 
+/// Adaptive cold-boot asset list preloaded into `DistCache` on daemon startup.
+pub fn cold_boot_preload_assets(jarvis_mode: bool) -> &'static [(&'static str, &'static str)] {
+    if jarvis_mode {
+        &[
+            ("base.css", "text/css; charset=utf-8"),
+            ("reader.css", "text/css; charset=utf-8"),
+            ("jarvis.css", "text/css; charset=utf-8"),
+            ("jarvis.js", "application/javascript; charset=utf-8"),
+        ]
+    } else {
+        &[
+            ("base.css", "text/css; charset=utf-8"),
+            ("reader.css", "text/css; charset=utf-8"),
+        ]
+    }
+}
+
 pub struct MediaServer {
     port: u16,
     auth_token: Option<String>,
@@ -157,10 +174,14 @@ impl MediaServer {
         let sse_wake_srv = Arc::clone(&sse_wake);
         let sse_clients = Arc::new(AtomicUsize::new(0));
         let mut init_entries = HashMap::new();
-        // P17: Preload only always-used base & reader stylesheets at cold boot; lazy-load studio/jarvis CSS on demand
-        for css_name in ["base.css", "reader.css"] {
-            let css_path = paths.dist_dir.join(css_name);
-            if let (Ok(meta), Ok(raw)) = (fs::metadata(&css_path), fs::read(&css_path)) {
+        let jarvis_mode = read_config(&paths.config_json)
+            .get("jarvisMode")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        // P29: Adaptive cold-boot pre-warm — always preload base+reader CSS, plus jarvis CSS/JS when booting directly in J.A.R.V.I.S. mode
+        for &(asset_name, mime) in cold_boot_preload_assets(jarvis_mode) {
+            let asset_path = paths.dist_dir.join(asset_name);
+            if let (Ok(meta), Ok(raw)) = (fs::metadata(&asset_path), fs::read(&asset_path)) {
                 let size = meta.len();
                 let mtime_ns = meta
                     .modified()
@@ -170,12 +191,12 @@ impl MediaServer {
                     .unwrap_or(0);
                 let gzip_bytes = make_cached_gzip(&raw);
                 init_entries.insert(
-                    css_name.to_string(),
+                    asset_name.to_string(),
                     CachedEngineAsset {
                         bytes: Arc::new(raw),
                         gzip_bytes,
                         etag: format!("\"{size:x}-{mtime_ns:x}\""),
-                        mime: "text/css; charset=utf-8",
+                        mime,
                         mtime_ns,
                     },
                 );
@@ -3940,7 +3961,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css" | "pet.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {
@@ -4502,5 +4523,18 @@ mod tests {
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cold_boot_preload_adapts_to_jarvis_mode() {
+        let normal = cold_boot_preload_assets(false);
+        assert_eq!(normal.len(), 2);
+        assert!(normal.contains(&("base.css", "text/css; charset=utf-8")));
+        assert!(normal.contains(&("reader.css", "text/css; charset=utf-8")));
+
+        let jarvis = cold_boot_preload_assets(true);
+        assert_eq!(jarvis.len(), 4);
+        assert!(jarvis.contains(&("jarvis.css", "text/css; charset=utf-8")));
+        assert!(jarvis.contains(&("jarvis.js", "application/javascript; charset=utf-8")));
     }
 }

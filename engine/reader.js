@@ -32,6 +32,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const SCROLL_PILL_ID = 'agy-scroll-pill';
   const FILMSTRIP_ID = 'agy-filmstrip-bar';
   const PET_ID = 'agy-composer-pet';
+  const PET_STYLE_ID = 'agy-pet-styles';
   const SCRATCH_ID = 'agy-scratch-drawer';
   const RADIAL_ID = 'agy-radial-menu';
   const HORIZON_ID = 'agy-horizon-glow';
@@ -103,7 +104,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, PET_STYLE_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -2436,7 +2437,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         if (typeof factory !== 'function') return;
         if (!window.__AGY_PET_INST__) {
           window.__AGY_PET_INST__ = factory({
-            PET_ID, PET_POS_KEY, PET_SLEEP_KEY,
+            PET_ID, PET_STYLE_ID, PET_POS_KEY, PET_SLEEP_KEY,
             getState, playStageSfx, releaseOneShotModule,
           });
         }
@@ -2459,6 +2460,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     });
     const old = document.getElementById(PET_ID);
     if (old) old.remove();
+    const oldCss = document.getElementById(PET_STYLE_ID);
+    if (oldCss) oldCss.remove();
     if (document.documentElement) delete document.documentElement.dataset.agyPet;
     window.__AGY_PET_INST__ = null;
   }
@@ -2477,7 +2480,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function syncComposerPet(shell, enabled) {
     if (!enabled || !shell) {
-      if (window.__AGY_PET_INST__ || document.getElementById(PET_ID)) removeComposerPet();
+      if (window.__AGY_PET_INST__ || document.getElementById(PET_ID) || document.getElementById(PET_STYLE_ID)) removeComposerPet();
       return;
     }
     if (!shell.querySelector('.surface-composer')) return;
