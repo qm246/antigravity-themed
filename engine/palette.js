@@ -64,6 +64,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         title: 'HỘI THOẠI & BẢO MẬT',
         items: [
           ['⌃⌥F', 'Tìm kiếm nhanh trong cuộc trò chuyện'],
+          ['⌃⌥L', 'Lọc nhanh danh sách hội thoại Sidebar'],
           ['⌃⌥G', 'Nhảy qua các lượt đã ghim ★'],
           ['⌃⌥D', 'Mở Scratchpad ghi chú / PoC nhanh'],
           ['⌃⌥Space', 'Mở Radial Action Menu quanh con trỏ'],
@@ -1095,6 +1096,13 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         meta: '⌃⌥F',
         kw: 'find search tim kiem trong chat payload code',
         run: () => { if (typeof window.__AGY_OPEN_FINDER__ === 'function') window.__AGY_OPEN_FINDER__(); }
+      },
+      {
+        icon: '⚲',
+        title: 'Lọc nhanh hội thoại Sidebar (Sidebar Filter)',
+        meta: '⌃⌥L',
+        kw: 'sidebar filter loc hoi thoai conversation tim',
+        run: () => { if (typeof window.__AGY_FOCUS_SB_FILTER__ === 'function') window.__AGY_FOCUS_SB_FILTER__(); }
       },
       {
         icon: '⤓',

@@ -3243,6 +3243,9 @@
       } else if (code === 'KeyD') {
         e.preventDefault();
         if (typeof window.__AGY_TOGGLE_SCRATCH__ === 'function') window.__AGY_TOGGLE_SCRATCH__();
+      } else if (code === 'KeyL') {
+        e.preventDefault();
+        if (typeof window.__AGY_FOCUS_SB_FILTER__ === 'function') window.__AGY_FOCUS_SB_FILTER__();
       } else if (code === 'Space') {
         e.preventDefault();
         if (typeof window.__AGY_TOGGLE_RADIAL__ === 'function') window.__AGY_TOGGLE_RADIAL__();

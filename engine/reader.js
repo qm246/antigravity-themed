@@ -23,6 +23,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   } = ctx;
 
   const STYLE_ID = 'agy-reader-styles';
+  const HOME_STYLE_ID = 'agy-home-styles';
+  const SB_FILTER_ID = 'agy-sb-filter';
   window.__AGY_DOM_SCAN_TS__ = 0;
   window.__AGY_DOM_SCAN_CNT__ = -1;
   const MAP_ID = 'agy-conv-map';
@@ -105,7 +107,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, 'agy-overlays-styles', LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, PET_STYLE_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, STATS_POP_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
+  [STYLE_ID, HOME_STYLE_ID, 'agy-overlays-styles', SB_FILTER_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, PET_STYLE_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, STATS_POP_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -160,6 +162,32 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     } else if (el.getAttribute('href') !== wantHref) {
       el.href = wantHref;
     }
+  }
+  function ensureHomeStyles() {
+    const baseMedia = window.__AGY_MEDIA_BASE_URL__
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!baseMedia) return;
+    const baseLink = document.getElementById('antigravity-custom-theme-base-css');
+    const verMatch = baseLink ? String(baseLink.getAttribute('href') || '').match(/[?&]v=([^&]+)/) : null;
+    const qs = verMatch ? `?v=${verMatch[1]}` : '';
+    const wantHref = `${baseMedia}/engine/home.css${qs}`;
+    let el = document.getElementById(HOME_STYLE_ID);
+    if (el && el.tagName !== 'LINK') { el.remove(); el = null; }
+    if (!el) {
+      el = document.createElement('link');
+      el.id = HOME_STYLE_ID;
+      el.rel = 'stylesheet';
+      el.href = wantHref;
+      (document.head || document.documentElement).appendChild(el);
+    } else if (el.getAttribute('href') !== wantHref) {
+      el.href = wantHref;
+    }
+  }
+  function maybeDropHomeStyles() {
+    if (document.getElementById(CLOCK_ID) || document.getElementById(RETICLES_ID) || document.getElementById('agy-home-quick-pill')) return;
+    const el = document.getElementById(HOME_STYLE_ID);
+    if (el) el.remove();
   }
   function updateFadeAttr(el) {
     if (!el) return;
@@ -632,6 +660,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (c) c.remove();
     const rt = document.getElementById(RETICLES_ID);
     if (rt) rt.remove();
+    maybeDropHomeStyles();
   }
 
   function renderTelemetryDom(t) {
@@ -765,6 +794,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       removeAmbientClock();
       return;
     }
+    ensureHomeStyles();
     const mainBody = shell.querySelector('[data-main-content-body="true"]');
     if (!mainBody) return;
     if (!document.getElementById(STYLE_ID)) {
@@ -1669,6 +1699,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       return Promise.resolve(false);
     }
   }
+
+  function recordCopyRing(text, tag) {
+    const body = String(text || '').trim();
+    if (!body) return;
+    const trimmed = body.length > 2048 ? body.slice(0, 2048) : body;
+    const ring = Array.isArray(window.__AGY_COPY_RING__) ? window.__AGY_COPY_RING__ : [];
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const next = [{ text: trimmed, tag: String(tag || 'CODE').slice(0, 8), time }];
+    for (let i = 0; i < ring.length && next.length < 8; i++) {
+      if (ring[i] && ring[i].text !== trimmed) next.push(ring[i]);
+    }
+    window.__AGY_COPY_RING__ = next;
+  }
+  window.__AGY_RECORD_COPY__ = recordCopyRing;
 
   function enhanceCodeBlock(pre, isRunning) {
     if (!pre || !pre.isConnected) return;
@@ -2876,12 +2921,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         const tbl = host ? host.querySelector('table') : null;
         if (!tbl) return;
         if (act === 'tbl-md') {
-          copyText(tableToMarkdown(tbl)).then(() => {
+          const md = tableToMarkdown(tbl);
+          recordCopyRing(md, 'MD');
+          copyText(md).then(() => {
             btn.textContent = 'MD ✓'; btn.classList.add('active', 'agy-code-copied');
             setTimeout(() => { btn.textContent = 'Copy MD'; btn.classList.remove('active', 'agy-code-copied'); }, 1200);
           });
         } else if (act === 'tbl-csv') {
-          copyText(tableToCsv(tbl)).then(() => {
+          const csv = tableToCsv(tbl);
+          recordCopyRing(csv, 'CSV');
+          copyText(csv).then(() => {
             btn.textContent = 'CSV ✓'; btn.classList.add('active', 'agy-code-copied');
             setTimeout(() => { btn.textContent = 'CSV'; btn.classList.remove('active', 'agy-code-copied'); }, 1200);
           });
@@ -2908,12 +2957,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       } else if (act === 'code-shcopy') {
         const cleaned = cleanShellText(codeEl.textContent || '');
         const lnCnt = Math.max(1, cleaned.split('\n').length);
+        recordCopyRing(cleaned, 'SH');
         copyText(cleaned).then(() => {
           btn.textContent = `${lnCnt}L · Copied ✓`;
           btn.classList.add('active', 'agy-code-copied');
           setTimeout(() => { btn.textContent = '$ Copy'; btn.classList.remove('active', 'agy-code-copied'); }, 1350);
         });
       } else if (act === 'code-copy') {
+        recordCopyRing(rawCode, shortLang || 'CODE');
         copyText(rawCode).then(() => {
           btn.textContent = `${curLines}L · Copied ✓`;
           btn.classList.add('active', 'agy-code-copied');
@@ -2922,6 +2973,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       } else if (act === 'code-diffcopy') {
         const cleaned = cleanDiffText(codeEl.textContent || '');
         const lnCnt = Math.max(1, cleaned ? cleaned.split('\n').length : 0);
+        recordCopyRing(cleaned, 'PATCH');
         copyText(cleaned).then(() => {
           btn.textContent = `${lnCnt}L · Patched ✓`;
           btn.classList.add('active', 'agy-code-copied');
@@ -3204,6 +3256,97 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     updateNormalSidebarTelemetryDom();
   }
 
+  // N21: Live Sidebar Conversation Quick Filter (⌃⌥L, accentless Vietnamese match, 0 React DOM mutation)
+  function normViText(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase();
+  }
+
+  function applySidebarFilter(sb, rawQuery) {
+    if (!sb) return;
+    const rows = sb.querySelectorAll('[data-testid="conversation-row-sidebar"]');
+    const q = String(rawQuery || '').trim();
+    const bar = sb.querySelector(`#${SB_FILTER_ID}`);
+    const cntEl = bar ? bar.querySelector('.agy-sbf-cnt') : null;
+    if (bar) bar.classList.toggle('has-q', Boolean(q));
+    if (!q) {
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].dataset.agySbHide) delete rows[i].dataset.agySbHide;
+      }
+      if (cntEl) cntEl.textContent = '';
+      return;
+    }
+    const tokens = normViText(q).split(/\s+/).filter(Boolean);
+    let matched = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const hay = normViText(r.textContent);
+      const ok = tokens.every((tk) => hay.includes(tk));
+      if (ok) {
+        if (r.dataset.agySbHide) delete r.dataset.agySbHide;
+        matched += 1;
+      } else if (r.dataset.agySbHide !== '1') {
+        r.dataset.agySbHide = '1';
+      }
+    }
+    if (cntEl) cntEl.textContent = `${matched}/${rows.length}`;
+  }
+
+  function syncSidebarFilter(shell) {
+    const sb = shell ? shell.querySelector('.bg-sidebar') : null;
+    if (!sb) return;
+    const firstRow = sb.querySelector('[data-testid="conversation-row-sidebar"]');
+    let scroller = firstRow ? firstRow.parentElement : null;
+    while (scroller && scroller !== sb && scroller.parentElement !== sb) {
+      scroller = scroller.parentElement;
+    }
+    if (!scroller || scroller.parentElement !== sb) return;
+    let bar = document.getElementById(SB_FILTER_ID);
+    if (!bar || bar.parentElement !== sb) {
+      if (bar) bar.remove();
+      bar = document.createElement('div');
+      bar.id = SB_FILTER_ID;
+      bar.innerHTML = '<span class="agy-sbf-ico" aria-hidden="true">⌕</span><input type="text" placeholder="Lọc hội thoại… (⌃⌥L)" aria-label="Lọc nhanh hội thoại Sidebar" autocomplete="off" spellcheck="false" /><span class="agy-sbf-cnt"></span><button type="button" class="agy-sbf-clr" title="Xóa bộ lọc (Esc)" aria-label="Xóa bộ lọc">✕</button>';
+      const inp = bar.querySelector('input');
+      const clr = bar.querySelector('.agy-sbf-clr');
+      if (inp) {
+        inp.addEventListener('input', () => applySidebarFilter(sb, inp.value));
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            inp.value = '';
+            applySidebarFilter(sb, '');
+            inp.blur();
+          } else if (e.key === 'Enter') {
+            const firstVis = sb.querySelector('[data-testid="conversation-row-sidebar"]:not([data-agy-sb-hide="1"])');
+            if (firstVis) {
+              e.preventDefault();
+              firstVis.click();
+            }
+          }
+        });
+      }
+      if (clr && inp) {
+        clr.addEventListener('click', (e) => {
+          e.stopPropagation();
+          inp.value = '';
+          applySidebarFilter(sb, '');
+          inp.focus();
+        });
+      }
+      sb.insertBefore(bar, scroller);
+    } else if (bar.nextElementSibling !== scroller) {
+      sb.insertBefore(bar, scroller);
+    }
+    const curInp = bar.querySelector('input');
+    if (curInp && curInp.value.trim()) applySidebarFilter(sb, curInp.value);
+  }
+
   // N10: Home Ambient Quick Pill (Normal Mode empty Home only — 1-click Scene / AMB-5 / Focus 25m)
   const HOME_PILL_ID = 'agy-home-quick-pill';
   function syncHomeQuickPill(shell, onHome, st) {
@@ -3211,8 +3354,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const shouldShow = Boolean(shell && onHome && st && !st.focusMode && !st.jarvisMode && st.wpEnabled);
     if (!shouldShow) {
       if (existing) existing.remove();
+      maybeDropHomeStyles();
       return;
     }
+    ensureHomeStyles();
     const mainBody = shell.querySelector('[data-main-content-body="true"]');
     if (!mainBody) return;
     if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
@@ -3505,6 +3650,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     ensureStyles(accent, craftOn);
     syncMicroHud(shell, Boolean(st.microHud));
     syncNormalSidebarTelemetry(shell, st);
+    syncSidebarFilter(shell);
     syncComposerPet(shell, st.composerPet !== false);
     syncPromptPill(shell, Boolean(craftOn && !st.focusMode));
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn && !st.ambientClock) {
@@ -3746,6 +3892,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_STEP_TURN__ = stepTurn;
   window.__AGY_JUMP_PIN__ = jumpNextPin;
   window.__AGY_OPEN_FINDER__ = openChatFinder;
+  window.__AGY_FOCUS_SB_FILTER__ = () => {
+    const sh = findActiveShell();
+    if (sh) syncSidebarFilter(sh);
+    const inp = document.querySelector(`#${SB_FILTER_ID} input`);
+    if (inp) { inp.focus(); inp.select(); return true; }
+    return false;
+  };
   window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
   window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
   window.__AGY_TOGGLE_FILMSTRIP__ = toggleFilmstripBar;

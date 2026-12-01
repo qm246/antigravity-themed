@@ -111,6 +111,10 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
         <div><strong>Quick Scratch &amp; Payloads</strong><span>⌃⌥D · 1-click chèn vào khung chat</span></div>
         <button type="button" class="agy-sd-close" title="Đóng (Esc)">✕</button>
       </div>
+      <div class="agy-sd-tabs">
+        <button type="button" class="agy-sd-tab is-active" data-tab="snippets">Snippets</button>
+        <button type="button" class="agy-sd-tab" data-tab="recent">Copy gần đây</button>
+      </div>
       <div class="agy-sd-list"></div>
       <form class="agy-sd-add">
         <input class="agy-sd-in-title" type="text" placeholder="Tên snippet mới (vd: XSS Polyglot)" maxlength="44" required />
@@ -119,8 +123,38 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
       </form>
     `;
     const listEl = drawer.querySelector('.agy-sd-list');
+    const addForm = drawer.querySelector('.agy-sd-add');
+    const tabBtns = drawer.querySelectorAll('.agy-sd-tab[data-tab]');
+    let activeTab = 'snippets';
     const renderList = () => {
       const items = loadScratchItems();
+      const ring = Array.isArray(window.__AGY_COPY_RING__) ? window.__AGY_COPY_RING__ : [];
+      tabBtns.forEach((b) => {
+        const t = b.dataset.tab;
+        b.classList.toggle('is-active', t === activeTab);
+        b.textContent = t === 'snippets' ? `Snippets (${items.length})` : `Copy gần đây (${ring.length})`;
+      });
+      if (addForm) addForm.style.display = activeTab === 'snippets' ? 'flex' : 'none';
+      if (activeTab === 'recent') {
+        if (!ring.length) {
+          listEl.innerHTML = '<div class="agy-sd-empty">Chưa có đoạn code/lệnh nào được copy trong phiên này.<br/>Bấm Copy / $ Copy / + Clean trên khung code để lưu tự động.</div>';
+          return;
+        }
+        listEl.innerHTML = ring.map((it, idx) => `
+          <div class="agy-sd-item" data-ridx="${idx}">
+            <div class="agy-sd-it-top">
+              <span class="agy-sd-it-meta"><span class="agy-sd-it-tag">${escapeHtml(it.tag || 'CODE')}</span><span class="agy-sd-it-time">${escapeHtml(it.time || '')}</span></span>
+            </div>
+            <pre class="agy-sd-it-code">${escapeHtml(it.text)}</pre>
+            <div class="agy-sd-it-act">
+              <button type="button" data-ract="ins">Chèn vào chat</button>
+              <button type="button" data-ract="cp">Copy</button>
+              <button type="button" data-ract="save" title="Lưu vĩnh viễn vào Snippets">+ Lưu</button>
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
       listEl.innerHTML = items.map((it, idx) => `
         <div class="agy-sd-item" data-idx="${idx}">
           <div class="agy-sd-it-top">
@@ -141,7 +175,38 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     const ac = new AbortController();
     window.__AGY_SCRATCH_AC__ = ac;
     drawer.querySelector('.agy-sd-close').addEventListener('click', closeScratchDrawer, { signal: ac.signal });
+    tabBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        activeTab = b.dataset.tab === 'recent' ? 'recent' : 'snippets';
+        renderList();
+      }, { signal: ac.signal });
+    });
     listEl.addEventListener('click', (e) => {
+      const rBtn = e.target.closest('button[data-ract]');
+      if (rBtn) {
+        const row = rBtn.closest('.agy-sd-item');
+        const rIdx = Number(row && row.dataset.ridx);
+        const ring = Array.isArray(window.__AGY_COPY_RING__) ? window.__AGY_COPY_RING__ : [];
+        const entry = ring[rIdx];
+        if (!entry) return;
+        const rAct = rBtn.dataset.ract;
+        if (rAct === 'ins') {
+          insertIntoComposer(entry.text);
+          closeScratchDrawer();
+        } else if (rAct === 'cp') {
+          copyStr(entry.text);
+          rBtn.textContent = 'Copied ✓';
+          setTimeout(() => { rBtn.textContent = 'Copy'; }, 950);
+        } else if (rAct === 'save') {
+          const items = loadScratchItems();
+          const firstLine = entry.text.split('\n')[0].trim().slice(0, 32) || 'Copied Snippet';
+          items.unshift({ id: 'c_' + Date.now().toString(36), title: firstLine, tag: entry.tag || 'CODE', body: entry.text });
+          saveScratchItems(items);
+          renderList();
+          if (typeof showQuickToast === 'function') showQuickToast('⌘ Đã lưu vào Snippets ✓');
+        }
+        return;
+      }
       const btn = e.target.closest('button[data-act]');
       if (!btn) return;
       const row = btn.closest('.agy-sd-item');

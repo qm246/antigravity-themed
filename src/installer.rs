@@ -546,7 +546,7 @@ fn run_doctor_bench(paths: &AppPaths, media_port: u16) {
             lazy_present += 1;
         }
     }
-    let css_mods = ["base.css", "reader.css", "studio.css", "jarvis.css", "pet.css", "overlays.css"];
+    let css_mods = ["base.css", "reader.css", "studio.css", "jarvis.css", "pet.css", "overlays.css", "home.css"];
     let mut css_total = 0u64;
     let mut css_present = 0usize;
     for c in css_mods {

@@ -8,6 +8,7 @@
 #agy-custom-theme-modal-dialog {
   --agy-st-accent: #94a3b8;
   animation: agyStudioPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  border-top: 1px solid var(--agy-st-accent) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 30px 84px rgba(0, 0, 0, 0.92) !important;
 }
 #agy-theme-modal-body::-webkit-scrollbar,
@@ -15,9 +16,9 @@
 #agy-theme-modal-body::-webkit-scrollbar-track,
 #agy-theme-scroll-container::-webkit-scrollbar-track { background: transparent; }
 #agy-theme-modal-body::-webkit-scrollbar-thumb,
-#agy-theme-scroll-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+#agy-theme-scroll-container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
 #agy-theme-modal-body::-webkit-scrollbar-thumb:hover,
-#agy-theme-scroll-container::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.30); }
+#agy-theme-scroll-container::-webkit-scrollbar-thumb:hover { background: var(--agy-st-accent, rgba(255, 255, 255, 0.34)); }
 #agy-custom-theme-modal-dialog input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
