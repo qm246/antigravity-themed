@@ -13,6 +13,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     applyTheme,
     cycleNextScene,
     openCustomThemeModal,
+    getMediaLibrary,
+    deriveMediaName,
+    isSameMediaUrl,
+    canonicalMediaKey,
+    extractProfileSnapshot,
   } = ctx;
 
   const STYLE_ID = 'agy-reader-styles';
@@ -21,6 +26,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const PROG_ID = 'agy-read-progress';
   const AURORA_ID = 'agy-aurora-bar';
   const SCROLL_PILL_ID = 'agy-scroll-pill';
+  const FILMSTRIP_ID = 'agy-filmstrip-bar';
   const HORIZON_ID = 'agy-horizon-glow';
   const EDGE_TOP_ID = 'agy-edge-top';
   const EDGE_BOT_ID = 'agy-edge-bot';
@@ -34,16 +40,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const PIN_STORE_KEY = 'agy_conv_pins_v1';
   const POMO_STORE_KEY = 'agy_pomo_v1';
 
-  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__', '__AGY_INSP_AC__', '__AGY_PARALLAX_AC__'].forEach((k) => {
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__', '__AGY_INSP_AC__', '__AGY_PARALLAX_AC__', '__AGY_SPEC_AC__', '__AGY_FILMSTRIP_AC__'].forEach((k) => {
     if (window[k]) {
       try { window[k].abort(); } catch (e) {}
       window[k] = null;
     }
   });
-  if (window.__AGY_PARALLAX_RAF__) {
-    cancelAnimationFrame(window.__AGY_PARALLAX_RAF__);
-    window.__AGY_PARALLAX_RAF__ = 0;
-  }
+  ['__AGY_PARALLAX_RAF__', '__AGY_CODE_SLICE_RAF__', '__AGY_SPEC_RAF__'].forEach((k) => {
+    if (window[k]) {
+      cancelAnimationFrame(window[k]);
+      window[k] = 0;
+    }
+  });
   ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__', '__AGY_AURORA_DONE_T__'].forEach((k) => {
     if (window[k]) {
       clearTimeout(window[k]);
@@ -64,6 +72,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_SIDEBAR_SCROLLER__ = null;
   window.__AGY_MAIN_BODY__ = null;
   window.__AGY_GREET_EL__ = null;
+  window.__AGY_SPEC_EL__ = null;
   window.__AGY_ACTIVE_TURN_IDX__ = -1;
   window.__AGY_ACTIVE_PATH__ = '';
   window.__AGY_ACTIVE_ROW__ = null;
@@ -73,7 +82,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -450,7 +459,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function cleanNodeText(el) {
     if (!el) return '';
     const clone = el.cloneNode(true);
-    clone.querySelectorAll('.agy-code-bar, .agy-tbl-bar, .sr-only').forEach((n) => n.remove());
+    clone.querySelectorAll('.agy-code-bar, .agy-tbl-bar, .agy-mini-toc, .sr-only').forEach((n) => n.remove());
     return (clone.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
@@ -602,7 +611,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!node) return '';
     if (node.nodeType === 3) return node.textContent || '';
     if (node.nodeType !== 1) return '';
-    if (node.matches('.agy-code-bar, .agy-tbl-bar, .sr-only, button, svg, style, script')) return '';
+    if (node.matches('.agy-code-bar, .agy-tbl-bar, .agy-mini-toc, .sr-only, button, svg, style, script')) return '';
     const tag = node.tagName.toLowerCase();
     if (tag === 'pre') {
       const lang = detectCodeLang(node);
@@ -1382,7 +1391,280 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  function unbindComposerSpecular() {
+    if (window.__AGY_SPEC_AC__) {
+      try { window.__AGY_SPEC_AC__.abort(); } catch (e) {}
+      window.__AGY_SPEC_AC__ = null;
+    }
+    if (window.__AGY_SPEC_RAF__) {
+      cancelAnimationFrame(window.__AGY_SPEC_RAF__);
+      window.__AGY_SPEC_RAF__ = 0;
+    }
+    if (window.__AGY_SPEC_EL__) {
+      try {
+        delete window.__AGY_SPEC_EL__.dataset.agyCompHover;
+        window.__AGY_SPEC_EL__.style.removeProperty('--agy-comp-mx');
+      } catch (e) {}
+      window.__AGY_SPEC_EL__ = null;
+    }
+  }
+
+  function bindComposerSpecular(shell) {
+    if (!shell) return;
+    const comp = shell.querySelector('.surface-composer');
+    if (!comp) {
+      unbindComposerSpecular();
+      return;
+    }
+    if (window.__AGY_SPEC_EL__ === comp && window.__AGY_SPEC_AC__) return;
+    unbindComposerSpecular();
+    const ac = new AbortController();
+    window.__AGY_SPEC_AC__ = ac;
+    window.__AGY_SPEC_EL__ = comp;
+    let lastX = 0;
+    comp.addEventListener('pointermove', (e) => {
+      if (document.hidden || (document.documentElement && document.documentElement.dataset.agyIdle === '1')) return;
+      lastX = e.clientX;
+      if (window.__AGY_SPEC_RAF__) return;
+      window.__AGY_SPEC_RAF__ = requestAnimationFrame(() => {
+        window.__AGY_SPEC_RAF__ = 0;
+        if (!comp.isConnected) return;
+        const r = comp.getBoundingClientRect();
+        if (r.width <= 0) return;
+        const pct = Math.max(0, Math.min(100, ((lastX - r.left) / r.width) * 100));
+        comp.style.setProperty('--agy-comp-mx', `${pct.toFixed(1)}%`);
+        if (comp.dataset.agyCompHover !== '1') comp.dataset.agyCompHover = '1';
+      });
+    }, { passive: true, signal: ac.signal });
+    comp.addEventListener('pointerleave', () => {
+      delete comp.dataset.agyCompHover;
+    }, { passive: true, signal: ac.signal });
+  }
+
+  function syncSemanticCallouts(shell, isRunning) {
+    if (!shell) return;
+    const allResps = isRunning ? shell.querySelectorAll('[data-testid="agent-response"]') : null;
+    const activeResp = (allResps && allResps.length) ? allResps[allResps.length - 1] : null;
+    const bqs = shell.querySelectorAll('[data-testid="agent-response"] blockquote:not([data-agy-callout-chk]), [data-side-panel-body="true"] blockquote:not([data-agy-callout-chk])');
+    for (let i = 0; i < bqs.length; i++) {
+      const bq = bqs[i];
+      if (activeResp && activeResp.contains(bq)) continue;
+      bq.dataset.agyCalloutChk = '1';
+      const head = (bq.textContent || '').replace(/^\s+/, '').slice(0, 42);
+      if (!head) continue;
+      let kind = '';
+      if (/^(?:\[!NOTE\]|Note\s*[:—-]|Lưu ý\s*[:—-]|Ghi chú\s*[:—-])/i.test(head)) kind = 'note';
+      else if (/^(?:\[!TIP\]|Tip\s*[:—-]|Mẹo\s*[:—-]|Gợi ý\s*[:—-])/i.test(head)) kind = 'tip';
+      else if (/^(?:\[!IMPORTANT\]|Important\s*[:—-]|Quan trọng\s*[:—-])/i.test(head)) kind = 'important';
+      else if (/^(?:\[!WARNING\]|Warning\s*[:—-]|Cảnh báo\s*[:—-])/i.test(head)) kind = 'warn';
+      else if (/^(?:\[!CAUTION\]|Caution\s*[:—-]|Nguy hiểm\s*[:—-])/i.test(head)) kind = 'caution';
+      if (kind) bq.dataset.agyCallout = kind;
+    }
+  }
+
+  function syncResponseTocs(shell, isRunning) {
+    if (!shell) return;
+    const allResps = isRunning ? shell.querySelectorAll('[data-testid="agent-response"]') : null;
+    const activeResp = (allResps && allResps.length) ? allResps[allResps.length - 1] : null;
+    const cards = shell.querySelectorAll('[data-testid="agent-response"]:not([data-agy-toc-chk])');
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (activeResp && card === activeResp) continue;
+      const rawHeads = Array.from(card.querySelectorAll('h2, h3')).filter((h) => {
+        if (h.closest('.agy-mini-toc')) return false;
+        return Boolean((h.textContent || '').trim());
+      });
+      card.dataset.agyTocChk = String(rawHeads.length);
+      if (rawHeads.length < 3) continue;
+      if (card.querySelector(':scope > .agy-mini-toc')) continue;
+      card.dataset.agyTocReady = '1';
+      const toc = document.createElement('div');
+      toc.className = 'agy-mini-toc';
+      const tog = document.createElement('button');
+      tog.type = 'button';
+      tog.className = 'agy-toc-toggle';
+      tog.textContent = `≡ Mục lục (${rawHeads.length})`;
+      tog.title = 'Nhảy nhanh tới các tiêu đề trong câu trả lời này';
+      const menu = document.createElement('div');
+      menu.className = 'agy-toc-menu';
+      rawHeads.forEach((h) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'agy-toc-item';
+        btn.dataset.lvl = h.tagName === 'H3' ? '3' : '2';
+        btn.textContent = (h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 64);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toc.classList.remove('agy-toc-open');
+          h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          flashElement(h);
+        });
+        menu.appendChild(btn);
+      });
+      tog.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toc.classList.toggle('agy-toc-open');
+      });
+      toc.appendChild(tog);
+      toc.appendChild(menu);
+      card.appendChild(toc);
+    }
+  }
+
+  function getPosterThumbUrl(kind, rawUrl) {
+    if (!rawUrl) return '';
+    if (kind === 'video') {
+      const itemKey = typeof canonicalMediaKey === 'function' ? canonicalMediaKey(rawUrl) : '';
+      const mediaFile = itemKey.startsWith('user_media/') ? itemKey.slice('user_media/'.length) : '';
+      const stem = mediaFile
+        ? mediaFile.replace(/\.[^.\/]+$/, '').replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^\.+|\.+$/g, '').slice(0, 120)
+        : '';
+      return stem ? resolveMediaUrl(`user_media/.posters/${encodeURIComponent(stem)}.webp`) : '';
+    }
+    return resolveMediaUrl(rawUrl);
+  }
+
+  function closeFilmstripBar() {
+    if (window.__AGY_FILMSTRIP_AC__) {
+      try { window.__AGY_FILMSTRIP_AC__.abort(); } catch (e) {}
+      window.__AGY_FILMSTRIP_AC__ = null;
+    }
+    const bar = document.getElementById(FILMSTRIP_ID);
+    if (bar) bar.remove();
+  }
+
+  function toggleFilmstripBar() {
+    if (document.getElementById(FILMSTRIP_ID)) {
+      closeFilmstripBar();
+      return false;
+    }
+    if (typeof getMediaLibrary !== 'function') return false;
+    const st = getState();
+    const videos = getMediaLibrary('video', null, st.customVideo).map((it) => ({ ...it, kind: 'video' }));
+    const images = getMediaLibrary('image', null, st.customWp).map((it) => ({ ...it, kind: 'image' }));
+    const entries = st.wpMode === 'image' ? [...images, ...videos] : [...videos, ...images];
+    if (!entries.length) {
+      if (typeof showQuickToast === 'function') showQuickToast('Chưa có ảnh/video nền trong thư viện');
+      return false;
+    }
+    if (!document.getElementById(STYLE_ID)) {
+      const { accent } = getActiveAccent();
+      ensureStyles(accent, Boolean(st.uiCraft));
+    }
+
+    const bar = document.createElement('div');
+    bar.id = FILMSTRIP_ID;
+    bar.setAttribute('role', 'dialog');
+    bar.setAttribute('aria-label', 'Quick Filmstrip Scene Bar');
+
+    const activeIdxInit = entries.findIndex((it) => (
+      it.kind === st.wpMode && isSameMediaUrl(it.url, it.kind === 'video' ? st.customVideo : st.customWp)
+    ));
+    let curIdx = activeIdxInit >= 0 ? activeIdxInit : 0;
+
+    const getName = (it) => it.name || deriveMediaName(it.url, it.kind === 'video' ? 'Video' : 'Ảnh');
+    const hdrHtml = `
+      <div class="agy-fs-hdr">
+        <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
+          <span style="color:var(--agy-primary, #94a3b8);font-weight:600;flex-shrink:0;">FILMSTRIP · ${entries.length}</span>
+          <span class="agy-fs-title" id="agy-fs-hover-name">${escapeHtml(getName(entries[curIdx]))}</span>
+        </span>
+        <span style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0;">
+          <span style="opacity:0.72;">←/→ ĐỔI · ESC ĐÓNG</span>
+          <button type="button" id="agy-fs-close" class="agy-code-pill" style="padding:1px 6px;">✕</button>
+        </span>
+      </div>
+      <div class="agy-fs-track"></div>
+    `;
+    bar.innerHTML = hdrHtml;
+    const hoverLbl = bar.querySelector('#agy-fs-hover-name');
+    const track = bar.querySelector('.agy-fs-track');
+
+    const activateEntry = (idx) => {
+      const target = entries[idx];
+      if (!target || !target.url) return;
+      curIdx = idx;
+      const cur = getState();
+      const prevKey = canonicalMediaKey(cur.wpMode === 'video' ? (cur.customVideo || '') : (cur.customWp || ''));
+      const nextKey = canonicalMediaKey(target.url);
+      const profiles = { ...(cur.mediaProfiles || {}) };
+      if (cur.autoMediaProfile && prevKey && prevKey !== nextKey && typeof extractProfileSnapshot === 'function') {
+        profiles[prevKey] = extractProfileSnapshot(cur);
+      }
+      const restored = (cur.autoMediaProfile && nextKey && profiles[nextKey]) ? profiles[nextKey] : null;
+      const patch = target.kind === 'video'
+        ? { ...(restored || {}), wpMode: 'video', customVideo: target.url, wpEnabled: true, focusMode: false, mediaProfiles: profiles }
+        : { ...(restored || {}), wpMode: 'image', customWp: target.url, wpEnabled: true, focusMode: false, mediaProfiles: profiles };
+      applyTheme(patch, { crossfade: target.kind !== 'video' });
+      track.querySelectorAll('.agy-fs-item').forEach((el, j) => {
+        el.classList.toggle('agy-fs-active', j === idx);
+        if (j === idx) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      });
+      if (hoverLbl) hoverLbl.textContent = getName(target);
+      if (typeof showQuickToast === 'function') {
+        showQuickToast(`${target.kind === 'video' ? '🎬' : '🖼'} ${getName(target)}`);
+      }
+    };
+
+    entries.forEach((it, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `agy-fs-item${idx === activeIdxInit ? ' agy-fs-active' : ''}`;
+      const thumb = getPosterThumbUrl(it.kind, it.url);
+      const label = getName(it);
+      btn.innerHTML = `
+        ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'" />` : ''}
+        <span class="agy-fs-scrim"></span>
+        <span class="agy-fs-badge">${it.kind === 'video' ? 'VIDEO' : 'IMG'}</span>
+        <span class="agy-fs-lbl">${escapeHtml(label)}</span>
+      `;
+      btn.addEventListener('mouseenter', () => {
+        if (hoverLbl) hoverLbl.textContent = `${label} (${it.kind === 'video' ? 'Video' : 'Ảnh'})`;
+      });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        activateEntry(idx);
+      });
+      track.appendChild(btn);
+    });
+
+    bar.querySelector('#agy-fs-close').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeFilmstripBar();
+    });
+    document.body.appendChild(bar);
+    const activeBtn = track.querySelector('.agy-fs-active');
+    if (activeBtn) activeBtn.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+    const ac = new AbortController();
+    window.__AGY_FILMSTRIP_AC__ = ac;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFilmstripBar();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        activateEntry((curIdx + 1) % entries.length);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        activateEntry((curIdx - 1 + entries.length) % entries.length);
+      }
+    }, { capture: true, signal: ac.signal });
+    setTimeout(() => {
+      if (!window.__AGY_FILMSTRIP_AC__) return;
+      document.addEventListener('pointerdown', (e) => {
+        if (!bar.isConnected) return;
+        if (bar.contains(e.target)) return;
+        closeFilmstripBar();
+      }, { capture: true, signal: ac.signal });
+    }, 0);
+    return true;
+  }
+
   function teardownCraftDom() {
+    unbindComposerSpecular();
+    closeFilmstripBar();
     if (window.__AGY_CRAFT_AC__) {
       try { window.__AGY_CRAFT_AC__.abort(); } catch (e) {}
       window.__AGY_CRAFT_AC__ = null;
@@ -1403,11 +1685,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_UNREAD_DONE__ = false;
     if (typeof window.__AGY_WIDE_CLOSE__ === 'function') { try { window.__AGY_WIDE_CLOSE__(); } catch (e) {} }
     if (typeof window.__AGY_LB_CLOSE__ === 'function') { try { window.__AGY_LB_CLOSE__(); } catch (e) {} }
-    [PROG_ID, AURORA_ID, SCROLL_PILL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+    [PROG_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
-    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs]').forEach((el) => {
+    document.querySelectorAll('.agy-mini-toc').forEach((n) => n.remove());
+    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs],[data-agy-toc-chk],[data-agy-toc-ready],[data-agy-callout],[data-agy-callout-chk]').forEach((el) => {
       delete el.dataset.agyChatScroller;
       delete el.dataset.agySidebarScroller;
       delete el.dataset.agySideScroller;
@@ -1418,6 +1701,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       delete el.dataset.agyCv;
       delete el.dataset.agyOffscreen;
       delete el.dataset.agyIoObs;
+      delete el.dataset.agyTocChk;
+      delete el.dataset.agyTocReady;
+      delete el.dataset.agyCallout;
+      delete el.dataset.agyCalloutChk;
     });
   }
 
@@ -1467,6 +1754,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       return;
     }
     syncActiveSidebarRow(shell);
+    bindComposerSpecular(shell);
 
     const mainBody = mainBodyOverride || getMainBody(shell);
     if (!mainBody) return;
@@ -1813,7 +2101,215 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
+  function enhanceCodeBlock(pre, isRunning) {
+    if (!pre || !pre.isConnected) return;
+    const codeEl = pre.querySelector('code') || pre;
+    const text = (codeEl.textContent || '');
+    const sig = `${text.length}:${isRunning ? 1 : 0}`;
+    if (pre.dataset.agyCodeReady === '1' && pre.dataset.agyCodeSig === sig) {
+      if (!isRunning) pre.dataset.agyCodeDone = '1';
+      return;
+    }
+    pre.dataset.agyCodeSig = sig;
+    if (!isRunning) pre.dataset.agyCodeDone = '1';
+    else delete pre.dataset.agyCodeDone;
+    const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
+    const lang = detectCodeLang(pre);
+    const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
+    const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
+    const isUltraLong = !isRunning && lineCount >= 55;
+    const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
+    const isSaveWorthy = !isRunning && lineCount >= 6;
+    const shellMode = isShellBlock(lang, text);
+
+    let bar = pre.querySelector(':scope > .agy-code-bar');
+    if (!bar) {
+      pre.dataset.agyCodeReady = '1';
+      bar = document.createElement('div');
+      bar.className = 'agy-code-bar';
+
+      const meta = document.createElement('span');
+      meta.className = 'agy-code-meta';
+      bar.appendChild(meta);
+
+      const wrapBtn = document.createElement('button');
+      wrapBtn.type = 'button';
+      wrapBtn.className = 'agy-code-pill agy-code-wrap-btn';
+      wrapBtn.textContent = 'Wrap';
+      wrapBtn.title = 'Bật/tắt tự xuống dòng (Word Wrap)';
+      wrapBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const on = pre.classList.toggle('agy-code-wrap');
+        wrapBtn.classList.toggle('active', on);
+      });
+      bar.appendChild(wrapBtn);
+      pre.appendChild(bar);
+    }
+
+    const metaEl = bar.querySelector('.agy-code-meta');
+    if (metaEl) {
+      metaEl.textContent = shortLang ? `${shortLang} · ${lineCount}L` : `${lineCount}L`;
+    }
+
+    if (shellMode && !bar.querySelector('.agy-code-shcopy-btn')) {
+      const shBtn = document.createElement('button');
+      shBtn.type = 'button';
+      shBtn.className = 'agy-code-pill agy-code-shcopy-btn';
+      shBtn.textContent = '$ Copy';
+      shBtn.title = 'Copy lệnh sạch (tự bỏ tiền tố $ đầu dòng)';
+      shBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curCode = (pre.querySelector('code') || pre).textContent || '';
+        copyText(cleanShellText(curCode)).then(() => {
+          shBtn.textContent = 'Copied ✓';
+          shBtn.classList.add('active');
+          setTimeout(() => {
+            shBtn.textContent = '$ Copy';
+            shBtn.classList.remove('active');
+          }, 1200);
+        });
+      });
+      const oldCp = bar.querySelector('.agy-code-copy-btn');
+      if (oldCp) oldCp.remove();
+      const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
+      bar.insertBefore(shBtn, wrapBtn || null);
+    } else if (!shellMode && !bar.querySelector('.agy-code-copy-btn') && !bar.querySelector('.agy-code-shcopy-btn')) {
+      const cpBtn = document.createElement('button');
+      cpBtn.type = 'button';
+      cpBtn.className = 'agy-code-pill agy-code-copy-btn';
+      cpBtn.textContent = 'Copy';
+      cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
+      cpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curCode = (pre.querySelector('code') || pre).textContent || '';
+        copyText(curCode.replace(/\n$/, '')).then(() => {
+          cpBtn.textContent = 'Copied ✓';
+          cpBtn.classList.add('active');
+          setTimeout(() => {
+            cpBtn.textContent = 'Copy';
+            cpBtn.classList.remove('active');
+          }, 1200);
+        });
+      });
+      const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
+      bar.insertBefore(cpBtn, wrapBtn || null);
+    }
+
+    if (isSaveWorthy && !bar.querySelector('.agy-code-save-btn')) {
+      const EXT_MAP = { python: 'py', py: 'py', javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts', ts: 'ts', tsx: 'tsx', bash: 'sh', sh: 'sh', zsh: 'zsh', shell: 'sh', rust: 'rs', rs: 'rs', cpp: 'cpp', 'c++': 'cpp', c: 'c', sql: 'sql', json: 'json', yaml: 'yml', yml: 'yml', html: 'html', xml: 'xml', css: 'css', go: 'go', java: 'java', php: 'php', ruby: 'rb', md: 'md', markdown: 'md' };
+      const sBtn = document.createElement('button');
+      sBtn.type = 'button';
+      sBtn.className = 'agy-code-pill agy-code-save-btn';
+      sBtn.textContent = '↓';
+      sBtn.title = 'Tải nhanh khối code về máy (.py/.sh/.json/...)';
+      sBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curCode = ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '');
+        const ext = EXT_MAP[detectCodeLang(pre)] || 'txt';
+        const fname = `snippet-${Date.now().toString(36).slice(-4)}.${ext}`;
+        const blob = new Blob([curCode + '\n'], { type: 'text/plain;charset=utf-8' });
+        const u = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = u;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 3000);
+        sBtn.textContent = '✓';
+        sBtn.classList.add('active');
+        setTimeout(() => { sBtn.textContent = '↓'; sBtn.classList.remove('active'); }, 1100);
+        if (typeof showQuickToast === 'function') showQuickToast(`↓ Đã tải ${fname}`);
+      });
+      bar.appendChild(sBtn);
+    }
+
+    if (isWideWorthy && !bar.querySelector('.agy-code-wide-btn')) {
+      const wBtn = document.createElement('button');
+      wBtn.type = 'button';
+      wBtn.className = 'agy-code-pill agy-code-wide-btn';
+      wBtn.textContent = 'Rộng';
+      wBtn.title = 'Mở rộng khối code 92% chiều ngang màn hình';
+      wBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const lbl = shortLang ? `Code Inspector · ${shortLang} (${lineCount} dòng)` : `Code Inspector (${lineCount} dòng)`;
+        openWideInspector('code', pre, lbl);
+      });
+      bar.appendChild(wBtn);
+    }
+
+    if (isUltraLong && !pre.dataset.agyUserToggled && !pre.dataset.agyAutoFolded) {
+      pre.dataset.agyAutoFolded = '1';
+      pre.classList.add('agy-code-collapsed');
+    }
+
+    let foldBtn = bar.querySelector('.agy-code-fold-btn');
+    if (isLong && !foldBtn) {
+      foldBtn = document.createElement('button');
+      foldBtn.type = 'button';
+      foldBtn.className = 'agy-code-pill agy-code-fold-btn';
+      const syncLbl = () => {
+        const collapsed = pre.classList.contains('agy-code-collapsed');
+        const curLines = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
+        foldBtn.textContent = collapsed ? `Mở (${curLines}L)` : `Gọn (${curLines}L)`;
+        foldBtn.classList.toggle('active', collapsed);
+      };
+      foldBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pre.dataset.agyUserToggled = '1';
+        pre.classList.toggle('agy-code-collapsed');
+        syncLbl();
+      });
+      syncLbl();
+      const afterMeta = metaEl ? metaEl.nextSibling : bar.firstChild;
+      bar.insertBefore(foldBtn, afterMeta);
+    } else if (foldBtn) {
+      const collapsed = pre.classList.contains('agy-code-collapsed');
+      foldBtn.textContent = collapsed ? `Mở (${lineCount}L)` : `Gọn (${lineCount}L)`;
+      foldBtn.classList.toggle('active', collapsed);
+    }
+
+    // Smart Diff & Terminal Log Enhancer (plain finalized blocks <= 400L; byte-identical textContent!)
+    if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
+      const isDiff = lang === 'diff' || lang === 'patch' || (/^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text));
+      const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL)\]|(?:ERROR|WARN(?:ING)?|FATAL|Traceback|Exception)\b)/m.test(text);
+      if (isDiff || isLog) {
+        codeEl.dataset.agyRichDone = '1';
+        const lines = text.split('\n');
+        const frag = document.createDocumentFragment();
+        for (let li = 0; li < lines.length; li++) {
+          const ln = lines[li];
+          let cls = '';
+          if (isDiff) {
+            if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-ln agy-diff-add';
+            else if (/^-(?!--)/.test(ln)) cls = 'agy-ln agy-diff-del';
+            else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
+          } else {
+            if (/\b(?:ERROR|FATAL|FAIL|Traceback|Exception)\b|\[(?:ERR|ERROR|FAIL)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
+            else if (/\bWARN(?:ING)?\b|\[WARN\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
+            else if (/\[OK\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
+          }
+          if (cls) {
+            const sp = document.createElement('span');
+            sp.className = cls;
+            sp.textContent = ln;
+            frag.appendChild(sp);
+          } else {
+            frag.appendChild(document.createTextNode(ln));
+          }
+          if (li < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
+        }
+        codeEl.textContent = '';
+        codeEl.appendChild(frag);
+      }
+    }
+  }
+
   function syncCodeBlocks(shell, enabled) {
+    if (window.__AGY_CODE_SLICE_RAF__) {
+      cancelAnimationFrame(window.__AGY_CODE_SLICE_RAF__);
+      window.__AGY_CODE_SLICE_RAF__ = 0;
+    }
     if (!enabled) {
       shell.querySelectorAll('[data-testid="agent-response"] pre, [data-side-panel-body="true"] pre').forEach((pre) => {
         const bar = pre.querySelector(':scope > .agy-code-bar');
@@ -1827,213 +2323,39 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       return;
     }
     const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
-    const pres = shell.querySelectorAll(
+    const pres = Array.from(shell.querySelectorAll(
       isRunning
         ? '[data-testid="agent-response"] pre, [data-side-panel-body="true"] pre'
         : '[data-testid="agent-response"] pre:not([data-agy-code-done]), [data-side-panel-body="true"] pre:not([data-agy-code-done])'
-    );
-    pres.forEach((pre) => {
-      const codeEl = pre.querySelector('code') || pre;
-      const text = (codeEl.textContent || '');
-      const sig = `${text.length}:${isRunning ? 1 : 0}`;
-      if (pre.dataset.agyCodeReady === '1' && pre.dataset.agyCodeSig === sig) {
-        if (!isRunning) pre.dataset.agyCodeDone = '1';
-        return;
+    ));
+    if (!pres.length) return;
+    if (pres.length <= 4) {
+      for (let i = 0; i < pres.length; i++) enhanceCodeBlock(pres[i], isRunning);
+      return;
+    }
+    // Time-Sliced Frame Scheduler (4ms budget per RAF for ProMotion 120Hz fluidity)
+    const vh = window.innerHeight || 900;
+    const visible = [];
+    const deferred = [];
+    for (let i = 0; i < pres.length; i++) {
+      const r = pres[i].getBoundingClientRect();
+      if (r.bottom >= -180 && r.top <= vh + 180) visible.push(pres[i]);
+      else deferred.push(pres[i]);
+    }
+    const queue = [...visible, ...deferred];
+    let idx = 0;
+    const runSlice = () => {
+      window.__AGY_CODE_SLICE_RAF__ = 0;
+      const deadline = performance.now() + 4.0;
+      while (idx < queue.length) {
+        enhanceCodeBlock(queue[idx++], isRunning);
+        if (idx >= visible.length && performance.now() >= deadline) break;
       }
-      pre.dataset.agyCodeSig = sig;
-      if (!isRunning) pre.dataset.agyCodeDone = '1';
-      else delete pre.dataset.agyCodeDone;
-      const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
-      const lang = detectCodeLang(pre);
-      const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
-      const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
-      const isUltraLong = !isRunning && lineCount >= 55;
-      const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
-      const isSaveWorthy = !isRunning && lineCount >= 6;
-      const shellMode = isShellBlock(lang, text);
-
-      let bar = pre.querySelector(':scope > .agy-code-bar');
-      if (!bar) {
-        pre.dataset.agyCodeReady = '1';
-        bar = document.createElement('div');
-        bar.className = 'agy-code-bar';
-
-        const meta = document.createElement('span');
-        meta.className = 'agy-code-meta';
-        bar.appendChild(meta);
-
-        const wrapBtn = document.createElement('button');
-        wrapBtn.type = 'button';
-        wrapBtn.className = 'agy-code-pill agy-code-wrap-btn';
-        wrapBtn.textContent = 'Wrap';
-        wrapBtn.title = 'Bật/tắt tự xuống dòng (Word Wrap)';
-        wrapBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const on = pre.classList.toggle('agy-code-wrap');
-          wrapBtn.classList.toggle('active', on);
-        });
-        bar.appendChild(wrapBtn);
-        pre.appendChild(bar);
+      if (idx < queue.length) {
+        window.__AGY_CODE_SLICE_RAF__ = requestAnimationFrame(runSlice);
       }
-
-      const metaEl = bar.querySelector('.agy-code-meta');
-      if (metaEl) {
-        metaEl.textContent = shortLang ? `${shortLang} · ${lineCount}L` : `${lineCount}L`;
-      }
-
-      if (shellMode && !bar.querySelector('.agy-code-shcopy-btn')) {
-        const shBtn = document.createElement('button');
-        shBtn.type = 'button';
-        shBtn.className = 'agy-code-pill agy-code-shcopy-btn';
-        shBtn.textContent = '$ Copy';
-        shBtn.title = 'Copy lệnh sạch (tự bỏ tiền tố $ đầu dòng)';
-        shBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const curCode = (pre.querySelector('code') || pre).textContent || '';
-          copyText(cleanShellText(curCode)).then(() => {
-            shBtn.textContent = 'Copied ✓';
-            shBtn.classList.add('active');
-            setTimeout(() => {
-              shBtn.textContent = '$ Copy';
-              shBtn.classList.remove('active');
-            }, 1200);
-          });
-        });
-        const oldCp = bar.querySelector('.agy-code-copy-btn');
-        if (oldCp) oldCp.remove();
-        const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
-        bar.insertBefore(shBtn, wrapBtn || null);
-      } else if (!shellMode && !bar.querySelector('.agy-code-copy-btn') && !bar.querySelector('.agy-code-shcopy-btn')) {
-        const cpBtn = document.createElement('button');
-        cpBtn.type = 'button';
-        cpBtn.className = 'agy-code-pill agy-code-copy-btn';
-        cpBtn.textContent = 'Copy';
-        cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
-        cpBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const curCode = (pre.querySelector('code') || pre).textContent || '';
-          copyText(curCode.replace(/\n$/, '')).then(() => {
-            cpBtn.textContent = 'Copied ✓';
-            cpBtn.classList.add('active');
-            setTimeout(() => {
-              cpBtn.textContent = 'Copy';
-              cpBtn.classList.remove('active');
-            }, 1200);
-          });
-        });
-        const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
-        bar.insertBefore(cpBtn, wrapBtn || null);
-      }
-
-      if (isSaveWorthy && !bar.querySelector('.agy-code-save-btn')) {
-        const EXT_MAP = { python: 'py', py: 'py', javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts', ts: 'ts', tsx: 'tsx', bash: 'sh', sh: 'sh', zsh: 'zsh', shell: 'sh', rust: 'rs', rs: 'rs', cpp: 'cpp', 'c++': 'cpp', c: 'c', sql: 'sql', json: 'json', yaml: 'yml', yml: 'yml', html: 'html', xml: 'xml', css: 'css', go: 'go', java: 'java', php: 'php', ruby: 'rb', md: 'md', markdown: 'md' };
-        const sBtn = document.createElement('button');
-        sBtn.type = 'button';
-        sBtn.className = 'agy-code-pill agy-code-save-btn';
-        sBtn.textContent = '↓';
-        sBtn.title = 'Tải nhanh khối code về máy (.py/.sh/.json/...)';
-        sBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const curCode = ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '');
-          const ext = EXT_MAP[detectCodeLang(pre)] || 'txt';
-          const fname = `snippet-${Date.now().toString(36).slice(-4)}.${ext}`;
-          const blob = new Blob([curCode + '\n'], { type: 'text/plain;charset=utf-8' });
-          const u = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = u;
-          a.download = fname;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(u), 3000);
-          sBtn.textContent = '✓';
-          sBtn.classList.add('active');
-          setTimeout(() => { sBtn.textContent = '↓'; sBtn.classList.remove('active'); }, 1100);
-          if (typeof showQuickToast === 'function') showQuickToast(`↓ Đã tải ${fname}`);
-        });
-        bar.appendChild(sBtn);
-      }
-
-      if (isWideWorthy && !bar.querySelector('.agy-code-wide-btn')) {
-        const wBtn = document.createElement('button');
-        wBtn.type = 'button';
-        wBtn.className = 'agy-code-pill agy-code-wide-btn';
-        wBtn.textContent = 'Rộng';
-        wBtn.title = 'Mở rộng khối code 92% chiều ngang màn hình';
-        wBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const lbl = shortLang ? `Code Inspector · ${shortLang} (${lineCount} dòng)` : `Code Inspector (${lineCount} dòng)`;
-          openWideInspector('code', pre, lbl);
-        });
-        bar.appendChild(wBtn);
-      }
-
-      if (isUltraLong && !pre.dataset.agyUserToggled && !pre.dataset.agyAutoFolded) {
-        pre.dataset.agyAutoFolded = '1';
-        pre.classList.add('agy-code-collapsed');
-      }
-
-      let foldBtn = bar.querySelector('.agy-code-fold-btn');
-      if (isLong && !foldBtn) {
-        foldBtn = document.createElement('button');
-        foldBtn.type = 'button';
-        foldBtn.className = 'agy-code-pill agy-code-fold-btn';
-        const syncLbl = () => {
-          const collapsed = pre.classList.contains('agy-code-collapsed');
-          const curLines = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
-          foldBtn.textContent = collapsed ? `Mở (${curLines}L)` : `Gọn (${curLines}L)`;
-          foldBtn.classList.toggle('active', collapsed);
-        };
-        foldBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          pre.dataset.agyUserToggled = '1';
-          pre.classList.toggle('agy-code-collapsed');
-          syncLbl();
-        });
-        syncLbl();
-        const afterMeta = metaEl ? metaEl.nextSibling : bar.firstChild;
-        bar.insertBefore(foldBtn, afterMeta);
-      } else if (foldBtn) {
-        const collapsed = pre.classList.contains('agy-code-collapsed');
-        foldBtn.textContent = collapsed ? `Mở (${lineCount}L)` : `Gọn (${lineCount}L)`;
-        foldBtn.classList.toggle('active', collapsed);
-      }
-
-      // Smart Diff & Terminal Log Enhancer (plain finalized blocks <= 400L; byte-identical textContent!)
-      if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
-        const isDiff = lang === 'diff' || lang === 'patch' || (/^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text));
-        const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL)\]|(?:ERROR|WARN(?:ING)?|FATAL|Traceback|Exception)\b)/m.test(text);
-        if (isDiff || isLog) {
-          codeEl.dataset.agyRichDone = '1';
-          const lines = text.split('\n');
-          const frag = document.createDocumentFragment();
-          for (let li = 0; li < lines.length; li++) {
-            const ln = lines[li];
-            let cls = '';
-            if (isDiff) {
-              if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-ln agy-diff-add';
-              else if (/^-(?!--)/.test(ln)) cls = 'agy-ln agy-diff-del';
-              else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
-            } else {
-              if (/\b(?:ERROR|FATAL|FAIL|Traceback|Exception)\b|\[(?:ERR|ERROR|FAIL)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
-              else if (/\bWARN(?:ING)?\b|\[WARN\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
-              else if (/\[OK\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
-            }
-            if (cls) {
-              const sp = document.createElement('span');
-              sp.className = cls;
-              sp.textContent = ln;
-              frag.appendChild(sp);
-            } else {
-              frag.appendChild(document.createTextNode(ln));
-            }
-            if (li < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
-          }
-          codeEl.textContent = '';
-          codeEl.appendChild(frag);
-        }
-      }
-    });
+    };
+    runSlice();
   }
 
   // Clean Shot Pro: Non-destructive Privacy Redaction (JWT, API Keys, Bearer, Private IPv4, /Users/*)
@@ -2952,7 +3274,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_DOM_SCAN_TS__ = now;
       window.__AGY_DOM_SCAN_CNT__ = msgCnt;
       window.__AGY_DOM_SCAN_PATH__ = curPath;
-      if (craftOn) syncZoomableImages(shell);
+      const isRunningNow = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+      if (craftOn) {
+        syncZoomableImages(shell);
+        syncResponseTocs(shell, isRunningNow);
+        syncSemanticCallouts(shell, isRunningNow);
+      }
       syncCodeBlocks(shell, Boolean(st.codeTools));
       syncTableTools(shell, Boolean(st.codeTools));
     }
@@ -2960,6 +3287,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function cleanup() {
+    if (window.__AGY_CODE_SLICE_RAF__) {
+      cancelAnimationFrame(window.__AGY_CODE_SLICE_RAF__);
+      window.__AGY_CODE_SLICE_RAF__ = 0;
+    }
     unwrapRedactions();
     if (document.documentElement) delete document.documentElement.dataset.agyRedact;
     unbindAutoCalm();
@@ -3063,5 +3394,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_OPEN_FINDER__ = openChatFinder;
   window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
   window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
+  window.__AGY_TOGGLE_FILMSTRIP__ = toggleFilmstripBar;
   syncAll();
 };

@@ -26,9 +26,22 @@ pub type Md5Cache = Arc<Mutex<HashMap<String, (u64, u64, String)>>>;
 
 struct CachedEngineAsset {
     bytes: Arc<Vec<u8>>,
+    gzip_bytes: Option<Arc<Vec<u8>>>,
     etag: String,
     mime: &'static str,
     mtime_ns: u128,
+}
+
+fn make_cached_gzip(raw: &[u8]) -> Option<Arc<Vec<u8>>> {
+    if raw.len() < 512 {
+        return None;
+    }
+    let gz = crate::gzip::compress_gzip(raw);
+    if gz.len() + 32 < raw.len() {
+        Some(Arc::new(gz))
+    } else {
+        None
+    }
 }
 
 struct DistCacheInner {
@@ -153,10 +166,12 @@ impl MediaServer {
                     .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
                     .map(|d| d.as_nanos())
                     .unwrap_or(0);
+                let gzip_bytes = make_cached_gzip(&raw);
                 init_entries.insert(
                     css_name.to_string(),
                     CachedEngineAsset {
                         bytes: Arc::new(raw),
+                        gzip_bytes,
                         etag: format!("\"{size:x}-{mtime_ns:x}\""),
                         mime: "text/css; charset=utf-8",
                         mtime_ns,
@@ -2890,11 +2905,12 @@ fn serve_engine_cached(
     rel: &str,
     file_path: &Path,
     if_none_match: Option<&str>,
+    accept_gzip: bool,
     head_only: bool,
     cors: &str,
 ) -> Result<()> {
     let from_dist = file_path.starts_with(&paths.dist_dir);
-    let cached_hit: Option<(Arc<Vec<u8>>, String, &'static str)> = if from_dist {
+    let cached_hit: Option<(Arc<Vec<u8>>, Option<Arc<Vec<u8>>>, String, &'static str)> = if from_dist {
         if let Ok(mut guard) = dist_cache.lock() {
             if guard.watcher.is_none() && paths.dist_dir.is_dir() {
                 guard.watcher = crate::sys::DirWatcher::new(&paths.dist_dir);
@@ -2903,10 +2919,14 @@ fn serve_engine_cached(
                 if w.poll_changed() {
                     guard.entries.clear();
                 }
-                guard
-                    .entries
-                    .get(rel)
-                    .map(|e| (Arc::clone(&e.bytes), e.etag.clone(), e.mime))
+                guard.entries.get(rel).map(|e| {
+                    (
+                        Arc::clone(&e.bytes),
+                        e.gzip_bytes.as_ref().map(Arc::clone),
+                        e.etag.clone(),
+                        e.mime,
+                    )
+                })
             } else if let Some(entry) = guard.entries.get(rel) {
                 let fresh = fs::metadata(file_path).ok().is_some_and(|m| {
                     let mtime_ns = m
@@ -2918,7 +2938,12 @@ fn serve_engine_cached(
                     m.len() as usize == entry.bytes.len() && mtime_ns == entry.mtime_ns
                 });
                 if fresh {
-                    Some((Arc::clone(&entry.bytes), entry.etag.clone(), entry.mime))
+                    Some((
+                        Arc::clone(&entry.bytes),
+                        entry.gzip_bytes.as_ref().map(Arc::clone),
+                        entry.etag.clone(),
+                        entry.mime,
+                    ))
                 } else {
                     guard.entries.remove(rel);
                     None
@@ -2933,7 +2958,7 @@ fn serve_engine_cached(
         None
     };
 
-    let (bytes, etag, mime) = if let Some(hit) = cached_hit {
+    let (bytes, gzip_bytes, base_etag, mime) = if let Some(hit) = cached_hit {
         hit
     } else {
         let meta = fs::metadata(file_path)?;
@@ -2947,6 +2972,7 @@ fn serve_engine_cached(
         let etag = format!("\"{size:x}-{mtime_ns:x}\"");
         let mime = mime_for_path(file_path);
         let raw = fs::read(file_path)?;
+        let gzip_bytes = make_cached_gzip(&raw);
         let bytes = Arc::new(raw);
         if from_dist {
             if let Ok(mut guard) = dist_cache.lock() {
@@ -2954,6 +2980,7 @@ fn serve_engine_cached(
                     rel.to_string(),
                     CachedEngineAsset {
                         bytes: Arc::clone(&bytes),
+                        gzip_bytes: gzip_bytes.as_ref().map(Arc::clone),
                         etag: etag.clone(),
                         mime,
                         mtime_ns,
@@ -2961,26 +2988,39 @@ fn serve_engine_cached(
                 );
             }
         }
-        (bytes, etag, mime)
+        (bytes, gzip_bytes, etag, mime)
+    };
+
+    let use_gz = accept_gzip && gzip_bytes.is_some();
+    let etag = if use_gz {
+        format!("{}-gz\"", base_etag.trim_end_matches('"'))
+    } else {
+        base_etag
     };
 
     if let Some(inm) = if_none_match {
         if etag_matches(inm, &etag) {
             let hdr = format!(
-                "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n"
+                "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nVary: Accept-Encoding\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n"
             );
             stream.write_all(hdr.as_bytes())?;
             return Ok(());
         }
     }
 
-    let size = bytes.len();
+    let body: &[u8] = if use_gz {
+        gzip_bytes.as_deref().map(Vec::as_slice).unwrap_or(&bytes)
+    } else {
+        &bytes
+    };
+    let size = body.len();
+    let enc_hdr = if use_gz { "Content-Encoding: gzip\r\n" } else { "" };
     let hdr = format!(
-        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
+        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\n{enc_hdr}Vary: Accept-Encoding\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
-        stream.write_all(&bytes)?;
+        stream.write_all(body)?;
     }
     Ok(())
 }
@@ -3403,6 +3443,7 @@ fn handle_connection(
         let mut origin_hdr: Option<String> = None;
         let mut token_hdr: Option<String> = None;
         let mut conn_hdr: Option<String> = None;
+        let mut accept_gzip = false;
 
         for line in lines {
             if let Some((k, v)) = line.split_once(':') {
@@ -3424,6 +3465,10 @@ fn handle_connection(
                     token_hdr = Some(val.to_string());
                 } else if key.eq_ignore_ascii_case("connection") {
                     conn_hdr = Some(val.to_ascii_lowercase());
+                } else if key.eq_ignore_ascii_case("accept-encoding")
+                    && val.to_ascii_lowercase().contains("gzip")
+                {
+                    accept_gzip = true;
                 }
             }
         }
@@ -3812,6 +3857,7 @@ fn handle_connection(
                                 rel,
                                 &file_path,
                                 if_none_match_hdr.as_deref(),
+                                accept_gzip,
                                 head_only,
                                 &cors,
                             )?;
@@ -4317,6 +4363,30 @@ mod tests {
         );
         assert_eq!(st_c2, 200);
         assert_eq!(body_c2, b"body{color:#000;opacity:1}");
+
+        // Pre-compressed gzip RAM cache + Content-Encoding + Vary + distinct ETag/304
+        let big_css = "body{color:#fff;background:#000;}\n".repeat(60);
+        fs::write(&css_tmp, big_css.as_bytes()).unwrap();
+        fs::rename(&css_tmp, &css_path).unwrap();
+        let (st_gz, hdr_gz, body_gz) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_gz, 200);
+        assert!(hdr_gz.contains("Content-Encoding: gzip"));
+        assert!(hdr_gz.contains("Vary: Accept-Encoding"));
+        assert!(body_gz.len() < big_css.len() / 2);
+        let gz_etag = hdr_gz
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("gzip ETag")
+            .trim()
+            .to_string();
+        let (st_gz304, _, _) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept-Encoding: gzip\r\nIf-None-Match: {gz_etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_gz304, 304);
 
         // Zero-copy sendfile(2) verification: full 200 OK & mid-file 206 Range on 12 KiB binary
         let big_bin: Vec<u8> = (0..12288usize).map(|i| ((i * 37 + 13) & 0xff) as u8).collect();

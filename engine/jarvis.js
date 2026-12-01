@@ -19,38 +19,38 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     mark7: {
       code: 'MK-VII',
       tag: 'J.A.R.V.I.S. // MK-VII STARK HUD',
-      bg0: '#070609',
-      bg1: '#120d08',
-      p1: [245, 158, 11],
-      p2: [56, 189, 248],
-      p3: [252, 211, 77],
+      bg0: [7 / 255, 6 / 255, 9 / 255],
+      bg1: [20 / 255, 14 / 255, 9 / 255],
+      p1: [245 / 255, 158 / 255, 11 / 255],
+      p2: [56 / 255, 189 / 255, 248 / 255],
+      p3: [252 / 255, 211 / 255, 77 / 255],
     },
     malibu: {
       code: 'MALIBU',
       tag: 'MALIBU LAB // AETHER HOLOGRAM',
-      bg0: '#030811',
-      bg1: '#061527',
-      p1: [34, 211, 238],
-      p2: [255, 179, 0],
-      p3: [125, 211, 252],
+      bg0: [3 / 255, 8 / 255, 17 / 255],
+      bg1: [7 / 255, 23 / 255, 42 / 255],
+      p1: [34 / 255, 211 / 255, 238 / 255],
+      p2: [255 / 255, 179 / 255, 0 / 255],
+      p3: [186 / 255, 230 / 255, 253 / 255],
     },
     mark85: {
       code: 'MK-85',
       tag: 'STARK OS // MK-85 STEALTH CARBON',
-      bg0: '#06080d',
-      bg1: '#0d121d',
-      p1: [56, 189, 248],
-      p2: [203, 213, 225],
-      p3: [241, 245, 249],
+      bg0: [6 / 255, 8 / 255, 13 / 255],
+      bg1: [14 / 255, 19 / 255, 31 / 255],
+      p1: [56 / 255, 189 / 255, 248 / 255],
+      p2: [203 / 255, 213 / 255, 225 / 255],
+      p3: [241 / 255, 245 / 255, 249 / 255],
     },
     crimson: {
       code: 'BATTLE',
       tag: 'BATTLE MODE // RED TEAM TACTICAL',
-      bg0: '#080407',
-      bg1: '#17080e',
-      p1: [244, 63, 94],
-      p2: [245, 158, 11],
-      p3: [253, 164, 175],
+      bg0: [8 / 255, 4 / 255, 7 / 255],
+      bg1: [26 / 255, 9 / 255, 15 / 255],
+      p1: [244 / 255, 63 / 255, 94 / 255],
+      p2: [245 / 255, 158 / 255, 11 / 255],
+      p3: [254 / 255, 205 / 255, 211 / 255],
     },
   };
 
@@ -58,262 +58,458 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     try { window.__AGY_JARVIS_CLEANUP__(); } catch (e) {}
   }
 
-  // Self-contained OffscreenCanvas Web Worker source (runs 100% off the React Main Thread!)
-  const WORKER_SRC = `
-    let canvas = null, c = null;
+  // Metal-backed WebGL2 GLSL Volumetric Neural Core & Arc Reactor Mark 85 Worker
+  // Real JS function serialized via Function.toString() -> Blob URL (100% minifier-safe, zero escaping)
+  function jarvisWorkerMain() {
+    let canvas = null, gl = null;
     let W = 0, H = 0, dpr = 1;
     let rafId = 0, running = false;
-    let skin = { bg0: '#070609', bg1: '#120d08', p1: [245,158,11], p2: [56,189,248], p3: [252,211,77] };
+    let lastGlErr = '';
+    let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
+    let coreMode = 'sphere';
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
+    let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
-    let energy = 0, rotY = 0, rotX = 0.24, ringRotA = 0, ringRotB = 0, lastTs = 0, nextPulseAt = 0;
+    let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
+    let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
+    let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
 
-    const NODE_COUNT = 280;
-    const nodeX = new Float32Array(NODE_COUNT);
-    const nodeY = new Float32Array(NODE_COUNT);
-    const nodeZ = new Float32Array(NODE_COUNT);
-    const projX = new Float32Array(NODE_COUNT);
-    const projY = new Float32Array(NODE_COUNT);
-    const projZ = new Float32Array(NODE_COUNT);
-    const phi = (1 + Math.sqrt(5)) / 2;
-    for (let i = 0; i < NODE_COUNT; i++) {
-      const th = (2 * Math.PI * i) / phi;
-      const y = 1 - (i / (NODE_COUNT - 1)) * 2;
-      const r = Math.sqrt(Math.max(0, 1 - y * y));
-      nodeX[i] = Math.cos(th) * r;
-      nodeY[i] = y;
-      nodeZ[i] = Math.sin(th) * r;
-    }
-    const pairs = [];
-    for (let i = 0; i < NODE_COUNT; i += 2) {
-      let bestJ = -1, bestD = 9;
-      for (let j = i + 1; j < NODE_COUNT; j++) {
-        const dx = nodeX[i] - nodeX[j], dy = nodeY[i] - nodeY[j], dz = nodeZ[i] - nodeZ[j];
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d > 0.025 && d < 0.14 && d < bestD) { bestD = d; bestJ = j; }
+    let progBg = null, progPts = null, progLine = null;
+    let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null;
+    let spherePtCount = 0, sphereLineVerts = 0, reactorPtCount = 0, reactorLineVerts = 0;
+    let uBg = {}, uPts = {}, uLine = {};
+    const RING_MAX_VERTS = 900;
+    const ringBuf = new Float32Array(RING_MAX_VERTS * 6);
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        lastGlErr = String(gl.getShaderInfoLog(s) || 'compile failed');
+        gl.deleteShader(s);
+        return null;
       }
-      if (bestJ >= 0) pairs.push(i, bestJ);
-    }
-    const LINK_ARR = new Int16Array(pairs);
-
-    const DUST_COUNT = 38;
-    const dustX = new Float32Array(DUST_COUNT);
-    const dustY = new Float32Array(DUST_COUNT);
-    const dustV = new Float32Array(DUST_COUNT);
-    const dustPh = new Float32Array(DUST_COUNT);
-    for (let i = 0; i < DUST_COUNT; i++) {
-      dustX[i] = ((i * 197 + 41) % 1000) / 1000;
-      dustY[i] = ((i * 353 + 83) % 1000) / 1000;
-      dustV[i] = 0.004 + (i % 5) * 0.0018;
-      dustPh[i] = i * 0.77;
+      return s;
     }
 
-    const pulses = [
-      { active: false, r: 0, alpha: 0, emerald: false },
-      { active: false, r: 0, alpha: 0, emerald: false },
-      { active: false, r: 0, alpha: 0, emerald: false }
-    ];
-    function emitPulse(emerald) {
-      for (let i = 0; i < pulses.length; i++) {
-        if (!pulses[i].active) {
-          pulses[i].active = true;
-          pulses[i].r = 0.25;
-          pulses[i].alpha = emerald ? 0.85 : 0.56;
-          pulses[i].emerald = Boolean(emerald);
-          return;
+    function link(vsSrc, fsSrc) {
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (!vs || !fs) return null;
+      const p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.linkProgram(p);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        lastGlErr = String(gl.getProgramInfoLog(p) || 'link failed');
+        gl.deleteProgram(p);
+        return null;
+      }
+      return p;
+    }
+
+    function buildGeometry() {
+      quadVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+      const N = 420;
+      const phi = (1 + Math.sqrt(5)) / 2;
+      const pts = new Float32Array(N * 5);
+      const raw = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) {
+        const th = (2 * Math.PI * i) / phi;
+        const y = 1 - (i / (N - 1)) * 2;
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
+        const x = Math.cos(th) * r, z = Math.sin(th) * r;
+        raw[i * 3] = x; raw[i * 3 + 1] = y; raw[i * 3 + 2] = z;
+        pts[i * 5] = x; pts[i * 5 + 1] = y; pts[i * 5 + 2] = z;
+        pts[i * 5 + 3] = (i % 7 === 0) ? 2.0 : ((i % 4 === 0) ? 1.0 : 0.0);
+        pts[i * 5 + 4] = (i * 0.6180339) % 1;
+      }
+      spherePtCount = N;
+      spherePtVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, spherePtVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
+
+      const segs = [];
+      for (let i = 0; i < N; i += 2) {
+        let bestJ = -1, bestD = 9;
+        const ix = raw[i * 3], iy = raw[i * 3 + 1], iz = raw[i * 3 + 2];
+        for (let j = i + 1; j < N; j++) {
+          const dx = ix - raw[j * 3], dy = iy - raw[j * 3 + 1], dz = iz - raw[j * 3 + 2];
+          const d = dx * dx + dy * dy + dz * dz;
+          if (d > 0.018 && d < 0.095 && d < bestD) { bestD = d; bestJ = j; }
+        }
+        if (bestJ >= 0) {
+          segs.push(ix, iy, iz, 0, raw[bestJ * 3], raw[bestJ * 3 + 1], raw[bestJ * 3 + 2], 0);
         }
       }
+      sphereLineVerts = segs.length / 4;
+      sphereLineVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, sphereLineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(segs), gl.STATIC_DRAW);
+
+      const rPts = [];
+      const rLines = [];
+      const coils = 10;
+      for (let k = 0; k < coils; k++) {
+        const a0 = (k / coils) * Math.PI * 2 + 0.06;
+        const a1 = ((k + 1) / coils) * Math.PI * 2 - 0.06;
+        const rIn = 0.56, rOut = 0.94, zH = 0.10;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        for (const z of [-zH, zH]) {
+          rLines.push(c0*rIn, s0*rIn, z, 0, c0*rOut, s0*rOut, z, 0);
+          rLines.push(c1*rIn, s1*rIn, z, 0, c1*rOut, s1*rOut, z, 0);
+          rLines.push(c0*rOut, s0*rOut, z, 0, c1*rOut, s1*rOut, z, 0);
+          rLines.push(c0*rIn, s0*rIn, z, 1, c1*rIn, s1*rIn, z, 1);
+        }
+        rLines.push(c0*rOut, s0*rOut, -zH, 0, c0*rOut, s0*rOut, zH, 0);
+        rLines.push(c1*rOut, s1*rOut, -zH, 0, c1*rOut, s1*rOut, zH, 0);
+        for (let t = 0; t < 10; t++) {
+          const u = a0 + (a1 - a0) * (t / 9);
+          const rr = rIn + (rOut - rIn) * ((t % 3) / 2);
+          rPts.push(Math.cos(u) * rr, Math.sin(u) * rr, ((t % 2) ? zH : -zH) * 0.7, t % 3 === 0 ? 2 : 0, (k * 0.1 + t * 0.07) % 1);
+        }
+      }
+      const tri = [];
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+        tri.push([Math.cos(a) * 0.42, Math.sin(a) * 0.42]);
+      }
+      for (let i = 0; i < 3; i++) {
+        const pA = tri[i], pB = tri[(i + 1) % 3];
+        rLines.push(pA[0], pA[1], 0.06, 2, pB[0], pB[1], 0.06, 2);
+        rLines.push(pA[0] * 0.76, pA[1] * 0.76, -0.04, 1, pB[0] * 0.76, pB[1] * 0.76, -0.04, 1);
+        for (let s = 0; s < 14; s++) {
+          const f = s / 13;
+          rPts.push(pA[0] + (pB[0] - pA[0]) * f, pA[1] + (pB[1] - pA[1]) * f, 0.05, 2, f);
+        }
+      }
+      for (let i = 0; i < 160; i++) {
+        const a = (i / 160) * Math.PI * 2;
+        const rr = 0.25 + ((i * 37) % 100) / 100 * 0.85;
+        const zz = (((i * 53) % 100) / 100 - 0.5) * 0.36;
+        rPts.push(Math.cos(a) * rr, Math.sin(a) * rr, zz, i % 4 === 0 ? 1 : 0, (i * 0.13) % 1);
+      }
+      reactorPtCount = rPts.length / 5;
+      reactorPtVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, reactorPtVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rPts), gl.STATIC_DRAW);
+
+      reactorLineVerts = rLines.length / 4;
+      reactorLineVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, reactorLineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rLines), gl.STATIC_DRAW);
+
+      dynRingVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, ringBuf.byteLength, gl.DYNAMIC_DRAW);
     }
 
-    function draw3dRing(cx, cy, rad, tiltX, tiltZ, off, rgb, alpha, dashed, ticks) {
+    function initGL() {
+      gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
+      if (!gl) { lastGlErr = 'no webgl2 context'; return false; }
+
+      const V300 = '#version 300 es\n';
+      progBg = link(
+        V300 +
+        'in vec2 aPos;' +
+        'out vec2 vUv;' +
+        'void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.0,1.0);}',
+        V300 +
+        'precision highp float;' +
+        'in vec2 vUv;out vec4 outColor;' +
+        'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2;' +
+        'uniform float uTime,uRad,uEnergy,uBass,uVis,uPulseR,uPulseA,uPulseEm;' +
+        'void main(){' +
+          'vec2 px=vUv*uRes;' +
+          'vec2 d=(px-uCenter)/max(1.0,uRad);' +
+          'float dist=length(d);' +
+          'float bgT=clamp(1.0-dist*0.34,0.0,1.0);' +
+          'vec3 col=mix(uBg0,uBg1,bgT*bgT);' +
+          'float halo=exp(-dist*dist*0.52)*(0.20+uEnergy*0.16+uBass*0.15)*uVis;' +
+          'float secHalo=exp(-pow(max(0.0,dist-0.85),2.0)*1.4)*(0.09+uBass*0.10)*uVis;' +
+          'float nuc=exp(-dist*dist*16.0)*(0.48+uEnergy*0.36+uBass*0.18)*uVis;' +
+          'col+=uP1*halo+uP2*secHalo+mix(uP1,vec3(1.0),0.58)*nuc;' +
+          'float ripple=sin(dist*11.0-uTime*(1.4+uEnergy*2.5))*0.5+0.5;' +
+          'float rippleMask=exp(-dist*1.15)*smoothstep(0.15,0.6,dist);' +
+          'col+=uP1*(ripple*rippleMask*(0.028+uEnergy*0.032)*uVis);' +
+          'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*140.0)*uPulseA*uVis;vec3 wCol=mix(uP1,vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave;}' +
+          'outColor=vec4(col,1.0);' +
+        '}'
+      );
+
+      progPts = link(
+        V300 +
+        'in vec3 aPos;in float aCol,aSeed;' +
+        'uniform vec2 uRes,uCenter;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uDpr,uVis;' +
+        'uniform vec3 uP1,uP2,uP3;' +
+        'out vec3 vColor;out float vAlpha;' +
+        'void main(){' +
+          'float cy=cos(uRotY),sy=sin(uRotY),cx=cos(uRotX),sx=sin(uRotX);' +
+          'vec3 p=aPos*(1.0+sin(uTime*1.8+aSeed*6.28)*(0.016+uBass*0.04));' +
+          'vec3 r1=vec3(p.x*cy-p.z*sy,p.y,p.x*sy+p.z*cy);' +
+          'vec3 r2=vec3(r1.x,r1.y*cx-r1.z*sx,r1.y*sx+r1.z*cx);' +
+          'float persp=3.2/(3.2+r2.z);' +
+          'vec2 screen=uCenter+r2.xy*uRad*persp;' +
+          'vec2 ndc=(screen/uRes)*2.0-1.0;' +
+          'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
+          'float depth=clamp((r2.z+1.0)*0.5,0.0,1.0);' +
+          'gl_PointSize=(2.8+depth*(5.2+uEnergy*2.0+uBass*2.8))*uDpr;' +
+          'vColor=(aCol>1.5)?uP3:((aCol>0.5)?uP2:uP1);' +
+          'vAlpha=(0.14+depth*(0.74+uEnergy*0.22))*uVis;' +
+        '}',
+        V300 +
+        'precision mediump float;' +
+        'in vec3 vColor;in float vAlpha;out vec4 outColor;' +
+        'void main(){' +
+          'vec2 uv=gl_PointCoord-0.5;' +
+          'float d2=dot(uv,uv);' +
+          'if(d2>0.25) discard;' +
+          'float halo=exp(-d2*14.0);' +
+          'float core=exp(-d2*48.0);' +
+          'vec3 col=mix(vColor,vec3(1.0),core*0.65);' +
+          'outColor=vec4(col*(halo*vAlpha),halo*vAlpha);' +
+        '}'
+      );
+
+      progLine = link(
+        V300 +
+        'in vec3 aPos;in float aCol;' +
+        'uniform vec2 uRes,uCenter;uniform float uRad,uRotY,uRotX,uUseModelRot,uBaseAlpha;' +
+        'uniform vec3 uP1,uP2,uP3;' +
+        'out vec3 vColor;out float vAlpha;' +
+        'void main(){' +
+          'vec3 r2=aPos;' +
+          'if(uUseModelRot>0.5){float cy=cos(uRotY),sy=sin(uRotY),cx=cos(uRotX),sx=sin(uRotX);vec3 r1=vec3(aPos.x*cy-aPos.z*sy,aPos.y,aPos.x*sy+aPos.z*cy);r2=vec3(r1.x,r1.y*cx-r1.z*sx,r1.y*sx+r1.z*cx);}' +
+          'float persp=3.2/(3.2+r2.z);' +
+          'vec2 screen=uCenter+r2.xy*uRad*persp;' +
+          'vec2 ndc=(screen/uRes)*2.0-1.0;' +
+          'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
+          'float depth=clamp((r2.z+1.0)*0.5,0.0,1.0);' +
+          'vColor=(aCol>1.5)?uP3:((aCol>0.5)?uP2:uP1);' +
+          'vAlpha=uBaseAlpha*(0.28+depth*0.85);' +
+        '}',
+        V300 +
+        'precision mediump float;' +
+        'in vec3 vColor;in float vAlpha;out vec4 outColor;' +
+        'void main(){outColor=vec4(vColor*vAlpha,vAlpha);}'
+      );
+
+      if (!progBg || !progPts || !progLine) return false;
+      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
+      ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
+      ['uRes','uCenter','uRad','uRotY','uRotX','uUseModelRot','uP1','uP2','uP3','uBaseAlpha'].forEach((k) => { uLine[k] = gl.getUniformLocation(progLine, k); });
+      buildGeometry();
+      return true;
+    }
+
+    function pushRingSegments(offset, radScale, tiltX, tiltZ, startAng, frac, colIdx, segCount, withTicks) {
       const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
       const cosZ = Math.cos(tiltZ), sinZ = Math.sin(tiltZ);
-      c.save();
-      c.strokeStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha.toFixed(3) + ')';
-      c.lineWidth = dashed ? 1.15 : 1.35;
-      if (dashed) c.setLineDash([16, 10, 5, 10]);
-      c.beginPath();
-      for (let i = 0; i <= 72; i++) {
-        const a = off + (i / 72) * Math.PI * 2;
-        const x0 = Math.cos(a) * rad, y0 = Math.sin(a) * rad;
+      let idx = offset;
+      const pushPt = (x0, y0, cIdx) => {
         const y1 = y0 * cosX, z1 = y0 * sinX;
         const x2 = x0 * cosZ - y1 * sinZ, y2 = x0 * sinZ + y1 * cosZ;
-        const p = 680 / (680 + z1);
-        if (i === 0) c.moveTo(cx + x2 * p, cy + y2 * p);
-        else c.lineTo(cx + x2 * p, cy + y2 * p);
+        ringBuf[idx++] = x2; ringBuf[idx++] = y2; ringBuf[idx++] = z1; ringBuf[idx++] = cIdx;
+      };
+      const activeSegs = Math.max(2, Math.floor(segCount * Math.max(0.05, Math.min(1, frac))));
+      for (let i = 0; i < segCount; i++) {
+        if (idx + 8 > RING_MAX_VERTS * 4) break;
+        const isActive = i < activeSegs;
+        if (!isActive && (i % 2 === 1)) continue;
+        const a0 = startAng + (i / segCount) * Math.PI * 2;
+        const a1 = startAng + ((i + 0.85) / segCount) * Math.PI * 2;
+        const cId = isActive ? colIdx : 1.0;
+        pushPt(Math.cos(a0) * radScale, Math.sin(a0) * radScale, cId);
+        pushPt(Math.cos(a1) * radScale, Math.sin(a1) * radScale, cId);
       }
-      c.stroke();
-      if (ticks) {
-        c.setLineDash([]);
-        c.lineWidth = 1;
+      if (withTicks) {
         for (let i = 0; i < 36; i++) {
-          const a = off + (i / 36) * Math.PI * 2, maj = (i % 9 === 0);
-          const r1 = rad - (maj ? 9 : 4.5), r2 = rad + (maj ? 3 : 0);
+          if (idx + 8 > RING_MAX_VERTS * 4) break;
+          const a = startAng + (i / 36) * Math.PI * 2;
+          const maj = (i % 9 === 0);
+          const r1 = radScale - (maj ? 0.08 : 0.04);
+          const r2 = radScale + (maj ? 0.03 : 0.0);
           const ca = Math.cos(a), sa = Math.sin(a);
-          const p1 = 680 / (680 + sa * r1 * sinX), p2 = 680 / (680 + sa * r2 * sinX);
-          c.beginPath();
-          c.strokeStyle = maj
-            ? 'rgba(255,255,255,' + Math.min(0.65, alpha * 1.45).toFixed(3) + ')'
-            : 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + (alpha * 0.72).toFixed(3) + ')';
-          c.moveTo(cx + (ca * r1 * cosZ - sa * r1 * cosX * sinZ) * p1, cy + (ca * r1 * sinZ + sa * r1 * cosX * cosZ) * p1);
-          c.lineTo(cx + (ca * r2 * cosZ - sa * r2 * cosX * sinZ) * p2, cy + (ca * r2 * sinZ + sa * r2 * cosX * cosZ) * p2);
-          c.stroke();
+          pushPt(ca * r1, sa * r1, maj ? 2.0 : colIdx);
+          pushPt(ca * r2, sa * r2, maj ? 2.0 : colIdx);
         }
       }
-      c.restore();
+      return idx;
     }
 
     function renderOne(ts, step) {
-      if (!c || W < 120 || H < 120) return;
+      if (!gl || W < 120 || H < 120) return;
       const dt = (step && lastTs) ? Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000)) : 0.016;
       if (step) lastTs = ts;
       energy += ((thinking ? 1 : 0) - energy) * Math.min(1, dt * 4.5);
       smoothBass += (audioBass - smoothBass) * Math.min(1, dt * 10);
       smx += (mx - smx) * Math.min(1, dt * 5);
       smy += (my - smy) * Math.min(1, dt * 5);
+
       if (step && thinking && ts >= nextPulseAt) {
-        emitPulse(false);
+        pulseR = 0.25; pulseAlpha = 0.65; pulseEmerald = 0;
         nextPulseAt = ts + 1450;
       }
-
-      const p1 = skin.p1, p2 = skin.p2, p3 = skin.p3;
-      const dimFactor = Math.max(0.28, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
-      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor;
-
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const cx = W * (hasMsgs ? 0.62 : 0.56) + smx * 16;
-      const cy = H * (hasMsgs ? 0.44 : 0.45) + smy * 12;
-      const bgGrad = c.createRadialGradient(cx, cy, 18, cx, cy, Math.max(W, H) * 0.78);
-      bgGrad.addColorStop(0, skin.bg1);
-      bgGrad.addColorStop(1, skin.bg0);
-      c.fillStyle = bgGrad;
-      c.fillRect(0, 0, W, H);
-
-      const audioBoost = smoothBass * 0.14;
-      const coreRad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * (1 + energy * 0.08 + audioBoost * 0.5);
-      const glowGrad = c.createRadialGradient(cx, cy, coreRad * 0.08, cx, cy, coreRad * 2.15);
-      glowGrad.addColorStop(0, 'rgba(' + p1[0] + ',' + p1[1] + ',' + p1[2] + ',' + ((0.18 + energy * 0.14 + audioBoost) * visMul).toFixed(3) + ')');
-      glowGrad.addColorStop(0.45, 'rgba(' + p2[0] + ',' + p2[1] + ',' + p2[2] + ',' + (0.075 * visMul).toFixed(3) + ')');
-      glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = glowGrad;
-      c.fillRect(0, 0, W, H);
-
-      for (let i = 0; i < DUST_COUNT; i++) {
-        if (step) {
-          dustY[i] -= dustV[i] * dt * (1 + energy * 1.4 + smoothBass * 1.1);
-          if (dustY[i] < 0) dustY[i] += 1;
-        }
-        const da = (0.14 + 0.24 * (0.5 + 0.5 * Math.sin(ts * 0.0014 + dustPh[i]))) * visMul;
-        const col = (i % 3 === 0) ? p1 : ((i % 3 === 1) ? p2 : p3);
-        c.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + da.toFixed(3) + ')';
-        c.fillRect(dustX[i] * W, dustY[i] * H, 1.6, 1.6);
+      if (step && pulseAlpha > 0.01) {
+        pulseR += dt * (pulseEmerald > 0.5 ? 1.85 : 1.05);
+        pulseAlpha = Math.max(0, pulseAlpha - dt * (pulseEmerald > 0.5 ? 0.92 : 0.46));
       }
-
       if (step) {
         const sp = 1 + energy * 2.4 + smoothBass * 0.9;
-        rotY += dt * 0.26 * sp;
-        rotX = 0.24 + smy * 0.18 + Math.sin(ts * 0.00045) * 0.08;
-        ringRotA += dt * 0.16 * sp;
-        ringRotB -= dt * 0.28 * sp;
+        rotY += dt * (coreMode === 'reactor' ? 0.34 : 0.25) * sp;
+        rotX = (coreMode === 'reactor' ? 0.62 : 0.24) + smy * 0.18 + Math.sin(ts * 0.00045) * 0.07;
+        ringA += dt * 0.15 * sp;
+        ringB -= dt * 0.26 * sp;
       }
 
-      draw3dRing(cx, cy, coreRad * (1.46 + audioBoost * 0.8), 1.12 + smy * 0.14, 0.22 + smx * 0.12, ringRotA, p1, (0.28 + energy * 0.18 + audioBoost) * visMul, false, true);
-      draw3dRing(cx, cy, coreRad * (1.24 + audioBoost * 1.1), 0.78 - smy * 0.12, -0.46 + smx * 0.1, ringRotB, p2, (0.26 + energy * 0.16 + audioBoost) * visMul, true, false);
-      draw3dRing(cx, cy, coreRad * (0.88 + audioBoost * 0.5), 1.28, 0.65, ringRotA * 1.7, p3, (0.18 + energy * 0.16) * visMul, true, false);
+      const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+      gl.viewport(0, 0, pw, ph);
+      const dimFactor = Math.max(0.28, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
+      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor;
+      const cx = (W * (hasMsgs ? 0.62 : 0.56) + smx * 16) * dpr;
+      const cy = (H * (hasMsgs ? 0.44 : 0.45) + smy * 12) * dpr;
+      const rad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr * (1 + energy * 0.08 + smoothBass * 0.07);
 
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      const rad = coreRad * 0.96 * (1 + Math.sin(ts * 0.0018) * 0.018 + energy * 0.04 + audioBoost * 0.4);
-      for (let i = 0; i < NODE_COUNT; i++) {
-        const x0 = nodeX[i], y0 = nodeY[i], z0 = nodeZ[i];
-        const x1 = x0 * cosY - z0 * sinY, z1 = x0 * sinY + z0 * cosY;
-        const y2 = y0 * cosX - z1 * sinX, z2 = y0 * sinX + z1 * cosX;
-        const p = 640 / (640 + z2 * rad);
-        projX[i] = cx + x1 * rad * p;
-        projY[i] = cy + y2 * rad * p;
-        projZ[i] = z2;
-      }
+      gl.disable(gl.BLEND);
+      gl.useProgram(progBg);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+      const bgLoc = gl.getAttribLocation(progBg, 'aPos');
+      gl.enableVertexAttribArray(bgLoc);
+      gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(uBg.uRes, pw, ph);
+      gl.uniform2f(uBg.uCenter, cx, ph - cy);
+      gl.uniform3fv(uBg.uBg0, skin.bg0);
+      gl.uniform3fv(uBg.uBg1, skin.bg1);
+      gl.uniform3fv(uBg.uP1, skin.p1);
+      gl.uniform3fv(uBg.uP2, skin.p2);
+      gl.uniform1f(uBg.uTime, ts * 0.001);
+      gl.uniform1f(uBg.uRad, rad);
+      gl.uniform1f(uBg.uEnergy, energy);
+      gl.uniform1f(uBg.uBass, smoothBass);
+      gl.uniform1f(uBg.uVis, visMul);
+      gl.uniform1f(uBg.uPulseR, pulseR);
+      gl.uniform1f(uBg.uPulseA, pulseAlpha);
+      gl.uniform1f(uBg.uPulseEm, pulseEmerald);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-      c.beginPath();
-      c.lineWidth = 0.75;
-      c.strokeStyle = 'rgba(' + p1[0] + ',' + p1[1] + ',' + p1[2] + ',' + ((0.15 + energy * 0.14 + audioBoost * 0.6) * visMul).toFixed(3) + ')';
-      for (let k = 0; k < LINK_ARR.length; k += 2) {
-        const a = LINK_ARR[k], b = LINK_ARR[k + 1];
-        if (projZ[a] > -0.15 && projZ[b] > -0.15) { c.moveTo(projX[a], projY[a]); c.lineTo(projX[b], projY[b]); }
-      }
-      c.stroke();
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
 
-      for (let i = 0; i < NODE_COUNT; i++) {
-        const depth = (projZ[i] + 1) * 0.5;
-        const alpha = (0.12 + depth * (0.62 + energy * 0.24)) * visMul;
-        const sz = 0.85 + depth * (1.45 + energy * 0.45 + audioBoost * 1.2);
-        const col = (i % 7 === 0) ? p3 : ((i % 4 === 0) ? p2 : p1);
-        c.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + alpha.toFixed(3) + ')';
-        c.beginPath();
-        c.arc(projX[i], projY[i], sz, 0, Math.PI * 2);
-        c.fill();
-      }
+      gl.useProgram(progLine);
+      const isReactor = coreMode === 'reactor';
+      gl.bindBuffer(gl.ARRAY_BUFFER, isReactor ? reactorLineVbo : sphereLineVbo);
+      const lPos = gl.getAttribLocation(progLine, 'aPos');
+      const lCol = gl.getAttribLocation(progLine, 'aCol');
+      gl.enableVertexAttribArray(lPos);
+      gl.enableVertexAttribArray(lCol);
+      gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
+      gl.uniform2f(uLine.uRes, pw, ph);
+      gl.uniform2f(uLine.uCenter, cx, cy);
+      gl.uniform1f(uLine.uRad, rad * 0.96);
+      gl.uniform1f(uLine.uRotY, rotY);
+      gl.uniform1f(uLine.uRotX, rotX);
+      gl.uniform1f(uLine.uUseModelRot, 1.0);
+      gl.uniform3fv(uLine.uP1, skin.p1);
+      gl.uniform3fv(uLine.uP2, skin.p2);
+      gl.uniform3fv(uLine.uP3, skin.p3);
+      gl.uniform1f(uLine.uBaseAlpha, (isReactor ? 0.36 : 0.22 + energy * 0.16) * visMul);
+      gl.drawArrays(gl.LINES, 0, isReactor ? reactorLineVerts : sphereLineVerts);
 
-      const nucRad = coreRad * (0.15 + energy * 0.04 + audioBoost * 0.3);
-      const nuc = c.createRadialGradient(cx, cy, 1, cx, cy, nucRad * 2.1);
-      nuc.addColorStop(0, 'rgba(255,255,255,' + ((0.55 + energy * 0.35) * visMul).toFixed(3) + ')');
-      nuc.addColorStop(0.38, 'rgba(' + p1[0] + ',' + p1[1] + ',' + p1[2] + ',' + ((0.36 + energy * 0.25) * visMul).toFixed(3) + ')');
-      nuc.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = nuc;
-      c.beginPath();
-      c.arc(cx, cy, nucRad * 2.1, 0, Math.PI * 2);
-      c.fill();
+      let rFloats = 0;
+      rFloats = pushRingSegments(rFloats, 1.44 + smoothBass * 0.08, 1.12 + smy * 0.14, 0.22 + smx * 0.12, ringA, ramPct, 0.0, 64, true);
+      rFloats = pushRingSegments(rFloats, 1.22 + smoothBass * 0.11, 0.78 - smy * 0.12, -0.46 + smx * 0.1, ringB, Math.max(0.12, cpuPct), 1.0, 48, false);
+      rFloats = pushRingSegments(rFloats, 0.88 + smoothBass * 0.05, 1.28, 0.65, ringA * 1.65, pomoPct > 0.01 ? pomoPct : 0.35, 2.0, 36, false);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringBuf.subarray(0, rFloats));
+      gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
+      gl.uniform1f(uLine.uUseModelRot, 0.0);
+      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.20 + smoothBass * 0.16) * visMul);
+      gl.drawArrays(gl.LINES, 0, rFloats / 4);
 
-      for (let i = 0; i < pulses.length; i++) {
-        const p = pulses[i];
-        if (!p.active) continue;
-        if (step) {
-          p.r += dt * (p.emerald ? 1.85 : 1.05);
-          p.alpha -= dt * (p.emerald ? 0.95 : 0.48);
-        }
-        if (p.alpha <= 0.01) { p.active = false; continue; }
-        const prgb = p.emerald ? [52, 211, 153] : p1;
-        c.beginPath();
-        c.lineWidth = p.emerald ? 1.8 : 1.2;
-        c.strokeStyle = 'rgba(' + prgb[0] + ',' + prgb[1] + ',' + prgb[2] + ',' + (p.alpha * visMul).toFixed(3) + ')';
-        c.arc(cx, cy, coreRad * p.r, 0, Math.PI * 2);
-        c.stroke();
-      }
+      gl.useProgram(progPts);
+      gl.bindBuffer(gl.ARRAY_BUFFER, isReactor ? reactorPtVbo : spherePtVbo);
+      const pPos = gl.getAttribLocation(progPts, 'aPos');
+      const pCol = gl.getAttribLocation(progPts, 'aCol');
+      const pSeed = gl.getAttribLocation(progPts, 'aSeed');
+      gl.enableVertexAttribArray(pPos);
+      gl.enableVertexAttribArray(pCol);
+      gl.enableVertexAttribArray(pSeed);
+      gl.vertexAttribPointer(pPos, 3, gl.FLOAT, false, 20, 0);
+      gl.vertexAttribPointer(pCol, 1, gl.FLOAT, false, 20, 12);
+      gl.vertexAttribPointer(pSeed, 1, gl.FLOAT, false, 20, 16);
+      gl.uniform2f(uPts.uRes, pw, ph);
+      gl.uniform2f(uPts.uCenter, cx, cy);
+      gl.uniform1f(uPts.uRad, rad * 0.96);
+      gl.uniform1f(uPts.uRotY, rotY);
+      gl.uniform1f(uPts.uRotX, rotX);
+      gl.uniform1f(uPts.uTime, ts * 0.001);
+      gl.uniform1f(uPts.uEnergy, energy);
+      gl.uniform1f(uPts.uBass, smoothBass);
+      gl.uniform1f(uPts.uDpr, dpr);
+      gl.uniform3fv(uPts.uP1, skin.p1);
+      gl.uniform3fv(uPts.uP2, skin.p2);
+      gl.uniform3fv(uPts.uP3, skin.p3);
+      gl.uniform1f(uPts.uVis, visMul);
+      gl.drawArrays(gl.POINTS, 0, isReactor ? reactorPtCount : spherePtCount);
     }
 
     function loop(ts) {
       rafId = 0;
       if (!running) return;
+      const isHot = thinking || audioBass > 0.02 || pulseAlpha > 0.01 || (ts - lastActiveTs) < 6000;
+      if (!isHot && (ts - lastDrawTs) < 32) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      lastDrawTs = ts;
       renderOne(ts, true);
       rafId = requestAnimationFrame(loop);
     }
 
-    onmessage = (e) => {
+    self.onmessage = (e) => {
       const m = e.data || {};
       if (m.type === 'init') {
         canvas = m.canvas;
-        c = canvas.getContext('2d', { alpha: false });
         W = m.w; H = m.h; dpr = m.dpr;
         canvas.width = Math.floor(W * dpr);
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
+        if (m.coreMode) coreMode = m.coreMode;
         thinking = Boolean(m.thinking);
         hasMsgs = Boolean(m.hasMsgs);
         dimming = Number(m.dimming) || 69;
         running = Boolean(m.animate);
-        renderOne(performance.now(), false);
-        if (running && !rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+        lastActiveTs = performance.now();
+        const ok = initGL();
+        const dbg = ok ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+        const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : (ok ? String(gl.getParameter(gl.RENDERER) || '') : '');
+        self.postMessage({ type: 'ready', webgl2: ok, renderer, err: lastGlErr });
+        if (ok) {
+          renderOne(performance.now(), false);
+          if (running && !rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+        }
       } else if (m.type === 'resize') {
         if (!canvas) return;
         W = m.w; H = m.h; dpr = m.dpr;
         const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
         if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+        lastActiveTs = performance.now();
         if (!running) renderOne(performance.now(), false);
       } else if (m.type === 'state') {
         if (m.skin) skin = m.skin;
+        if (m.coreMode) coreMode = m.coreMode;
         if (m.thinking !== undefined) thinking = Boolean(m.thinking);
         if (m.hasMsgs !== undefined) hasMsgs = Boolean(m.hasMsgs);
         if (m.dimming !== undefined) dimming = Number(m.dimming) || 69;
+        lastActiveTs = performance.now();
         if (m.animate !== undefined) {
           running = Boolean(m.animate);
           if (running) {
@@ -326,19 +522,27 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         } else if (!running) {
           renderOne(performance.now(), false);
         }
+      } else if (m.type === 'telem') {
+        if (Number.isFinite(m.ramPct)) ramPct = m.ramPct;
+        if (Number.isFinite(m.cpuPct)) cpuPct = m.cpuPct;
+        if (Number.isFinite(m.pomoPct)) pomoPct = m.pomoPct;
       } else if (m.type === 'ptr') {
         mx = m.mx; my = m.my;
+        lastActiveTs = performance.now();
       } else if (m.type === 'audio') {
         audioBass = m.bass || 0;
       } else if (m.type === 'pulse') {
-        emitPulse(Boolean(m.emerald));
+        pulseR = 0.25;
+        pulseAlpha = m.emerald ? 0.88 : 0.62;
+        pulseEmerald = m.emerald ? 1.0 : 0.0;
+        lastActiveTs = performance.now();
       } else if (m.type === 'stop') {
         running = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (canvas) { canvas.width = 0; canvas.height = 0; }
       }
     };
-  `;
+  }
 
   let ac = new AbortController();
   let worker = null;
@@ -347,13 +551,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   let telemTimer = 0;
   let audioTimer = 0;
   let doneFlashTimer = 0;
+  let engageTimer = 0;
   let wasThinking = false;
   let lastPtrTs = 0;
   let lastTelemData = null;
   let lastPortsCount = null;
   let bootedSfxPlayed = false;
 
-  // Procedural Mechanical FUI Micro-SFX (0 KB Web Audio synth, respects bootSfx setting)
   function playFuiSfx(kind) {
     if (!getState().bootSfx) return;
     try {
@@ -443,6 +647,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (old) old.remove();
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
+    window.__AGY_JARVIS_WEBGL2__ = false;
+    window.__AGY_JARVIS_RENDERER__ = '';
+    window.__AGY_JARVIS_GL_ERR__ = '';
   }
 
   function postWorkerState() {
@@ -453,6 +660,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     worker.postMessage({
       type: 'state',
       skin: getSkin(st),
+      coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
       dimming: Number(st.dimming) || 69,
@@ -522,9 +730,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (typeof OffscreenCanvas === 'function' && typeof canvas.transferControlToOffscreen === 'function') {
       try {
         const off = canvas.transferControlToOffscreen();
-        const blob = new Blob([WORKER_SRC], { type: 'application/javascript' });
+        const blob = new Blob([`(${jarvisWorkerMain.toString()})()`], { type: 'application/javascript' });
         workerUrl = URL.createObjectURL(blob);
         worker = new Worker(workerUrl);
+        worker.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'ready') {
+            window.__AGY_JARVIS_WEBGL2__ = Boolean(ev.data.webgl2);
+            window.__AGY_JARVIS_RENDERER__ = ev.data.renderer || '';
+            window.__AGY_JARVIS_GL_ERR__ = ev.data.err || '';
+          }
+        };
         const hasMsgs = Boolean(shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
         worker.postMessage({
           type: 'init',
@@ -533,12 +748,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           h,
           dpr,
           skin: getSkin(st),
+          coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
           dimming: Number(st.dimming) || 69,
           animate: isCanvasAllowed(st),
         }, [off]);
-        canvas.classList.add('agy-j-bg-on');
+        requestAnimationFrame(() => { if (canvas.isConnected) canvas.classList.add('agy-j-bg-on'); });
         window.__AGY_JARVIS_WORKER_ACTIVE__ = true;
         syncAudioPump();
         return;
@@ -546,18 +762,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         destroyWorkerCanvas();
       }
     }
-    // Minimal static fallback if Worker transfer ever unavailable
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
-    const ctx2 = canvas.getContext('2d', { alpha: false });
-    if (ctx2) {
-      const sk = getSkin(st);
-      const g = ctx2.createRadialGradient(canvas.width * 0.56, canvas.height * 0.46, 20, canvas.width * 0.56, canvas.height * 0.46, canvas.width * 0.7);
-      g.addColorStop(0, sk.bg1);
-      g.addColorStop(1, sk.bg0);
-      ctx2.fillStyle = g;
-      ctx2.fillRect(0, 0, canvas.width, canvas.height);
-    }
     canvas.classList.add('agy-j-bg-on');
   }
 
@@ -566,10 +772,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (!mainBody) return;
     if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
     let frame = document.getElementById(FRAME_ID);
+    let newlyMounted = false;
     if (!frame || frame.parentElement !== mainBody) {
+      newlyMounted = true;
       if (frame) frame.remove();
       frame = document.createElement('div');
       frame.id = FRAME_ID;
+      frame.className = 'agy-j-engaging';
       frame.innerHTML = `
         <div class="agy-jf-grid"></div>
         <i class="agy-jf-c agy-jf-tl"></i>
@@ -580,9 +789,18 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       `;
       mainBody.insertBefore(frame, mainBody.firstChild);
     }
+    if (newlyMounted) {
+      if (engageTimer) clearTimeout(engageTimer);
+      engageTimer = setTimeout(() => {
+        engageTimer = 0;
+        const f = document.getElementById(FRAME_ID);
+        if (f) f.classList.remove('agy-j-engaging');
+      }, 280);
+    }
     const skin = getSkin(st);
     const tagEl = frame.querySelector('.agy-jf-tag');
-    if (tagEl && tagEl.textContent !== skin.tag) tagEl.textContent = skin.tag;
+    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'ARC REACTOR' : 'NEURAL SPHERE'}`;
+    if (tagEl && tagEl.textContent !== fullTag) tagEl.textContent = fullTag;
   }
 
   function mountComposerCore(shell, st) {
@@ -594,7 +812,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       core = document.createElement('button');
       core.type = 'button';
       core.id = CORE_ID;
-      core.title = 'J.A.R.V.I.S. HUD Mode · Bấm để đổi Skin · Chuột phải mở ⌃⌥K';
+      core.title = 'J.A.R.V.I.S. HUD Mode · Bấm để đổi Skin · Chuột phải đổi Core 3D (Sphere ↔ Reactor)';
       core.innerHTML = `
         <svg viewBox="0 0 36 36" fill="none">
           <circle class="agy-arc-outer" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.6" stroke-dasharray="15 6 5 6" opacity="0.92"/>
@@ -617,7 +835,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       core.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (typeof openQuickPalette === 'function') openQuickPalette();
+        const nextCore = getState().jarvisCore === 'reactor' ? 'sphere' : 'reactor';
+        playFuiSfx('skin');
+        applyTheme({ jarvisCore: nextCore });
+        if (typeof showQuickToast === 'function') {
+          showQuickToast(nextCore === 'reactor' ? '◈ J.A.R.V.I.S. 3D Core: Arc Reactor Mark 85' : '◈ J.A.R.V.I.S. 3D Core: Fibonacci Neural Sphere');
+        }
       });
       comp.appendChild(core);
     }
@@ -654,9 +877,24 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const d = lastTelemData;
     const usedGb = d && d.memUsedMb ? (Number(d.memUsedMb) / 1024) : 0;
     const totGb = d && d.memTotalMb ? (Number(d.memTotalMb) / 1024) : 32;
-    const cpuTxt = (d && Number.isFinite(Number(d.cpuPct))) ? `${Math.round(d.cpuPct)}%` : '--%';
+    const cpuNum = (d && Number.isFinite(Number(d.cpuPct))) ? Math.max(0, Math.min(100, Number(d.cpuPct))) : 0;
+    const cpuTxt = (d && Number.isFinite(Number(d.cpuPct))) ? `${Math.round(cpuNum)}%` : '--%';
     const therm = d ? (d.thermalLevel === 0 ? 'NOMINAL' : (d.thermalLevel === 1 ? 'FAIR' : 'WARM')) : 'NOMINAL';
-    const pct = Math.max(0.08, Math.min(1, totGb > 0 ? usedGb / totGb : 0.35));
+    const ramPct = Math.max(0.08, Math.min(1, totGb > 0 ? usedGb / totGb : 0.35));
+
+    // Push real Diegetic Telemetry to WebGL2 orbital rings!
+    let pomoPct = 0;
+    if (typeof window.__AGY_POMO_STATUS__ === 'function') {
+      try {
+        const ps = window.__AGY_POMO_STATUS__();
+        if (ps && ps.active && ps.totalSec > 0) {
+          pomoPct = Math.max(0.04, Math.min(1, 1 - (ps.remSec / ps.totalSec)));
+        }
+      } catch (e) {}
+    }
+    if (worker && d) {
+      worker.postMessage({ type: 'telem', ramPct, cpuPct: cpuNum / 100, pomoPct });
+    }
 
     const sbEl = document.getElementById(TELEM_ID);
     if (sbEl && d) {
@@ -664,8 +902,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const barEl = sbEl.querySelector('.agy-jst-bar > i');
       const modeEl = sbEl.querySelector('[data-jt="mode"]');
       if (ramEl) ramEl.textContent = `${usedGb.toFixed(1)} / ${totGb.toFixed(0)} GB`;
-      if (barEl) barEl.style.transform = `scaleX(${pct.toFixed(3)})`;
-      if (modeEl) modeEl.textContent = getState().jarvisBackdrop ? '3D WORKER' : '4K VIDEO';
+      if (barEl) barEl.style.transform = `scaleX(${ramPct.toFixed(3)})`;
+      if (modeEl) modeEl.textContent = getState().jarvisBackdrop ? 'WEBGL2 GPU' : '4K VIDEO';
     }
     const deck = document.getElementById(DECK_ID);
     if (deck) {
@@ -716,7 +954,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       el.id = TELEM_ID;
       el.title = 'Bấm để mở Quick Palette ⌃⌥K';
       el.innerHTML = `
-        <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S. CORE</span><span data-jt="mode">${st.jarvisBackdrop ? '3D WORKER' : '4K VIDEO'}</span></div>
+        <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S. CORE</span><span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2 GPU' : '4K VIDEO'}</span></div>
         <div class="agy-jst-bar"><i></i></div>
         <div class="agy-jst-row"><span>MEM · M1 PRO</span><span data-jt="ram">-- / 32 GB</span></div>
       `;
@@ -741,20 +979,21 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       deck.id = DECK_ID;
       deck.innerHTML = `
         <div class="agy-jhd-card" data-jhd-act="palette" style="cursor:pointer;">
-          <div class="agy-jhd-k"><span>M1 PRO TELEMETRY</span><span>LIVE</span></div>
+          <div class="agy-jhd-k"><span>M1 PRO TELEMETRY</span><span>DIEGETIC</span></div>
           <div class="agy-jhd-v" data-jhd="sys-v">Calibrating sensors...</div>
-          <div class="agy-jhd-sub" data-jhd="sys-sub">RUST ZERO-COPY · 120HZ</div>
+          <div class="agy-jhd-sub" data-jhd="sys-sub">METAL WEBGL2 · 120HZ↔30HZ</div>
         </div>
         <div class="agy-jhd-card" data-jhd-act="palette" style="cursor:pointer;">
           <div class="agy-jhd-k"><span>NETWORK // PORTS</span><span>LOCAL</span></div>
           <div class="agy-jhd-v" data-jhd="port-v">Scanning loopback...</div>
-          <div class="agy-jhd-sub">CDP LOCKED · AUTH ENFORCED</div>
+          <div class="agy-jhd-sub">CDP LOCKED · GZIP RAM CACHE</div>
         </div>
         <div class="agy-jhd-card">
           <div class="agy-jhd-k"><span>QUICK PROTOCOL</span><span data-jhd="skin-code">MK-VII</span></div>
           <div class="agy-jhd-btns">
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="skin">◈ Đổi Skin</button>
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="bg">${st.jarvisBackdrop ? '3D Core' : '4K Video'}</button>
+            <button type="button" class="agy-jhd-btn" data-jhd-btn="skin">◈ Skin</button>
+            <button type="button" class="agy-jhd-btn" data-jhd-btn="core">${st.jarvisCore === 'reactor' ? 'Reactor' : 'Sphere'}</button>
+            <button type="button" class="agy-jhd-btn" data-jhd-btn="bg">${st.jarvisBackdrop ? '3D GPU' : '4K Vid'}</button>
             <button type="button" class="agy-jhd-btn" data-jhd-btn="cmd">⌃⌥K</button>
           </div>
         </div>
@@ -770,6 +1009,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
             const next = order[(order.indexOf(cur) + 1) % order.length];
             playFuiSfx('skin');
             applyTheme({ jarvisStyle: next });
+          } else if (act === 'core') {
+            const nextCore = getState().jarvisCore === 'reactor' ? 'sphere' : 'reactor';
+            playFuiSfx('skin');
+            applyTheme({ jarvisCore: nextCore });
           } else if (act === 'bg') {
             playFuiSfx('skin');
             applyTheme({ jarvisBackdrop: !getState().jarvisBackdrop });
@@ -787,8 +1030,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     deck.classList.toggle('agy-jhd-hidden', hasMsgs);
     const codeEl = deck.querySelector('[data-jhd="skin-code"]');
     if (codeEl) codeEl.textContent = getSkin(st).code;
+    const coreBtn = deck.querySelector('[data-jhd-btn="core"]');
+    if (coreBtn) coreBtn.textContent = st.jarvisCore === 'reactor' ? 'Reactor' : 'Sphere';
     const bgBtn = deck.querySelector('[data-jhd-btn="bg"]');
-    if (bgBtn) bgBtn.textContent = st.jarvisBackdrop ? '3D Core' : '4K Video';
+    if (bgBtn) bgBtn.textContent = st.jarvisBackdrop ? '3D GPU' : '4K Vid';
     applyTelemetryDom();
   }
 
@@ -817,6 +1062,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   function cleanup() {
     if (telemTimer) { clearInterval(telemTimer); telemTimer = 0; }
     if (doneFlashTimer) { clearTimeout(doneFlashTimer); doneFlashTimer = 0; }
+    if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
     destroyWorkerCanvas();
     [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, DECK_ID].forEach((id) => {

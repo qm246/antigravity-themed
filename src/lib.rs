@@ -2,6 +2,7 @@ pub mod builder;
 pub mod cdp;
 pub mod config;
 pub mod daemon;
+pub mod gzip;
 pub mod installer;
 pub mod md5;
 pub mod media;

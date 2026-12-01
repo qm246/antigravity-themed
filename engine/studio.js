@@ -878,10 +878,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <input id="agy-jarvis-mode-toggle" type="checkbox" ${st.jarvisMode ? 'checked' : ''} />
                   J.A.R.V.I.S. Mode
                 </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="Bật hình nền động 3D Neural Core (giải phóng bộ giải mã video 4K) — hoặc tắt để phủ J.A.R.V.I.S. HUD lên video 4K của bạn">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="Bật hình nền động WebGL2 3D Core (giải phóng video 4K) — hoặc tắt để phủ J.A.R.V.I.S. HUD lên video 4K">
                   <input id="agy-jarvis-bg-toggle" type="checkbox" ${st.jarvisBackdrop ? 'checked' : ''} />
-                  Nền động 3D Core
+                  Nền 3D WebGL2
                 </label>
+                <select id="agy-jarvis-core-select" title="Chọn hình thái lõi 3D WebGL2" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="sphere" ${st.jarvisCore !== 'reactor' ? 'selected' : ''}>Neural Sphere</option>
+                  <option value="reactor" ${st.jarvisCore === 'reactor' ? 'selected' : ''}>Arc Reactor MK-85</option>
+                </select>
               </div>
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
@@ -1062,6 +1066,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Focus Mode (Ẩn nền)</span><span class="agy-st-kbd">⌘⇧B</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tạm dừng / Phát video</span><span class="agy-st-kbd">⌃⌥P</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Chuyển cảnh nền tiếp theo</span><span class="agy-st-kbd">⌃⌥N</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Thanh Filmstrip đổi cảnh nhanh</span><span class="agy-st-kbd">⌃⌥W</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Bật / tắt J.A.R.V.I.S. HUD Mode</span><span class="agy-st-kbd">⌃⌥J</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Che bí mật (Privacy Redact)</span><span class="agy-st-kbd">⌃⌥R</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tăng / giảm Dim ±5%</span><span class="agy-st-kbd">⌃⌥↑ / ↓</span></div>
@@ -1618,7 +1623,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       jarvisBgToggle.addEventListener('change', (e) => {
         const next = Boolean(e.target.checked);
         applyTheme({ jarvisBackdrop: next });
-        if (showQuickToast) showQuickToast(next ? '◈ Đã bật nền động 3D J.A.R.V.I.S. Neural Core' : '◈ Đã chuyển sang phủ J.A.R.V.I.S. HUD trên Video 4K');
+        if (showQuickToast) showQuickToast(next ? '◈ Đã bật nền động WebGL2 3D Core' : '◈ Đã chuyển sang phủ J.A.R.V.I.S. HUD trên Video 4K');
+      });
+    }
+
+    const jarvisCoreSel = container.querySelector('#agy-jarvis-core-select');
+    if (jarvisCoreSel) {
+      jarvisCoreSel.addEventListener('change', (e) => {
+        const cMode = e.target.value === 'reactor' ? 'reactor' : 'sphere';
+        applyTheme({ jarvisMode: true, jarvisCore: cMode });
+        if (showQuickToast) showQuickToast(cMode === 'reactor' ? '◈ J.A.R.V.I.S. Core: Arc Reactor MK-85' : '◈ J.A.R.V.I.S. Core: Fibonacci Neural Sphere');
       });
     }
 

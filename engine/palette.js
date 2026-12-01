@@ -792,22 +792,32 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       },
       {
         icon: '≡',
-        title: 'Độ thoáng đọc: Thoáng (Relaxed · Giãn dòng 1.70)',
-        meta: cur.msgSpacing === 'relaxed' ? 'Đang dùng' : 'Notion-like',
-        kw: 'typography thoang relaxed gian dong spacing',
+        title: 'Reading Preset: SF Pro Clean (100% · Giãn 1.60 · Balanced)',
+        meta: cur.msgSpacing === 'normal' && cur.lineHeight === 160 && cur.fontScale === 100 ? 'Đang dùng' : 'Apple Clean',
+        kw: 'reading preset typography sf pro clean chuan normal macos',
         run: () => {
-          applyTheme({ msgSpacing: 'relaxed', lineHeight: 170 });
-          showQuickToast('Độ thoáng đọc: Thoáng (1.70)');
+          applyTheme({ fontScale: 100, lineHeight: 160, msgSpacing: 'normal', chatWidth: 'balanced', codeFont: 'sf_mono' });
+          showQuickToast('≡ Reading Preset: SF Pro Clean');
         }
       },
       {
         icon: '≡',
-        title: 'Độ thoáng đọc: Chuẩn (Normal · Giãn dòng 1.60)',
-        meta: cur.msgSpacing === 'normal' ? 'Đang dùng' : 'Mặc định',
-        kw: 'typography chuan normal gian dong spacing',
+        title: 'Reading Preset: Technical Compact (94% · Giãn 1.50 · Wide · Code)',
+        meta: cur.msgSpacing === 'compact' && cur.chatWidth === 'wide' ? 'Đang dùng' : 'CTF / Code',
+        kw: 'reading preset typography technical compact code wide jetbrains ctf',
         run: () => {
-          applyTheme({ msgSpacing: 'normal', lineHeight: 160 });
-          showQuickToast('Độ thoáng đọc: Chuẩn (1.60)');
+          applyTheme({ fontScale: 94, lineHeight: 150, msgSpacing: 'compact', chatWidth: 'wide', codeFont: 'jetbrains' });
+          showQuickToast('≡ Reading Preset: Technical Compact (Wide)');
+        }
+      },
+      {
+        icon: '≡',
+        title: 'Reading Preset: Editorial Comfortable (106% · Giãn 1.72 · Thoáng)',
+        meta: cur.msgSpacing === 'relaxed' && cur.lineHeight >= 170 ? 'Đang dùng' : 'Long-Form',
+        kw: 'reading preset typography editorial comfortable thoang relaxed doc sach',
+        run: () => {
+          applyTheme({ fontScale: 106, lineHeight: 172, msgSpacing: 'relaxed', chatWidth: 'balanced', codeFont: 'sf_mono' });
+          showQuickToast('≡ Reading Preset: Editorial Comfortable (1.72)');
         }
       },
       {
@@ -994,6 +1004,19 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '⚛',
+        title: cur.jarvisCore === 'reactor'
+          ? 'J.A.R.V.I.S. 3D Core: Đổi sang Fibonacci Neural Sphere'
+          : 'J.A.R.V.I.S. 3D Core: Đổi sang Arc Reactor Mark 85 Blueprint',
+        meta: cur.jarvisCore === 'reactor' ? 'Reactor' : 'Sphere',
+        kw: 'jarvis core sphere reactor arc mark 85 3d webgl',
+        run: () => {
+          const next = cur.jarvisCore === 'reactor' ? 'sphere' : 'reactor';
+          applyTheme({ jarvisMode: true, jarvisCore: next });
+          showQuickToast(next === 'reactor' ? '⚛ J.A.R.V.I.S. Core: Arc Reactor MK-85' : '⚛ J.A.R.V.I.S. Core: Fibonacci Neural Sphere');
+        }
+      },
+      {
         icon: '◆',
         title: 'J.A.R.V.I.S. Skin: 01 Mark VII Amber-Gold (Jayse Hansen)',
         meta: cur.jarvisStyle === 'mark7' && cur.jarvisMode ? 'Active' : 'MK-VII',
@@ -1020,6 +1043,13 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         meta: cur.jarvisStyle === 'crimson' && cur.jarvisMode ? 'Active' : 'Battle',
         kw: 'jarvis skin crimson battle red team soc ctf infosec',
         run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'crimson' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Battle Mode Red Team'); }
+      },
+      {
+        icon: '🎞',
+        title: 'Mở thanh Filmstrip Scene Bar (Chọn nhanh hình nền / Video 4K)',
+        meta: '⌃⌥W',
+        kw: 'filmstrip scene bar wallpaper video chon nhanh hinh nen thu vien',
+        run: () => { if (typeof window.__AGY_TOGGLE_FILMSTRIP__ === 'function') window.__AGY_TOGGLE_FILMSTRIP__(); }
       },
       {
         icon: '⏭',

@@ -56,7 +56,7 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="crimson"] {
   --agy-j-chamfer: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 }
 
-/* 3D Procedural Neural Hologram Canvas Backdrop */
+/* 3D Procedural Neural Hologram Canvas Backdrop (WebGL2 Metal GPU Worker) */
 #agy-jarvis-backdrop-canvas {
   position: absolute;
   inset: 0;
@@ -66,11 +66,23 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="crimson"] {
   pointer-events: none;
   contain: strict;
   opacity: 0;
-  transition: opacity 0.36s ease;
+  transform: scale(0.95);
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 html[data-agy-jarvis="1"] #agy-jarvis-backdrop-canvas.agy-j-bg-on {
   opacity: 1;
+  transform: scale(1);
 }
+
+/* 240ms GPU Armor Engage Lock-On Sweep */
+@keyframes agyArmorTL { 0% { opacity: 0; transform: translate(34px, 26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorTR { 0% { opacity: 0; transform: translate(-34px, 26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorBL { 0% { opacity: 0; transform: translate(34px, -26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
+@keyframes agyArmorBR { 0% { opacity: 0; transform: translate(-34px, -26px) scale(1.4); } 100% { opacity: 0.68; transform: translate(0, 0) scale(1); } }
+#agy-jarvis-frame.agy-j-engaging .agy-jf-tl { animation: agyArmorTL 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+#agy-jarvis-frame.agy-j-engaging .agy-jf-tr { animation: agyArmorTR 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+#agy-jarvis-frame.agy-j-engaging .agy-jf-bl { animation: agyArmorBL 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+#agy-jarvis-frame.agy-j-engaging .agy-jf-br { animation: agyArmorBR 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
 /* Spatial FUI Tactical Grid & 4-Corner Reticles */
 #agy-jarvis-frame {
