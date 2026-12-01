@@ -1241,3 +1241,16 @@ html[data-agy-jarvis="1"] body #agy-edge-top {
 html[data-agy-jarvis="1"] body #agy-edge-bot {
   background: linear-gradient(to top, rgba(4, 8, 16, 0.56) 0%, rgba(var(--agy-j-rgb), 0.048) 45%, transparent 100%) !important;
 }
+
+/* V33: J.A.R.V.I.S. Tri-Color Code Expand Pill (0 live blur) */
+html[data-agy-jarvis="1"] body .agy-code-expand-pill {
+  background: rgba(6, 11, 22, 0.96) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.42) !important;
+  color: var(--agy-j-hi, #e2f6ff) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.14), 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 12px rgba(var(--agy-j-rgb), 0.16) !important;
+}
+html[data-agy-jarvis="1"] body .agy-code-expand-pill:hover {
+  border-color: var(--agy-j-accent) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.18), 0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(var(--agy-j-rgb), 0.28) !important;
+}

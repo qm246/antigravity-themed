@@ -2085,12 +2085,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     flashElement(curMsgs[idx]);
   }
 
-  function syncConvMap(shell, enabled, focusMode) {
+  function syncConvMap(shell, enabled, focusMode, preUserMsgs) {
     if (!enabled || focusMode) {
       removeConvMap();
       return;
     }
-    const msgs = shell.querySelectorAll('[data-testid="user-message"]');
+    const msgs = preUserMsgs || shell.querySelectorAll('[data-testid="user-message"]');
     if (msgs.length < 3) {
       removeConvMap();
       return;
@@ -3235,11 +3235,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const b = document.getElementById(PIN_BAR_ID);
     if (b) b.remove();
   }
-  function syncTurnBookmarks(shell) {
+  function syncTurnBookmarks(shell, preResCards, preUserMsgs) {
     if (!shell) return;
     const convKey = getConvKey();
-    const resCards = Array.from(shell.querySelectorAll('[data-testid="agent-response"]'));
-    const userMsgs = Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
+    const resCards = preResCards || Array.from(shell.querySelectorAll('[data-testid="agent-response"]'));
+    const userMsgs = preUserMsgs || Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
     const pins = getConvPins(convKey).filter((i) => i < Math.max(resCards.length, userMsgs.length));
     const pinSet = new Set(pins);
 
@@ -3441,8 +3441,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const needHeavyScan = !window.__AGY_DOM_SCAN_TS__ || pathChanged || (now - window.__AGY_DOM_SCAN_TS__) > 650;
 
     let msgCnt = window.__AGY_LAST_MSG_CNT__;
+    let cachedResCards = null;
+    let cachedUserMsgs = null;
     if (mainBody && (needHeavyScan || msgCnt < 0)) {
-      msgCnt = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]').length;
+      const allTurnEls = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]');
+      cachedResCards = [];
+      cachedUserMsgs = [];
+      for (let ti = 0; ti < allTurnEls.length; ti++) {
+        const el = allTurnEls[ti];
+        if (el.getAttribute('data-testid') === 'agent-response') cachedResCards.push(el);
+        else cachedUserMsgs.push(el);
+      }
+      msgCnt = allTurnEls.length;
     }
     const hasChat = msgCnt > 0;
     syncHidePromo(shell, Boolean(st.hidePromo));
@@ -3506,12 +3516,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         } else {
           runSecondaryCraft();
         }
-        // N1: Mark latest response for Reading Spotlight + P8: mark older turns for content-visibility: auto RAM/paint savings
-        const resCards = shell.querySelectorAll('[data-testid="agent-response"]');
+        // N1: Mark latest response + V31 turn index + P8: mark older turns for content-visibility: auto (zero forced reflows)
+        const resCards = cachedResCards || Array.from(shell.querySelectorAll('[data-testid="agent-response"]'));
+        const userMsgs = cachedUserMsgs || Array.from(shell.querySelectorAll('[data-testid="user-message"]'));
         const keepHotFrom = Math.max(0, resCards.length - 4);
+        const sCode = st.jarvisMode ? String(st.jarvisStyle || 'malibu').toUpperCase() : '';
         for (let ri = 0; ri < resCards.length; ri++) {
           const card = resCards[ri];
           const isLast = ri === resCards.length - 1;
+          const turnNum = String(ri + 1);
+          if (card.dataset.agyTurnNum !== turnNum) card.dataset.agyTurnNum = turnNum;
           if (isLast) {
             if (card.dataset.agyLatest !== '1') card.dataset.agyLatest = '1';
           } else if (card.dataset.agyLatest) {
@@ -3534,26 +3548,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           } else if (card.dataset.agyDeepOld) {
             delete card.dataset.agyDeepOld;
           }
-          // J13: Tactical Response Telemetry Header + 1-click Fold on J.A.R.V.I.S. AI responses (0 per-card listeners via P19)
+          // J13 + P37: Tactical Response Telemetry Header mounted once (skip word-split & layout reads on cached cards!)
           if (st.jarvisMode && (!isRunningNow || ri < resCards.length - 1)) {
             let rh = card.querySelector(':scope > .agy-j-resp-hdr');
-            const words = Math.max(1, (card.textContent || '').trim().split(/\s+/).filter(Boolean).length);
             if (!rh) {
+              const rawTxt = (card.textContent || '').trim();
+              const words = Math.max(1, rawTxt.split(/\s+/).filter(Boolean).length);
+              const showFold = words >= 42 || rawTxt.length > 340;
               rh = document.createElement('div');
               rh.className = 'agy-j-resp-hdr';
-              const sCode = String(st.jarvisStyle || 'malibu').toUpperCase();
-              const showFold = words >= 45 || card.scrollHeight > 220;
-              rh.innerHTML = `<span class="agy-j-rh-meta"><span>◈ J.A.R.V.I.S.</span><span class="agy-j-rh-sec">// ${escapeHtml(sCode)}</span><span>· ${words}w</span></span>${showFold ? '<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">Thu gọn</button>' : ''}`;
+              const turnPad = turnNum.padStart(2, '0');
+              rh.innerHTML = `<span class="agy-j-rh-meta"><span>◈ J.A.R.V.I.S.</span><span class="agy-j-rh-sec">// ${escapeHtml(sCode)} · T${turnPad}</span><span>· ${words}w</span></span>${showFold ? '<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">Thu gọn</button>' : ''}`;
               card.insertBefore(rh, card.firstChild);
             }
           }
         }
-        syncTurnBookmarks(shell);
+        syncTurnBookmarks(shell, resCards, userMsgs);
       }
       syncCodeBlocks(shell, Boolean(st.codeTools));
       if (contentChanged) syncTableTools(shell, Boolean(st.codeTools));
     }
-    syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode));
+    syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode), cachedUserMsgs);
   }
 
   function cleanup() {

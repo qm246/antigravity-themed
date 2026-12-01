@@ -665,14 +665,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <div style="display: flex; align-items: center; gap: 7px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
                   <span style="font-size: 11.5px; color: #94a3b8;">Khung 9 hướng:</span>
-                  <div style="display: grid; grid-template-columns: repeat(3, 14px); gap: 3px; padding: 4px; border-radius: 7px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.12);">
+                  <div class="agy-focal-pad" style="${pvBgUrl ? `background-image: linear-gradient(rgba(5,8,14,0.45), rgba(5,8,14,0.60)), url('${sanitizeCssUrl(pvBgUrl)}'); background-size: cover; background-position: center;` : ''}">
                     ${FOCAL_POINTS.map(([pos, lbl]) => {
                       const active = (st.bgPos === 'auto' && pos === 'center center') || st.bgPos === pos;
-                      return `<button type="button" class="agy-focal-dot" data-pos="${pos}" title="${lbl}" style="width: 14px; height: 14px; border-radius: 3px; border: 1px solid ${active ? '#ffffff' : 'rgba(255,255,255,0.22)'}; background: ${active ? mainTheme.primary : 'rgba(255,255,255,0.08)'}; cursor: pointer; padding: 0;"></button>`;
+                      return `<button type="button" class="agy-focal-dot${active ? ' is-active' : ''}" data-pos="${pos}" title="${lbl}" style="border-color: ${active ? '#ffffff' : 'rgba(255,255,255,0.28)'}; background: ${active ? mainTheme.primary : 'rgba(10,14,22,0.58)'};"></button>`;
                     }).join('')}
                   </div>
+                  <span id="agy-focal-label" style="font-size: 11px; color: #cbd5e1; min-width: 68px;">${escapeHtml((FOCAL_POINTS.find(([p]) => (st.bgPos === 'auto' && p === 'center center') || st.bgPos === p) || ['', 'Chính giữa'])[1])}</span>
                 </div>
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                   Zoom <input id="agy-zoom-slider" type="range" min="100" max="130" value="${st.bgZoom}" style="width: 72px;" />
@@ -1532,14 +1533,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const focalLbl = container.querySelector('#agy-focal-label');
     container.querySelectorAll('.agy-focal-dot').forEach((dot) => {
       dot.addEventListener('click', () => {
         const pos = dot.dataset.pos || 'center center';
         applyTheme({ bgPos: pos });
+        if (focalLbl) focalLbl.textContent = dot.title || pos;
         container.querySelectorAll('.agy-focal-dot').forEach((d) => {
           const isSel = d.dataset.pos === pos;
-          d.style.borderColor = isSel ? '#ffffff' : 'rgba(255,255,255,0.22)';
-          d.style.background = isSel ? mainTheme.primary : 'rgba(255,255,255,0.08)';
+          d.classList.toggle('is-active', isSel);
+          d.style.borderColor = isSel ? '#ffffff' : 'rgba(255,255,255,0.28)';
+          d.style.background = isSel ? mainTheme.primary : 'rgba(10,14,22,0.58)';
         });
       });
     });

@@ -1533,6 +1533,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   function refreshTelemetryOnce() {
     if (document.hidden || window.__AGY_WIN_BLURRED__) return;
     if (window.__AGY_SSE_OPEN__ && window.__AGY_LAST_TELEM__) {
+      if (lastTelemData === window.__AGY_LAST_TELEM__) {
+        const htClk = document.querySelector(`#${HDR_TICKER_ID} [data-jht="clk"]`);
+        if (htClk) {
+          const now = new Date();
+          const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          if (htClk.textContent !== hhmm) htClk.textContent = hhmm;
+        }
+        return;
+      }
       lastTelemData = window.__AGY_LAST_TELEM__;
       applyTelemetryDom();
       return;
@@ -1702,12 +1711,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       el = document.createElement('button');
       el.id = HDR_TICKER_ID;
       el.type = 'button';
-      el.title = 'J.A.R.V.I.S. Live Telemetry · Click mở Quick Palette (⌃⌥K)';
+      el.title = 'J.A.R.V.I.S. Telemetry · Click: Quick Palette (⌃⌥K) · Chuột phải: Đổi màu Tri-Color';
       el.innerHTML = '<i class="agy-jht-dot" aria-hidden="true"></i><span data-jht="clk">--:--</span><span class="agy-jht-sep">·</span><span data-jht="cpu">CPU --%</span><span class="agy-jht-sep">·</span><span data-jht="ram">RAM --%</span>';
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         playFuiSfx('skin');
         if (typeof openQuickPalette === 'function') openQuickPalette();
+      });
+      el.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        cycleJarvisSkin();
       });
       hdrHost.appendChild(el);
     }

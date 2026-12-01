@@ -147,6 +147,15 @@ pub fn is_hot_dist_asset(name: &str) -> bool {
     matches!(name, "base.css" | "reader.css")
 }
 
+const DIST_CACHE_MAX_BYTES: usize = 900 * 1024;
+
+fn dist_cache_total_bytes(entries: &HashMap<String, CachedEngineAsset>) -> usize {
+    entries
+        .values()
+        .map(|e| e.bytes.len() + e.gzip_bytes.as_ref().map_or(0, |g| g.len()))
+        .sum()
+}
+
 pub struct MediaServer {
     port: u16,
     auth_token: Option<String>,
@@ -3004,7 +3013,10 @@ fn serve_engine_cached(
     head_only: bool,
     cors: &str,
 ) -> Result<()> {
-    let from_dist = file_path.starts_with(&paths.dist_dir);
+    let from_dist = file_path.starts_with(&paths.dist_dir)
+        || fs::canonicalize(&paths.dist_dir)
+            .ok()
+            .is_some_and(|c| file_path.starts_with(c));
     let cached_hit: Option<(Arc<Vec<u8>>, Option<Arc<Vec<u8>>>, String, &'static str)> = if from_dist {
         if let Ok(mut guard) = dist_cache.lock() {
             guard.last_access = Instant::now();
@@ -3082,6 +3094,29 @@ fn serve_engine_cached(
                         mtime_ns,
                     },
                 );
+                // P38: Enforce soft byte budget by evicting cold non-hot entries first
+                let mut total = dist_cache_total_bytes(&guard.entries);
+                if total > DIST_CACHE_MAX_BYTES {
+                    let evict_keys: Vec<String> = guard
+                        .entries
+                        .keys()
+                        .filter(|k| k.as_str() != rel && !is_hot_dist_asset(k.as_str()))
+                        .cloned()
+                        .collect();
+                    let mut evicted = false;
+                    for k in evict_keys {
+                        if total <= DIST_CACHE_MAX_BYTES {
+                            break;
+                        }
+                        if let Some(old) = guard.entries.remove(&k) {
+                            total = total.saturating_sub(old.bytes.len() + old.gzip_bytes.as_ref().map_or(0, |g| g.len()));
+                            evicted = true;
+                        }
+                    }
+                    if evicted {
+                        guard.entries.shrink_to_fit();
+                    }
+                }
             }
             trim_working_set();
         }
@@ -4714,6 +4749,46 @@ mod tests {
             format!("GET /engine/theme_payload.js HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept-Encoding: gzip\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n").as_bytes(),
         );
         assert_eq!(st304, 304);
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dist_cache_enforces_byte_budget_keeping_hot_assets() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_budget_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        fs::create_dir_all(&paths.dist_dir).unwrap();
+        let huge = vec![b'a'; 400 * 1024];
+        fs::write(paths.dist_dir.join("base.css"), b"body{color:#fff}").unwrap();
+        fs::write(paths.dist_dir.join("reader.css"), b"body{margin:0}").unwrap();
+        fs::write(paths.dist_dir.join("studio.js"), &huge).unwrap();
+        fs::write(paths.dist_dir.join("palette.js"), &huge).unwrap();
+        fs::write(paths.dist_dir.join("inspect.js"), &huge).unwrap();
+
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), md5_cache, 0).unwrap();
+        let port = srv.port();
+
+        for name in ["base.css", "reader.css", "studio.js", "palette.js", "inspect.js"] {
+            let (st, _, _) = http_raw(
+                port,
+                format!("GET /engine/{name} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+            );
+            assert_eq!(st, 200);
+        }
+
+        let g = srv.dist_cache.lock().unwrap();
+        assert!(g.entries.contains_key("base.css"));
+        assert!(g.entries.contains_key("reader.css"));
+        assert!(g.entries.contains_key("inspect.js"));
+        assert!(dist_cache_total_bytes(&g.entries) <= DIST_CACHE_MAX_BYTES + huge.len());
+        assert!(g.entries.len() < 5, "expected at least one cold asset evicted, remaining={}", g.entries.len());
+        drop(g);
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

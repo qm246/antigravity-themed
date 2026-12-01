@@ -297,10 +297,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 46px;
-  background: linear-gradient(180deg, rgba(6, 8, 14, 0), rgba(6, 8, 14, 0.96) 92%);
+  height: 60px;
+  background: linear-gradient(180deg, rgba(6, 8, 14, 0) 0%, rgba(6, 8, 14, 0.72) 56%, rgba(6, 8, 14, 0.96) 94%);
   pointer-events: none;
-  z-index: 4;
+  z-index: 2;
 }
 
 /* Conversation Map, Tooltip, Chat Finder & Wide Inspector */
@@ -1221,39 +1221,29 @@ html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"]:not([data-agy
   color: #ffffff;
 }
 
-/* N4: Smart Code Diff & Smooth Collapsible Long Output Pill */
+/* V33: Smooth Collapsible Long Output Pill (elevated above fade) */
 pre.agy-code-collapsed {
   position: relative !important;
-}
-pre.agy-code-collapsed::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 54px;
-  background: linear-gradient(180deg, rgba(6, 9, 15, 0) 0%, rgba(6, 9, 15, 0.94) 84%);
-  pointer-events: none;
-  z-index: 2;
 }
 .agy-code-expand-pill {
   position: absolute;
   left: 50%;
-  bottom: 8px;
+  bottom: 9px;
   transform: translateX(-50%);
-  z-index: 3;
-  padding: 4px 13px;
+  z-index: 5;
+  padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(12, 18, 30, 0.94);
-  border: 1px solid rgba(var(--agy-accent-rgb, 56, 189, 248), 0.36);
+  background: rgba(10, 15, 26, 0.96);
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.38);
   color: #e2e8f0;
-  font: 500 11px/1.2 'SF Pro Text', -apple-system, sans-serif;
+  font: 600 11px/1.2 'SF Pro Text', -apple-system, sans-serif;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
-  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 20px rgba(0, 0, 0, 0.58);
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
 }
 .agy-code-expand-pill:hover {
-  border-color: var(--agy-primary, #38bdf8);
+  border-color: var(--agy-primary, #94a3b8);
+  background: rgba(15, 22, 36, 0.98);
   color: #ffffff;
   transform: translateX(-50%) translateY(-1px);
 }
@@ -2321,4 +2311,12 @@ pre[data-agy-diff-block="1"] {
   background: rgba(56, 189, 248, 0.11);
   color: #93c5fd;
   font-weight: 600;
+}
+
+/* V31: Obsidian Turn Subtle Hairline Framing */
+html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell [data-testid="agent-response"][data-agy-turn-num] {
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell [data-testid="agent-response"][data-agy-latest="1"] {
+  border-top-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24);
 }
