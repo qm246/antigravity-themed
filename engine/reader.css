@@ -257,10 +257,12 @@
   pointer-events: none;
 }
 .agy-code-lang-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.16);
   color: var(--agy-primary, #cbd5e1);
   font-weight: 700;
-  padding-right: 4px;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  letter-spacing: 0.05em;
 }
 .agy-code-pill {
   padding: 2px 7px;
@@ -437,10 +439,13 @@ html[data-agy-craft="1"] .agy-shell [data-agy-cv="1"] {
   content-visibility: auto !important;
   contain-intrinsic-size: auto 240px !important;
 }
-html[data-agy-craft="1"] .agy-shell [data-agy-offscreen="1"] {
+html[data-agy-craft="1"] body .agy-shell [data-agy-offscreen="1"],
+html[data-agy-craft="1"] body .agy-shell [data-testid="agent-response"][data-agy-offscreen="1"],
+html[data-agy-craft="1"] body .agy-shell [data-testid="user-message"][data-agy-offscreen="1"] {
   content-visibility: auto !important;
   contain-intrinsic-size: auto 240px !important;
   contain: layout style paint !important;
+  animation: none !important;
   transition: none !important;
 }
 html[data-agy-craft="1"] .agy-shell [data-agy-offscreen="1"]:hover {
@@ -583,8 +588,8 @@ html[data-agy-craft="1"] .agy-shell [data-testid="revert-button"]:hover {
   background: rgba(255, 255, 255, 0.09) !important;
   color: #ffffff !important;
 }
-html[data-agy-craft="1"] .agy-shell [data-testid="user-message"],
-html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"] {
+html[data-agy-craft="1"] .agy-shell [data-testid="user-message"]:not([data-agy-offscreen="1"]),
+html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"]:not([data-agy-offscreen="1"]) {
   animation: agyTurnIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 html[data-agy-craft="1"] #agy-horizon-glow {
@@ -1511,22 +1516,9 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   line-height: 1.3;
 }
 
-/* P15 & N11: Code block paint containment + crisp lang badge + green Copied ✓ feedback */
+/* P15 & N11: Code block paint containment + green Copied ✓ feedback */
 .agy-code-contained {
   contain: layout style paint;
-}
-.agy-code-bar .agy-code-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.agy-code-bar .agy-code-lang-tag {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.18);
-  color: var(--agy-primary, #38bdf8);
-  font-weight: 700;
-  letter-spacing: 0.06em;
 }
 .agy-code-bar .agy-code-pill.agy-code-copied {
   background: rgba(16, 185, 129, 0.22) !important;
@@ -1738,14 +1730,14 @@ html[data-agy-ram-warn="1"] #agy-normal-sb-telem .agy-nst-p1 .agy-nst-arc {
   font-weight: 600;
 }
 .agy-code-cve-cnt {
-  margin-left: 5px;
-  padding: 1px 5px;
+  padding: 0 5px;
   border-radius: 999px;
   background: rgba(244, 63, 94, 0.16);
   border: 1px solid rgba(251, 113, 133, 0.36);
   color: #fda4af;
   font-size: 9.5px;
   font-weight: 600;
+  line-height: 1.45;
   letter-spacing: 0.03em;
 }
 
@@ -2288,29 +2280,46 @@ html[data-agy-craft="1"] .agy-shell .surface-composer :is(button[aria-label="Add
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
-/* V28: Chat Inline Diff Highlighting & Diff Block Top Framing (0 live blur) */
-pre[data-agy-diff-block="1"] {
+/* V28 & V35: Diff Block Top Framing + Log Severity Framing & Badges (0 live blur) */
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre[data-agy-diff-block="1"] {
   border-top: 1.5px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.36) !important;
 }
-.agy-dl-add,
-.agy-dl-del,
-.agy-dl-hunk {
-  display: inline-block;
-  min-width: 100%;
-  border-radius: 3px;
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre[data-agy-log-status="err"] {
+  border-left: 2.5px solid #f43f5e !important;
 }
-.agy-dl-add {
-  background: rgba(34, 197, 94, 0.13);
-  color: #86efac;
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre[data-agy-log-status="warn"] {
+  border-left: 2.5px solid #f59e0b !important;
 }
-.agy-dl-del {
-  background: rgba(239, 68, 68, 0.14);
-  color: #fca5a5;
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre[data-agy-log-status="ok"] {
+  border-left: 2.5px solid #10b981 !important;
 }
-.agy-dl-hunk {
-  background: rgba(56, 189, 248, 0.11);
-  color: #93c5fd;
-  font-weight: 600;
+.agy-code-stat-ok,
+.agy-code-stat-warn,
+.agy-code-stat-err {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.agy-code-stat-ok {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.36);
+  color: #6ee7b7;
+}
+.agy-code-stat-warn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+}
+.agy-code-stat-err {
+  background: rgba(244, 63, 94, 0.18);
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  color: #fda4af;
 }
 
 /* V31: Obsidian Turn Subtle Hairline Framing */
@@ -2319,4 +2328,13 @@ html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell [data-testid="age
 }
 html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell [data-testid="agent-response"][data-agy-latest="1"] {
   border-top-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24);
+}
+
+/* V37: Normal Obsidian User Message Hover Elevation (0 live blur) */
+html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell .agy-user-bubble-frame {
+  transition: box-shadow 0.16s ease;
+}
+html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell [data-testid="user-message"]:hover .agy-user-bubble-frame,
+html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) .agy-shell .agy-user-bubble-frame:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 22px rgba(0, 0, 0, 0.44), 0 0 0 0.5px rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24) !important;
 }

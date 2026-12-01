@@ -1248,7 +1248,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return found;
   }
 
-  function syncObsidianCraft(shell, enabled, mainBodyOverride, msgCntOverride) {
+  function syncObsidianCraft(shell, enabled, mainBodyOverride, msgCntOverride, allTurnsOverride) {
     if (!enabled) {
       teardownCraftDom();
       return;
@@ -1476,7 +1476,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (boundNew || msgCnt !== window.__AGY_LAST_MSG_CNT__) {
       window.__AGY_LAST_MSG_CNT__ = msgCnt;
       updateProgress();
-      const turns = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]');
+      const turns = allTurnsOverride || mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]');
       const keepLiveTail = 3;
       const enableFreeze = turns.length >= 10 && Boolean(chatSc);
       if (enableFreeze && typeof IntersectionObserver === 'function') {
@@ -1650,36 +1650,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return out.join('\n').trim();
   }
 
-  // V28: React-safe plain-text inline diff highlighting inside chat code blocks
-  function styleInlineDiffLines(pre) {
-    if (!pre || pre.dataset.agyDiffStyled === '1') return;
-    const codeEl = pre.querySelector('code');
-    if (!codeEl || codeEl.childElementCount > 0) return;
-    const raw = codeEl.textContent || '';
-    const lines = raw.split('\n');
-    if (!lines.length || lines.length > 260) return;
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < lines.length; i++) {
-      const ln = lines[i];
-      let cls = '';
-      if (/^(?:@@\s|diff --git |\+\+\+\s|---\s)/.test(ln)) cls = 'agy-dl-hunk';
-      else if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-dl-add';
-      else if (/^-(?!--)/.test(ln)) cls = 'agy-dl-del';
-      if (cls) {
-        const sp = document.createElement('span');
-        sp.className = cls;
-        sp.textContent = ln;
-        frag.appendChild(sp);
-      } else {
-        frag.appendChild(document.createTextNode(ln));
-      }
-      if (i < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
-    }
-    codeEl.textContent = '';
-    codeEl.appendChild(frag);
-    pre.dataset.agyDiffStyled = '1';
-  }
-
   function copyText(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       return navigator.clipboard.writeText(text).catch(() => false);
@@ -1759,11 +1729,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
 
     const metaEl = bar.querySelector('.agy-code-meta');
+    const effLang = shortLang || (diffMode ? 'DIFF' : '');
+    const syncRichMeta = () => {
+      if (!metaEl) return;
+      metaEl.querySelectorAll('.agy-code-stat-ok, .agy-code-stat-err, .agy-code-stat-warn, .agy-code-log-stat, .agy-code-cve-cnt').forEach((n) => n.remove());
+      if (pre.dataset.agyRichMeta) metaEl.insertAdjacentHTML('beforeend', pre.dataset.agyRichMeta);
+    };
     if (metaEl) {
       // N11: Crisp language badge + exact line count
-      metaEl.innerHTML = shortLang
-        ? `<b class="agy-code-lang-tag">${escapeHtml(shortLang)}</b><span>${lineCount} lines</span>`
+      metaEl.innerHTML = effLang
+        ? `<b class="agy-code-lang-tag">${escapeHtml(effLang)}</b><span>${lineCount} lines</span>`
         : `<span>${lineCount} lines</span>`;
+      if (codeEl.dataset.agyRichDone === '1' && pre.dataset.agyRichMeta) syncRichMeta();
     }
 
     if (shellMode && !bar.querySelector('.agy-code-shcopy-btn')) {
@@ -1790,7 +1767,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
     if (diffMode) {
       pre.dataset.agyDiffBlock = '1';
-      if (!isRunning) styleInlineDiffLines(pre);
     } else if (pre.dataset.agyDiffBlock) {
       delete pre.dataset.agyDiffBlock;
     }
@@ -1873,7 +1849,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncExpandPill();
     }
 
-    // N17: Smart Diff, Terminal Log & CVE Highlighter (plain finalized blocks <= 400L; byte-identical textContent!)
+    // N17 + V35: Unified Diff, Terminal Log Status & CVE Highlighter (plain finalized blocks <= 400L; byte-identical textContent!)
     if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
       const isDiff = diffMode;
       const hasCve = /\bCVE-\d{4}-\d{4,7}\b/i.test(text);
@@ -1882,7 +1858,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         codeEl.dataset.agyRichDone = '1';
         const lines = text.split('\n');
         const frag = document.createDocumentFragment();
-        let addN = 0, delN = 0, cveN = 0;
+        let addN = 0, delN = 0, cveN = 0, errN = 0, warnN = 0, okN = 0;
         const appendLineWithCve = (parent, lnStr) => {
           if (!hasCve || !/CVE-\d{4}-\d{4,7}/i.test(lnStr)) {
             parent.appendChild(document.createTextNode(lnStr));
@@ -1907,11 +1883,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           if (isDiff) {
             if (/^\+(?!\+\+)/.test(ln)) { cls = 'agy-ln agy-diff-add'; addN += 1; }
             else if (/^-(?!--)/.test(ln)) { cls = 'agy-ln agy-diff-del'; delN += 1; }
-            else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
+            else if (/^(?:@@\s|diff --git |\+\+\+\s|---\s)/.test(ln)) cls = 'agy-ln agy-diff-hunk';
           } else if (isLog) {
-            if (/\b(?:CRITICAL|ERROR|FATAL|FAIL|Traceback|Exception|VULNERABLE)\b|\[(?:ERR|ERROR|FAIL|CRITICAL|-)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
-            else if (/\bWARN(?:ING)?\b|\[(?:WARN|!)\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
-            else if (/\[(?:OK|PASS|\+)\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
+            if (/\b(?:CRITICAL|ERROR|FATAL|FAIL|Traceback|Exception|VULNERABLE)\b|\[(?:ERR|ERROR|FAIL|CRITICAL|-)\]/i.test(ln)) { cls = 'agy-ln agy-log-err'; errN += 1; }
+            else if (/\bWARN(?:ING)?\b|\[(?:WARN|!)\]/i.test(ln)) { cls = 'agy-ln agy-log-warn'; warnN += 1; }
+            else if (/\[(?:OK|PASS|\+)\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) { cls = 'agy-ln agy-log-ok'; okN += 1; }
           }
           if (cls) {
             const sp = document.createElement('span');
@@ -1925,14 +1901,25 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         }
         codeEl.textContent = '';
         codeEl.appendChild(frag);
-        if (isDiff && metaEl && (addN > 0 || delN > 0)) {
-          metaEl.textContent = `DIFF +${addN}/-${delN} · ${lineCount}L`;
-        } else if (cveN > 0 && metaEl && !metaEl.querySelector('.agy-code-cve-cnt')) {
-          const cb = document.createElement('span');
-          cb.className = 'agy-code-cve-cnt';
-          cb.textContent = `🛡 ${cveN} CVE`;
-          metaEl.appendChild(cb);
+        const logStatus = isLog ? (errN > 0 ? 'err' : (warnN > 0 ? 'warn' : (okN > 0 ? 'ok' : ''))) : '';
+        if (logStatus) pre.dataset.agyLogStatus = logStatus;
+        else if (pre.dataset.agyLogStatus) delete pre.dataset.agyLogStatus;
+        let richBadges = '';
+        if (isDiff && (addN > 0 || delN > 0)) {
+          richBadges += `<span class="agy-code-stat-ok">+${addN}</span><span class="agy-code-stat-err">-${delN}</span>`;
+        } else if (logStatus === 'err') {
+          richBadges += `<span class="agy-code-log-stat agy-code-stat-err">✕ ${errN} ERR</span>`;
+        } else if (logStatus === 'warn') {
+          richBadges += `<span class="agy-code-log-stat agy-code-stat-warn">⚠ ${warnN} WARN</span>`;
+        } else if (logStatus === 'ok') {
+          richBadges += `<span class="agy-code-log-stat agy-code-stat-ok">✓ ${okN} PASS</span>`;
         }
+        if (cveN > 0) {
+          richBadges += `<span class="agy-code-cve-cnt">🛡 ${cveN} CVE</span>`;
+        }
+        if (richBadges) pre.dataset.agyRichMeta = richBadges;
+        else if (pre.dataset.agyRichMeta) delete pre.dataset.agyRichMeta;
+        syncRichMeta();
       }
     }
   }
@@ -1951,18 +1938,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         delete pre.dataset.agyCodeSig;
         delete pre.dataset.agyCodeDone;
         delete pre.dataset.agyAutoFolded;
+        delete pre.dataset.agyLogStatus;
+        delete pre.dataset.agyRichMeta;
+        delete pre.dataset.agyDiffBlock;
       });
       return;
     }
     const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+    const latestResp = isRunning ? shell.querySelector('[data-testid="agent-response"][data-agy-latest="1"]') : null;
     const pres = Array.from(shell.querySelectorAll(
-      isRunning
-        ? '[data-testid="agent-response"] pre, [data-side-panel-body="true"] pre'
-        : '[data-testid="agent-response"] pre:not([data-agy-code-done]), [data-side-panel-body="true"] pre:not([data-agy-code-done])'
+      '[data-testid="agent-response"] pre:not([data-agy-code-done]), [data-side-panel-body="true"] pre:not([data-agy-code-done])'
     ));
+    const isPreRunning = (pre) => isRunning && (!latestResp || latestResp.contains(pre) || !pre.closest('[data-testid="agent-response"]'));
     if (!pres.length) return;
     if (pres.length <= 4) {
-      for (let i = 0; i < pres.length; i++) enhanceCodeBlock(pres[i], isRunning);
+      for (let i = 0; i < pres.length; i++) enhanceCodeBlock(pres[i], isPreRunning(pres[i]));
       return;
     }
     // Time-Sliced Frame Scheduler (4ms budget per RAF for ProMotion 120Hz fluidity)
@@ -1980,7 +1970,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_CODE_SLICE_RAF__ = 0;
       const deadline = performance.now() + 4.0;
       while (idx < queue.length) {
-        enhanceCodeBlock(queue[idx++], isRunning);
+        const pre = queue[idx++];
+        enhanceCodeBlock(pre, isPreRunning(pre));
         if (idx >= visible.length && performance.now() >= deadline) break;
       }
       if (idx < queue.length) {
@@ -3441,10 +3432,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const needHeavyScan = !window.__AGY_DOM_SCAN_TS__ || pathChanged || (now - window.__AGY_DOM_SCAN_TS__) > 650;
 
     let msgCnt = window.__AGY_LAST_MSG_CNT__;
+    let cachedAllTurns = null;
     let cachedResCards = null;
     let cachedUserMsgs = null;
     if (mainBody && (needHeavyScan || msgCnt < 0)) {
       const allTurnEls = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]');
+      cachedAllTurns = allTurnEls;
       cachedResCards = [];
       cachedUserMsgs = [];
       for (let ti = 0; ti < allTurnEls.length; ti++) {
@@ -3477,7 +3470,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncTableTools(shell, false);
       return;
     }
-    syncObsidianCraft(shell, craftOn, mainBody, msgCnt);
+    syncObsidianCraft(shell, craftOn, mainBody, msgCnt, cachedAllTurns);
     if (!hasChat || document.getElementById(CLOCK_ID)) {
       syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
       updateClockPomoSub();

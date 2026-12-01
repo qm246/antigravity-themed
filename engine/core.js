@@ -3420,14 +3420,25 @@
     (typeof n.id === 'string' && n.id.startsWith('agy-')) ||
     (typeof n.className === 'string' && n.className.includes('agy-'))
   ));
+  const isInsideAgyNode = (n) => {
+    let cur = n && n.nodeType === 1 ? n : (n && n.parentElement ? n.parentElement : null);
+    for (let d = 0; cur && d < 6; d++) {
+      if (isAgyDomNode(cur)) return true;
+      if (cur === document.body || cur === document.documentElement) break;
+      cur = cur.parentElement;
+    }
+    return false;
+  };
   window.__AGY_MODAL_OBSERVER__ = new MutationObserver((records) => {
     for (let i = 0; i < records.length; i++) {
       const r = records[i];
       if (r.type === 'attributes') {
+        if (isAgyDomNode(r.target) || (r.attributeName && r.attributeName.startsWith('data-agy-'))) continue;
         scheduleTick();
         return;
       }
-      if (isAgyDomNode(r.target)) continue;
+      if (isInsideAgyNode(r.target)) continue;
+      if (r.target && r.target.nodeType === 1 && r.target.dataset && r.target.dataset.agyRichDone === '1') continue;
       const added = r.addedNodes;
       const removed = r.removedNodes;
       let onlyAgy = (added.length + removed.length) > 0;

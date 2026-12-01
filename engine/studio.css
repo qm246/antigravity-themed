@@ -473,3 +473,53 @@
 .agy-focal-dot.is-active {
   box-shadow: 0 0 8px var(--agy-st-accent, rgba(255, 255, 255, 0.5));
 }
+
+/* V36: Studio Accentless Vietnamese Search Counter & Empty Hint (0 live blur) */
+.agy-st-search-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.agy-st-search-cnt {
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.14);
+  border: 1px solid rgba(var(--agy-accent-rgb, 56, 189, 248), 0.34);
+  color: var(--agy-st-accent, #7dd3fc);
+  font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agy-st-search-cnt.is-zero {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(251, 113, 133, 0.38);
+  color: #fda4af;
+}
+.agy-st-search-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 0;
+  color: #cbd5e1;
+}
+.agy-st-search-clear {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.agy-st-search-clear:hover {
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.18);
+  border-color: var(--agy-st-accent, #38bdf8);
+}

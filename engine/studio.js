@@ -295,7 +295,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <span id="agy-studio-active-pill" style="font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 7px; flex-shrink: 0;">
-              <input id="agy-studio-search" type="search" placeholder="🔍 Tìm cài đặt..." autocomplete="off" spellcheck="false" style="width: 158px; height: 30px; padding: 0 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 11.5px; outline: none; transition: border-color 0.15s ease, width 0.18s ease;" />
+              <div class="agy-st-search-wrap">
+                <input id="agy-studio-search" type="search" placeholder="🔍 Tìm cài đặt..." autocomplete="off" spellcheck="false" style="width: 158px; height: 30px; padding: 0 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 11.5px; outline: none; transition: border-color 0.15s ease, width 0.18s ease;" />
+                <span id="agy-studio-search-cnt" class="agy-st-search-cnt" style="display: none;"></span>
+              </div>
               <button id="agy-studio-dock-btn" type="button" title="Thu gọn Studio sang cạnh phải để vừa chỉnh vừa xem trực tiếp khung chat" style="background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; cursor: pointer; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.15s ease;">◨ Dock phải</button>
               <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
             </div>
@@ -308,47 +311,65 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       const dockBtn = backdrop.querySelector('#agy-studio-dock-btn');
       const searchIn = backdrop.querySelector('#agy-studio-search');
+      const normVi = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
       const STUDIO_TAB_HINTS = [
-        ['media', '🎬 Nền & Video', 'video nen backdrop dim toi vignette toc do speed upload thu vien anh poster xoay'],
-        ['style', '🎨 Màu & Khung', 'mau palette bubble khung chat composer font glass kinh opacity bo goc radius avatar table'],
-        ['ux', '✨ Trải nghiệm', 'jarvis chroma energy malibu mark85 friday bifrost kimoyo tungsten pet kuro drone am thanh amb-5 pomodoro dong ho micro-hud boot intro ram voice mute pin battery'],
-        ['adv', '⌘ Nâng cao', 'backup export import json rollback snapshot css custom greeting loi chao preset profile'],
+        ['media', '🎬 Nền & Video', 'video nen backdrop dim toi vignette toc do speed upload thu vien anh poster xoay trong tam focal framing diem nhin'],
+        ['style', '🎨 Màu & Khung', 'mau palette bubble khung chat composer font glass kinh opacity bo goc radius avatar table vien hairline obsidian storm aurora'],
+        ['ux', '✨ Trải nghiệm', 'jarvis chroma energy malibu mark85 friday bifrost kimoyo tungsten tri-color pet kuro drone am thanh amb-5 nhac pomodoro dong ho micro-hud hud stealth tactical full boot intro ram voice mute pin battery doc compact balanced editorial'],
+        ['adv', '⌘ Nâng cao', 'backup export import json rollback snapshot css custom greeting loi chao preset profile combo'],
       ];
+      const ITEM_SEL = '.agy-st-tile, .agy-pal-card, .agy-preset-card, .agy-hud-card, .agy-read-preset-card, .agy-jarvis-skin-btn, .agy-bubble-card, .agy-input-card';
       const applyStudioSearch = () => {
         const bodyEl = backdrop.querySelector('#agy-theme-modal-body');
         if (!bodyEl || !searchIn) return;
-        const q = String(searchIn.value || '').trim().toLowerCase();
+        const rawQ = String(searchIn.value || '').trim();
+        const q = normVi(rawQ);
+        const cntEl = backdrop.querySelector('#agy-studio-search-cnt');
         let jumpBar = bodyEl.querySelector('#agy-studio-search-jumps');
         const cards = bodyEl.querySelectorAll('.agy-st-card');
         if (!q) {
           cards.forEach((c) => {
             c.style.display = '';
-            c.querySelectorAll('.agy-st-tile').forEach((t) => { t.style.display = ''; });
+            c.querySelectorAll(ITEM_SEL).forEach((t) => { t.style.display = ''; });
           });
+          if (cntEl) {
+            cntEl.style.display = 'none';
+            cntEl.textContent = '';
+            cntEl.classList.remove('is-zero');
+          }
           if (jumpBar) jumpBar.remove();
           return;
         }
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const matchesAll = (hay) => tokens.every((tk) => hay.includes(tk));
         let matchCount = 0;
         cards.forEach((c) => {
-          const txt = (c.textContent || '').toLowerCase();
-          const hit = txt.includes(q);
-          c.style.display = hit ? '' : 'none';
-          if (hit) {
+          const items = c.querySelectorAll(ITEM_SEL);
+          let itemHits = 0;
+          if (items.length > 0) {
+            items.forEach((t) => {
+              const dsTxt = t.dataset ? Object.values(t.dataset).join(' ') : '';
+              const th = matchesAll(normVi(`${t.textContent || ''} ${t.title || ''} ${dsTxt}`));
+              t.style.display = th ? '' : 'none';
+              if (th) itemHits += 1;
+            });
+          }
+          const cardHit = itemHits > 0 || matchesAll(normVi(`${c.textContent || ''} ${c.dataset ? Object.values(c.dataset).join(' ') : ''}`));
+          c.style.display = cardHit ? '' : 'none';
+          if (cardHit) {
             matchCount += 1;
-            const tiles = c.querySelectorAll('.agy-st-tile');
-            if (tiles.length > 0) {
-              let tileHit = 0;
-              tiles.forEach((t) => {
-                const th = (t.textContent || '').toLowerCase().includes(q) || (t.title || '').toLowerCase().includes(q);
-                t.style.display = th ? '' : 'none';
-                if (th) tileHit += 1;
-              });
-              if (tileHit === 0) tiles.forEach((t) => { t.style.display = ''; });
+            if (items.length > 0 && itemHits === 0) {
+              items.forEach((t) => { t.style.display = ''; });
             }
           }
         });
+        if (cntEl) {
+          cntEl.style.display = 'inline-flex';
+          cntEl.textContent = matchCount > 0 ? `${matchCount} nhóm` : '0 khớp';
+          cntEl.classList.toggle('is-zero', matchCount === 0);
+        }
         const curTab = window.__AGY_STUDIO_TAB__ || 'media';
-        const otherHits = STUDIO_TAB_HINTS.filter(([tid, , kw]) => tid !== curTab && kw.includes(q));
+        const otherHits = STUDIO_TAB_HINTS.filter(([tid, , kw]) => tid !== curTab && matchesAll(normVi(kw)));
         if (otherHits.length > 0 || matchCount === 0) {
           if (!jumpBar) {
             jumpBar = document.createElement('div');
@@ -368,7 +389,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               });
             });
           } else {
-            jumpBar.innerHTML = '<span>Không tìm thấy cài đặt khớp từ khóa này</span>';
+            jumpBar.innerHTML = `<div id="agy-studio-search-empty" class="agy-st-search-empty"><span>Không tìm thấy cài đặt khớp “${escapeHtml(rawQ)}”</span><button type="button" id="agy-studio-search-clear" class="agy-st-search-clear">✕ Xóa lọc</button></div>`;
+            const clrBtn = jumpBar.querySelector('#agy-studio-search-clear');
+            if (clrBtn) {
+              clrBtn.addEventListener('click', () => {
+                searchIn.value = '';
+                applyStudioSearch();
+                searchIn.focus();
+              });
+            }
           }
         } else if (jumpBar) {
           jumpBar.remove();
