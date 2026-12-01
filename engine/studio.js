@@ -871,7 +871,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
                 <div class="agy-st-sec-title">◈ J.A.R.V.I.S. HUD Mode (Bật/Tắt độc lập · ⌃⌥J)</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Giao diện Stark FUI riêng biệt + Hình nền động 3D Fibonacci Neural Core (0 MB ổ cứng · tự tắt khi rời cửa sổ · 0 tải khi OFF).</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Giao diện Soft Holographic + Nền 3D JW-4C Silk Neural Aura (Logo Antigravity xoay 3D căn tâm theo đồng hồ · 0 MB ổ cứng · 0 tải khi OFF).</div>
               </div>
               <div style="display: flex; align-items: center; gap: 12px;">
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #f8fafc; font-weight: 500; cursor: pointer;">
@@ -1003,8 +1003,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <div style="font-size: 11.5px; color: #94a3b8;">2 kịch bản Intro riêng biệt theo Mode + âm thanh hiệu ứng (Intro, bắt đầu/xong task, pet) &amp; lời chào.</div>
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-                <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
-                <button id="agy-replay-jarvis-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.42); color: #fde68a; font-size: 11.5px; cursor: pointer;">◈ J.A.R.V.I.S. Intro</button>
+                <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro (IN-2)</button>
+                <button id="agy-replay-jarvis-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.42); color: #fde68a; font-size: 11.5px; cursor: pointer;">◈ J.A.R.V.I.S. Intro (IJ-2)</button>
+                <button id="agy-studio-open-scratch" type="button" style="padding: 4px 9px; border-radius: 7px; background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34); color: #bae6fd; font-size: 11.5px; cursor: pointer;">⌘ Scratch (⌃⌥D)</button>
+                <button id="agy-studio-open-radial" type="button" style="padding: 4px 9px; border-radius: 7px; background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34); color: #bae6fd; font-size: 11.5px; cursor: pointer;">◎ Radial (⌃⌥Space)</button>
                 <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
                 <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
               </div>
@@ -2095,6 +2097,20 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       replayJarvisBootBtn.addEventListener('click', () => {
         closeHostModalsForPreview();
         mountBootSequence(true, 'jarvis');
+      });
+    }
+    const studioScratchBtn = container.querySelector('#agy-studio-open-scratch');
+    if (studioScratchBtn) {
+      studioScratchBtn.addEventListener('click', () => {
+        closeHostModalsForPreview();
+        if (typeof window.__AGY_TOGGLE_SCRATCH__ === 'function') window.__AGY_TOGGLE_SCRATCH__();
+      });
+    }
+    const studioRadialBtn = container.querySelector('#agy-studio-open-radial');
+    if (studioRadialBtn) {
+      studioRadialBtn.addEventListener('click', () => {
+        closeHostModalsForPreview();
+        if (typeof window.__AGY_TOGGLE_RADIAL__ === 'function') window.__AGY_TOGGLE_RADIAL__();
       });
     }
     const replayRevealBtn = container.querySelector('#agy-replay-reveal-btn');

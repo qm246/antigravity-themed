@@ -68,7 +68,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
     let coreMode = 'sphere';
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
-    let streamAmp = 0, smoothStream = 0;
+    let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
+    let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
     let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
@@ -448,7 +449,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
       const cosZ = Math.cos(tiltZ), sinZ = Math.sin(tiltZ);
       let idx = offset;
-      const to3D = (a) => {
+      const stepA = (Math.PI * 2) / segs;
+      const w0 = Math.sin(spin) * waveAmp;
+      const r0 = radBase + w0;
+      const z00 = Math.cos(-spin * 0.7) * waveAmp * 0.9;
+      const y10 = -z00 * sinX, z10 = z00 * cosX;
+      let px = r0 * cosZ - y10 * sinZ;
+      let py = r0 * sinZ + y10 * cosZ;
+      let pz = z10;
+      for (let i = 1; i <= segs; i++) {
+        if (idx + 8 > RING_MAX_VERTS * 4) break;
+        const a = i * stepA;
         const w = Math.sin(a * harm + spin) * waveAmp;
         const r = radBase + w;
         const x0 = Math.cos(a) * r;
@@ -456,18 +467,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         const z0 = Math.cos(a * (harm - 1) - spin * 0.7) * waveAmp * 0.9;
         const y1 = y0 * cosX - z0 * sinX;
         const z1 = y0 * sinX + z0 * cosX;
-        const x2 = x0 * cosZ - y1 * sinZ;
-        const y2 = x0 * sinZ + y1 * cosZ;
-        return [x2, y2, z1];
-      };
-      let prev = to3D(0);
-      for (let i = 1; i <= segs; i++) {
-        if (idx + 8 > RING_MAX_VERTS * 4) break;
-        const a = (i / segs) * Math.PI * 2;
-        const cur = to3D(a);
-        ringBuf[idx++] = prev[0]; ringBuf[idx++] = prev[1]; ringBuf[idx++] = prev[2]; ringBuf[idx++] = colIdx;
-        ringBuf[idx++] = cur[0]; ringBuf[idx++] = cur[1]; ringBuf[idx++] = cur[2]; ringBuf[idx++] = colIdx;
-        prev = cur;
+        const cx2 = x0 * cosZ - y1 * sinZ;
+        const cy2 = x0 * sinZ + y1 * cosZ;
+        ringBuf[idx++] = px; ringBuf[idx++] = py; ringBuf[idx++] = pz; ringBuf[idx++] = colIdx;
+        ringBuf[idx++] = cx2; ringBuf[idx++] = cy2; ringBuf[idx++] = z1; ringBuf[idx++] = colIdx;
+        px = cx2; py = cy2; pz = z1;
       }
       return idx;
     }
@@ -477,11 +481,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const dt = (step && lastTs) ? Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000)) : 0.016;
       if (step) lastTs = ts;
       energy += ((thinking ? 1 : 0) - energy) * Math.min(1, dt * 4.5);
+      smoothCalm += ((calm ? 1 : 0) - smoothCalm) * Math.min(1, dt * 4.2);
       smoothBass += (audioBass - smoothBass) * Math.min(1, dt * 10);
       smoothStream += (streamAmp - smoothStream) * Math.min(1, dt * 9);
       streamAmp = Math.max(0, streamAmp - dt * 2.4);
       smx += (mx - smx) * Math.min(1, dt * 5);
       smy += (my - smy) * Math.min(1, dt * 5);
+      scxFrac += (cxFrac - scxFrac) * Math.min(1, dt * 8);
+      scyFrac += (cyFrac - scyFrac) * Math.min(1, dt * 8);
 
       if (step && thinking && ts >= nextPulseAt) {
         pulseR = 0.25; pulseAlpha = 0.65; pulseEmerald = 0;
@@ -508,10 +515,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       lastSkinSig = skinSig;
       lastResSig = resSig;
 
-      const dimFactor = Math.max(0.28, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
-      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor;
-      const cx = (W * (hasMsgs ? 0.62 : 0.56) + smx * 16) * dpr;
-      const cy = (H * (hasMsgs ? 0.44 : 0.45) + smy * 12) * dpr;
+      const dimFactor = Math.max(0.26, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
+      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16);
+      const cx = (W * scxFrac + smx * 14) * dpr;
+      const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
       const rad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr * (1 + energy * 0.07 + liveAmp * 0.06);
 
@@ -688,6 +695,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
+        if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         thinking = Boolean(m.thinking);
         hasMsgs = Boolean(m.hasMsgs);
         dimming = Number(m.dimming) || 69;
@@ -704,6 +713,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else if (m.type === 'resize') {
         if (!canvas) return;
         W = m.w; H = m.h;
+        if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
+        if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
         baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
         curDpr = Math.min(curDpr, baseDpr);
         dpr = curDpr;
@@ -714,6 +725,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else if (m.type === 'state') {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
+        if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
         if (m.thinking !== undefined) thinking = Boolean(m.thinking);
         if (m.hasMsgs !== undefined) hasMsgs = Boolean(m.hasMsgs);
         if (m.dimming !== undefined) dimming = Number(m.dimming) || 69;
@@ -736,6 +749,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.pomoPct)) pomoPct = m.pomoPct;
       } else if (m.type === 'ptr') {
         mx = m.mx; my = m.my;
+        lastActiveTs = performance.now();
+      } else if (m.type === 'calm') {
+        calm = Boolean(m.calm);
         lastActiveTs = performance.now();
       } else if (m.type === 'audio') {
         audioBass = m.bass || 0;
@@ -845,7 +861,21 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     return true;
   }
 
+  let layoutRo = null;
+  function computeCenterFrac(shell, layer) {
+    if (!layer) return [0.5, 0.5];
+    const lr = layer.getBoundingClientRect();
+    if (lr.width < 120 || lr.height < 120) return [0.5, 0.5];
+    const mainBody = shell && shell.querySelector('[data-main-content-body="true"]');
+    const mr = mainBody ? mainBody.getBoundingClientRect() : lr;
+    const fx = Math.max(0.25, Math.min(0.85, (mr.left - lr.left + mr.width * 0.5) / lr.width));
+    const fy = Math.max(0.32, Math.min(0.66, (mr.top - lr.top + mr.height * 0.50) / lr.height));
+    window.__AGY_JARVIS_CENTER__ = { fx: Number(fx.toFixed(4)), fy: Number(fy.toFixed(4)), px: Math.round(lr.left + lr.width * fx), py: Math.round(lr.top + lr.height * fy) };
+    return [fx, fy];
+  }
+
   function destroyWorkerCanvas() {
+    if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
     if (audioTimer) { clearInterval(audioTimer); audioTimer = 0; }
     if (worker) {
       try { worker.postMessage({ type: 'stop' }); } catch (e) {}
@@ -872,6 +902,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (!worker) return;
     const st = getState();
     const shell = findActiveShell();
+    const layer = document.getElementById('agy-live-bg-layer');
+    const [cxFrac, cyFrac] = computeCenterFrac(shell, layer);
     const hasMsgs = Boolean(shell && shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
     worker.postMessage({
       type: 'state',
@@ -879,6 +911,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
+      cxFrac,
+      cyFrac,
       dimming: Number(st.dimming) || 69,
       animate: isCanvasAllowed(st),
     });
@@ -886,12 +920,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   function syncWorkerResize() {
     if (!worker || !activeCanvas || !activeCanvas.parentElement) return;
-    const r = activeCanvas.parentElement.getBoundingClientRect();
+    const layer = activeCanvas.parentElement;
+    const r = layer.getBoundingClientRect();
     if (r.width < 120 || r.height < 120) return;
+    const [cxFrac, cyFrac] = computeCenterFrac(findActiveShell(), layer);
     worker.postMessage({
       type: 'resize',
       w: Math.floor(r.width),
       h: Math.floor(r.height),
+      cxFrac,
+      cyFrac,
       dpr: Math.min(window.devicePixelRatio || 1, 1.5),
     });
   }
@@ -961,12 +999,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           }
         };
         const hasMsgs = Boolean(shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
+        const [cxFrac, cyFrac] = computeCenterFrac(shell, layer);
         worker.postMessage({
           type: 'init',
           canvas: off,
           w,
           h,
           dpr,
+          cxFrac,
+          cyFrac,
           skin: getSkin(st),
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           thinking: shell.dataset.agyThinking === '1',
@@ -974,6 +1015,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           dimming: Number(st.dimming) || 69,
           animate: isCanvasAllowed(st),
         }, [off]);
+        const mainBody = shell.querySelector('[data-main-content-body="true"]');
+        if (mainBody && typeof ResizeObserver === 'function') {
+          layoutRo = new ResizeObserver(() => syncWorkerResize());
+          layoutRo.observe(mainBody);
+        }
         requestAnimationFrame(() => { if (canvas.isConnected) canvas.classList.add('agy-j-bg-on'); });
         window.__AGY_JARVIS_WORKER_ACTIVE__ = true;
         syncAudioPump();
@@ -1207,6 +1253,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_SYNC__ = null;
     window.__AGY_JARVIS_CLEANUP__ = null;
     window.__AGY_JARVIS_STREAM_PULSE__ = null;
+    window.__AGY_JARVIS_SET_CALM__ = null;
     window.__AGY_JARVIS_CYCLE_SKIN__ = null;
     window.__AGY_JARVIS_TOGGLE_CORE__ = null;
   }
@@ -1236,6 +1283,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   window.__AGY_JARVIS_CLEANUP__ = cleanup;
   window.__AGY_JARVIS_STREAM_PULSE__ = (amp) => {
     if (worker && !document.hidden) worker.postMessage({ type: 'stream', amp: Number(amp) || 0.72 });
+  };
+  window.__AGY_JARVIS_SET_CALM__ = (on) => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'calm', calm: Boolean(on) });
   };
   window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
   window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;

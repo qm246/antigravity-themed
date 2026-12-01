@@ -585,6 +585,64 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
   border-color: rgba(52, 211, 153, 0.44);
 }
 
+/* Silky GPU-Only Mode Switch Holographic Iris Veil (0 live blur) */
+@keyframes agyXfadeSoft {
+  0% { opacity: 0.30; }
+  100% { opacity: 0; }
+}
+@keyframes agyXfadeMorph {
+  0% { opacity: 0.44; }
+  28% { opacity: 0.34; }
+  100% { opacity: 0; }
+}
+@keyframes agyXfadeIris {
+  0% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.32); }
+  55% { opacity: 0.42; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.85); }
+}
+#agy-theme-xfade {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--agy-xf-x, 56%) var(--agy-xf-y, 50%), rgba(10, 18, 32, 0.56) 0%, rgba(4, 6, 12, 0.92) 72%);
+  overflow: hidden;
+  contain: strict;
+}
+#agy-theme-xfade.agy-xf-run {
+  animation: agyXfadeSoft 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#agy-theme-xfade[data-agy-morph="to-jarvis"].agy-xf-run,
+#agy-theme-xfade[data-agy-morph="to-normal"].agy-xf-run {
+  animation: agyXfadeMorph 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#agy-theme-xfade[data-agy-morph="to-jarvis"]::after,
+#agy-theme-xfade[data-agy-morph="to-normal"]::after {
+  content: "";
+  position: absolute;
+  left: var(--agy-xf-x, 56%);
+  top: var(--agy-xf-y, 50%);
+  width: 52vmin;
+  height: 52vmin;
+  border-radius: 50%;
+  border: 1.5px solid rgba(56, 217, 240, 0.72);
+  box-shadow: 0 0 32px rgba(56, 217, 240, 0.36), inset 0 0 28px rgba(245, 176, 65, 0.22);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+#agy-theme-xfade[data-agy-morph="to-normal"]::after {
+  border-color: rgba(186, 212, 248, 0.58);
+  box-shadow: 0 0 28px rgba(148, 163, 184, 0.28), inset 0 0 20px rgba(255, 255, 255, 0.14);
+}
+#agy-theme-xfade[data-agy-morph="to-jarvis"].agy-xf-run::after,
+#agy-theme-xfade[data-agy-morph="to-normal"].agy-xf-run::after {
+  animation: agyXfadeIris 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+html[data-agy-mode-morph="1"] .agy-shell :is([data-testid="agent-response"][data-agy-latest="1"], .surface-composer, .surface-composer-card, .bg-sidebar) {
+  transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease !important;
+}
+
 @media (max-width: 640px) {
   .agy-user-bubble-frame::before,
   .surface-composer::before {

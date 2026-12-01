@@ -2035,3 +2035,72 @@ html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"]:not([data-agy
 }
 #agy-radial-menu .agy-rad-item i { font-style: normal; font-size: 13px; color: var(--agy-primary, #38bdf8); line-height: 1; }
 #agy-radial-menu .agy-rad-item span { font: 500 9.5px/1 'SF Pro Text', -apple-system, sans-serif; white-space: nowrap; }
+
+/* UX-3: Turn Bookmark Star & Floating Pinned Filter Bar (0 live blur) */
+.agy-shell [data-testid="agent-response"] { position: relative; }
+.agy-shell [data-testid="agent-response"] > .agy-turn-star {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 22, 0.78);
+  color: rgba(148, 163, 184, 0.72);
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.agy-shell [data-testid="agent-response"]:hover > .agy-turn-star,
+.agy-shell [data-testid="agent-response"] > .agy-turn-star.pinned {
+  opacity: 1;
+}
+.agy-shell [data-testid="agent-response"] > .agy-turn-star.pinned {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.48);
+  background: rgba(251, 191, 36, 0.12);
+}
+#agy-pin-bar {
+  position: absolute;
+  top: 10px;
+  right: 18px;
+  z-index: 16;
+  max-width: min(520px, calc(100% - 140px));
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(251, 191, 36, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px rgba(0, 0, 0, 0.48);
+}
+#agy-pin-bar .agy-pb-lbl {
+  font: 600 10px/1 'SF Mono', ui-monospace, monospace;
+  color: #fbbf24;
+  white-space: nowrap;
+  padding-right: 4px;
+}
+#agy-pin-bar .agy-pb-chip {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font: 500 10px/1.2 'SF Pro Text', -apple-system, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+#agy-pin-bar .agy-pb-chip:hover {
+  border-color: #fbbf24;
+  color: #ffffff;
+}
