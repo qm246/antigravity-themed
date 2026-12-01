@@ -10,7 +10,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   const STYLE_ID = 'agy-jarvis-styles';
   const CANVAS_ID = 'agy-jarvis-backdrop-canvas';
-  const LOGO_ID = 'agy-jarvis-center-logo';
   const FRAME_ID = 'agy-jarvis-frame';
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
@@ -75,10 +74,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
     let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
 
-    let progBg = null, progPts = null, progLine = null;
+    let progBg = null, progPts = null, progLine = null, progLogo = null;
     let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null;
+    let logoFillVbo = null, logoEdgeVbo = null;
     let spherePtCount = 0, sphereLineVerts = 0, reactorPtCount = 0, reactorLineVerts = 0;
-    let uBg = {}, uPts = {}, uLine = {};
+    let logoFillVerts = 0, logoEdgeVerts = 0;
+    let uBg = {}, uPts = {}, uLine = {}, uLogo = {};
     const RING_MAX_VERTS = 900;
     const ringBuf = new Float32Array(RING_MAX_VERTS * 6);
 
@@ -176,23 +177,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           rPts.push(Math.cos(u) * rr, Math.sin(u) * rr, ((t % 2) ? zH : -zH) * 0.7, t % 3 === 0 ? 2 : 0, (k * 0.1 + t * 0.07) % 1);
         }
       }
-      const tri = [];
-      for (let i = 0; i < 3; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
-        tri.push([Math.cos(a) * 0.42, Math.sin(a) * 0.42]);
-      }
-      for (let i = 0; i < 3; i++) {
-        const pA = tri[i], pB = tri[(i + 1) % 3];
-        rLines.push(pA[0], pA[1], 0.06, 2, pB[0], pB[1], 0.06, 2);
-        rLines.push(pA[0] * 0.76, pA[1] * 0.76, -0.04, 1, pB[0] * 0.76, pB[1] * 0.76, -0.04, 1);
-        for (let s = 0; s < 14; s++) {
-          const f = s / 13;
-          rPts.push(pA[0] + (pB[0] - pA[0]) * f, pA[1] + (pB[1] - pA[1]) * f, 0.05, 2, f);
+      for (let i = 0; i < 48; i++) {
+        const a0 = (i / 48) * Math.PI * 2;
+        const a1 = ((i + 0.78) / 48) * Math.PI * 2;
+        rLines.push(Math.cos(a0) * 0.56, Math.sin(a0) * 0.56, 0.03, 2, Math.cos(a1) * 0.56, Math.sin(a1) * 0.56, 0.03, 2);
+        if (i % 2 === 0) {
+          rPts.push(Math.cos(a0) * 0.56, Math.sin(a0) * 0.56, 0.03, 2, (i / 48) % 1);
         }
       }
       for (let i = 0; i < 160; i++) {
         const a = (i / 160) * Math.PI * 2;
-        const rr = 0.25 + ((i * 37) % 100) / 100 * 0.85;
+        const rr = 0.52 + ((i * 37) % 100) / 100 * 0.62;
         const zz = (((i * 53) % 100) / 100 - 0.5) * 0.36;
         rPts.push(Math.cos(a) * rr, Math.sin(a) * rr, zz, i % 4 === 0 ? 1 : 0, (i * 0.13) % 1);
       }
@@ -209,6 +204,95 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       dynRingVbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
       gl.bufferData(gl.ARRAY_BUFFER, ringBuf.byteLength, gl.DYNAMIC_DRAW);
+
+      function cBez(p0, p1, p2, p3, t) {
+        const m = 1 - t;
+        const m2 = m * m, t2 = t * t;
+        return [
+          m2 * m * p0[0] + 3 * m2 * t * p1[0] + 3 * m * t2 * p2[0] + t2 * t * p3[0],
+          m2 * m * p0[1] + 3 * m2 * t * p1[1] + 3 * m * t2 * p2[1] + t2 * t * p3[1],
+        ];
+      }
+      const normPt = (pt) => [(pt[0] - 89.8727) * 0.0072, (pt[1] - 90.0) * 0.0072];
+      const P0 = [144.248, 149.062], P1 = [152.685, 140.625], P2 = [89.8727, 28.125];
+      const P3 = [27.0602, 140.625], P4 = [35.4977, 149.062], P5 = [89.8727, 94.6875];
+      const cSegs = [
+        [P0, [151.748, 154.688], [162.998, 150.938], P1, 8],
+        [P1, [121.748, 110.625], [128.31, 28.125], P2, 24],
+        [P2, [51.4352, 28.125], [57.9977, 110.625], P3, 24],
+        [P3, [15.8102, 151.875], [27.9977, 154.688], P4, 8],
+        [P4, [64.5602, 129.375], [62.6852, 94.6875], P5, 24],
+        [P5, [117.06, 94.6875], [115.185, 129.375], P0, 24],
+      ];
+      const outline = [];
+      for (let s = 0; s < cSegs.length; s++) {
+        const sg = cSegs[s];
+        for (let k = 0; k < sg[4]; k++) {
+          outline.push(normPt(cBez(sg[0], sg[1], sg[2], sg[3], k / sg[4])));
+        }
+      }
+      const zD = 0.044;
+      const fillTris = [];
+      const pushFillV = (x, y, z, kind) => { fillTris.push(x, y, z, kind); };
+      const pushWing = (outSeg, outRev, inSeg, inRev) => {
+        const steps = 28;
+        const oPts = [], iPts = [];
+        for (let k = 0; k <= steps; k++) {
+          const tO = outRev ? (1 - k / steps) : (k / steps);
+          const tI = inRev ? (1 - k / steps) : (k / steps);
+          oPts.push(normPt(cBez(outSeg[0], outSeg[1], outSeg[2], outSeg[3], tO)));
+          iPts.push(normPt(cBez(inSeg[0], inSeg[1], inSeg[2], inSeg[3], tI)));
+        }
+        for (const zSign of [1, -1]) {
+          const z = zSign * zD;
+          for (let k = 0; k < steps; k++) {
+            const a = oPts[k], b = oPts[k + 1], c = iPts[k], d = iPts[k + 1];
+            pushFillV(a[0], a[1], z, 0.0); pushFillV(b[0], b[1], z, 0.0); pushFillV(c[0], c[1], z, 0.15);
+            pushFillV(b[0], b[1], z, 0.0); pushFillV(d[0], d[1], z, 0.15); pushFillV(c[0], c[1], z, 0.15);
+          }
+        }
+      };
+      pushWing(cSegs[2], false, cSegs[4], true);
+      pushWing(cSegs[1], true, cSegs[5], false);
+      for (let i = 0; i < outline.length; i++) {
+        const a = outline[i], b = outline[(i + 1) % outline.length];
+        pushFillV(a[0], a[1], zD, 0.55); pushFillV(b[0], b[1], zD, 0.55); pushFillV(a[0], a[1], -zD, 0.55);
+        pushFillV(b[0], b[1], zD, 0.55); pushFillV(b[0], b[1], -zD, 0.55); pushFillV(a[0], a[1], -zD, 0.55);
+      }
+      logoFillVerts = fillTris.length / 4;
+      logoFillVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, logoFillVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(fillTris), gl.STATIC_DRAW);
+
+      const edgeTris = [];
+      const halfW = 0.017;
+      const nOut = outline.length;
+      const norms = [];
+      for (let i = 0; i < nOut; i++) {
+        const prev = outline[(i - 1 + nOut) % nOut];
+        const next = outline[(i + 1) % nOut];
+        const dx = next[0] - prev[0], dy = next[1] - prev[1];
+        const ln = Math.hypot(dx, dy) || 1;
+        norms.push([-dy / ln, dx / ln]);
+      }
+      for (const zSign of [1, -1]) {
+        const z = zSign * (zD + 0.004);
+        for (let i = 0; i < nOut; i++) {
+          const j = (i + 1) % nOut;
+          const a = outline[i], b = outline[j];
+          const na = norms[i], nb = norms[j];
+          const a0x = a[0] - na[0] * halfW, a0y = a[1] - na[1] * halfW;
+          const a1x = a[0] + na[0] * halfW, a1y = a[1] + na[1] * halfW;
+          const b0x = b[0] - nb[0] * halfW, b0y = b[1] - nb[1] * halfW;
+          const b1x = b[0] + nb[0] * halfW, b1y = b[1] + nb[1] * halfW;
+          edgeTris.push(a0x, a0y, z, 1.0, b0x, b0y, z, 1.0, a1x, a1y, z, 2.0);
+          edgeTris.push(b0x, b0y, z, 1.0, b1x, b1y, z, 2.0, a1x, a1y, z, 2.0);
+        }
+      }
+      logoEdgeVerts = edgeTris.length / 4;
+      logoEdgeVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, logoEdgeVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edgeTris), gl.STATIC_DRAW);
     }
 
     function initGL() {
@@ -301,10 +385,54 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         'void main(){outColor=vec4(vColor*vAlpha,vAlpha);}'
       );
 
-      if (!progBg || !progPts || !progLine) return false;
+      progLogo = link(
+        V300 +
+        'in vec3 aPos;in float aKind;' +
+        'uniform vec2 uRes,uCenter;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uVis;' +
+        'out vec3 vLocal;out float vKind;out float vDepth;' +
+        'void main(){' +
+          'float cy=cos(uRotY),sy=sin(uRotY),cx=cos(uRotX),sx=sin(uRotX);' +
+          'float sc=1.0+sin(uTime*1.8)*0.022+uEnergy*0.06+uBass*0.05;' +
+          'vec3 p=aPos*sc;' +
+          'vec3 r1=vec3(p.x*cy-p.z*sy,p.y,p.x*sy+p.z*cy);' +
+          'vec3 r2=vec3(r1.x,r1.y*cx-r1.z*sx,r1.y*sx+r1.z*cx);' +
+          'float persp=3.2/(3.2+r2.z);' +
+          'vec2 screen=uCenter+r2.xy*uRad*persp;' +
+          'vec2 ndc=(screen/uRes)*2.0-1.0;' +
+          'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
+          'vLocal=aPos;vKind=aKind;vDepth=clamp((r2.z+0.8)*0.625,0.22,1.0);' +
+        '}',
+        V300 +
+        'precision highp float;' +
+        'in vec3 vLocal;in float vKind;in float vDepth;out vec4 outColor;' +
+        'uniform float uRotY,uTime,uEnergy,uVis;' +
+        'uniform vec3 uP1,uP2,uP3;' +
+        'void main(){' +
+          'float grad=clamp((vLocal.x-vLocal.y)*1.1+0.5,0.0,1.0);' +
+          'vec3 baseCol=mix(uP2,uP1,grad);' +
+          'float sheen=pow(0.5+0.5*sin(vLocal.x*5.2-vLocal.y*3.4+uRotY*2.0+uTime*0.8),3.0);' +
+          'vec3 col=mix(baseCol,vec3(1.0),0.22+sheen*0.42);' +
+          'float alpha=0.0;' +
+          'if(vKind>=0.95){' +
+            'float across=abs(vKind-1.5)*2.0;' +
+            'float tube=exp(-across*across*3.4);' +
+            'col=mix(baseCol,vec3(1.0),0.45+tube*0.45);' +
+            'alpha=tube*(0.52+uEnergy*0.28)*vDepth*uVis;' +
+          '}else if(vKind>0.4){' +
+            'col=mix(uP1,uP3,0.45+sheen*0.35);' +
+            'alpha=(0.14+sheen*0.14+uEnergy*0.08)*vDepth*uVis;' +
+          '}else{' +
+            'alpha=(0.065+sheen*0.095+uEnergy*0.055)*vDepth*uVis;' +
+          '}' +
+          'outColor=vec4(col*alpha,alpha);' +
+        '}'
+      );
+
+      if (!progBg || !progPts || !progLine || !progLogo) return false;
       ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uUseModelRot','uP1','uP2','uP3','uBaseAlpha'].forEach((k) => { uLine[k] = gl.getUniformLocation(progLine, k); });
+      ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uVis','uP1','uP2','uP3'].forEach((k) => { uLogo[k] = gl.getUniformLocation(progLogo, k); });
       buildGeometry();
       return true;
     }
@@ -435,6 +563,32 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.20 + smoothBass * 0.16) * visMul);
       gl.drawArrays(gl.LINES, 0, rFloats / 4);
 
+      gl.useProgram(progLogo);
+      const lgPos = gl.getAttribLocation(progLogo, 'aPos');
+      const lgKind = gl.getAttribLocation(progLogo, 'aKind');
+      gl.enableVertexAttribArray(lgPos);
+      gl.enableVertexAttribArray(lgKind);
+      gl.uniform2f(uLogo.uRes, pw, ph);
+      gl.uniform2f(uLogo.uCenter, cx, cy);
+      gl.uniform1f(uLogo.uRad, rad * 0.96);
+      gl.uniform1f(uLogo.uRotY, rotY);
+      gl.uniform1f(uLogo.uRotX, rotX);
+      gl.uniform1f(uLogo.uTime, ts * 0.001);
+      gl.uniform1f(uLogo.uEnergy, energy);
+      gl.uniform1f(uLogo.uBass, smoothBass);
+      gl.uniform1f(uLogo.uVis, visMul);
+      gl.uniform3fv(uLogo.uP1, skin.p1);
+      gl.uniform3fv(uLogo.uP2, skin.p2);
+      gl.uniform3fv(uLogo.uP3, skin.p3);
+      gl.bindBuffer(gl.ARRAY_BUFFER, logoFillVbo);
+      gl.vertexAttribPointer(lgPos, 3, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribPointer(lgKind, 1, gl.FLOAT, false, 16, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, logoFillVerts);
+      gl.bindBuffer(gl.ARRAY_BUFFER, logoEdgeVbo);
+      gl.vertexAttribPointer(lgPos, 3, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribPointer(lgKind, 1, gl.FLOAT, false, 16, 12);
+      gl.drawArrays(gl.TRIANGLES, 0, logoEdgeVerts);
+
       gl.useProgram(progPts);
       gl.bindBuffer(gl.ARRAY_BUFFER, isReactor ? reactorPtVbo : spherePtVbo);
       const pPos = gl.getAttribLocation(progPts, 'aPos');
@@ -564,8 +718,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (gl) {
           try {
-            [quadVbo, spherePtVbo, sphereLineVbo, reactorPtVbo, reactorLineVbo, dynRingVbo].forEach((b) => { if (b) gl.deleteBuffer(b); });
-            [progBg, progPts, progLine].forEach((p) => { if (p) gl.deleteProgram(p); });
+            [quadVbo, spherePtVbo, sphereLineVbo, reactorPtVbo, reactorLineVbo, dynRingVbo, logoFillVbo, logoEdgeVbo].forEach((b) => { if (b) gl.deleteBuffer(b); });
+            [progBg, progPts, progLine, progLogo].forEach((p) => { if (p) gl.deleteProgram(p); });
             const lc = gl.getExtension('WEBGL_lose_context');
             if (lc) lc.loseContext();
           } catch (err) {}
@@ -670,8 +824,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const old = document.getElementById(CANVAS_ID);
     if (old) old.remove();
-    const oldLogo = document.getElementById(LOGO_ID);
+    const oldLogo = document.getElementById('agy-jarvis-center-logo');
     if (oldLogo) oldLogo.remove();
+    if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_WEBGL2__ = false;
@@ -723,52 +878,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
   }
 
-  function syncCenterLogo(layer, shell, st) {
-    if (!layer || !st.jarvisBackdrop || !st.wpEnabled || st.focusMode) {
-      const old = document.getElementById(LOGO_ID);
-      if (old) old.remove();
-      return;
-    }
-    let logo = document.getElementById(LOGO_ID);
-    if (!logo || logo.parentElement !== layer) {
-      if (logo) logo.remove();
-      logo = document.createElement('div');
-      logo.id = LOGO_ID;
-      logo.setAttribute('aria-hidden', 'true');
-      logo.innerHTML = `
-        <svg viewBox="0 0 256 256" fill="none">
-          <defs>
-            <linearGradient id="agyJCenterGrad" x1="12%" y1="88%" x2="88%" y2="12%">
-              <stop offset="0%" stop-color="var(--agy-j-sec, #38bdf8)" />
-              <stop offset="50%" stop-color="#ffffff" />
-              <stop offset="100%" stop-color="var(--agy-j-accent, #f59e0b)" />
-            </linearGradient>
-            <radialGradient id="agyJCenterFill" cx="50%" cy="46%" r="58%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30" />
-              <stop offset="55%" stop-color="var(--agy-j-accent, #f59e0b)" stop-opacity="0.16" />
-              <stop offset="100%" stop-color="var(--agy-j-sec, #38bdf8)" stop-opacity="0.04" />
-            </radialGradient>
-          </defs>
-          <circle class="agy-jl-halo" cx="128" cy="128" r="114" stroke="var(--agy-j-accent, #f59e0b)" stroke-width="1.2" stroke-dasharray="16 12 4 12" opacity="0.45" />
-          <path d="M 116.50,42.00 Q 111.00,44.00 105.00,49.50 Q 99.00,55.00 94.00,64.00 Q 89.00,73.00 74.50,119.50 Q 60.00,166.00 53.50,178.00 Q 47.00,190.00 40.00,198.00 Q 33.00,206.00 32.50,209.00 Q 32.00,212.00 34.00,213.50 Q 36.00,215.00 39.00,215.00 Q 42.00,215.00 49.00,211.00 Q 56.00,207.00 64.50,198.00 Q 73.00,189.00 82.50,173.00 Q 92.00,157.00 98.00,149.50 Q 104.00,142.00 110.00,138.50 Q 116.00,135.00 125.50,134.50 Q 135.00,134.00 141.50,137.00 Q 148.00,140.00 152.50,144.50 Q 157.00,149.00 169.00,168.50 Q 181.00,188.00 187.50,195.50 Q 194.00,203.00 200.50,208.00 Q 207.00,213.00 210.00,214.00 Q 213.00,215.00 216.50,214.50 Q 220.00,214.00 221.00,213.00 Q 222.00,212.00 221.50,208.50 Q 221.00,205.00 212.00,194.00 Q 203.00,183.00 197.00,170.00 Q 191.00,157.00 182.50,127.00 Q 174.00,97.00 166.50,78.50 Q 159.00,60.00 153.50,53.50 Q 148.00,47.00 144.00,44.50 Q 140.00,42.00 131.00,41.00 Q 122.00,40.00 116.50,42.00 Z" fill="url(#agyJCenterFill)" stroke="url(#agyJCenterGrad)" stroke-width="4.2" stroke-linejoin="round" />
-        </svg>
-      `;
-      layer.appendChild(logo);
-    }
-    const hasMsgs = Boolean(shell && shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
-    const dim = Number(st.dimming) || 69;
-    const op = Math.max(0.24, Math.min(0.88, (hasMsgs ? 0.44 : 0.82) * (1.14 - (dim / 100) * 0.65)));
-    logo.style.left = hasMsgs ? '62%' : '56%';
-    logo.style.top = hasMsgs ? '44%' : '45%';
-    logo.style.opacity = op.toFixed(2);
-    logo.classList.toggle('agy-jl-chat', hasMsgs);
-  }
-
   function mountBackdropCanvas(shell, st) {
     if (!st.jarvisBackdrop || !st.wpEnabled || st.focusMode) {
       destroyWorkerCanvas();
       return;
     }
+    if (document.documentElement) document.documentElement.dataset.agyJarvisBg = '1';
+    const staleLogo = document.getElementById('agy-jarvis-center-logo');
+    if (staleLogo) staleLogo.remove();
     let layer = document.getElementById('agy-live-bg-layer');
     if (!layer || layer.parentElement !== shell) {
       layer = document.createElement('agy-live-bg');
@@ -780,17 +897,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
     if (activeCanvas && activeCanvas.isConnected && activeCanvas.parentElement === layer && worker) {
       activeCanvas.classList.add('agy-j-bg-on');
-      syncCenterLogo(layer, shell, st);
       postWorkerState();
       syncAudioPump();
       return;
     }
 
     destroyWorkerCanvas();
+    if (document.documentElement) document.documentElement.dataset.agyJarvisBg = '1';
     const canvas = document.createElement('canvas');
     canvas.id = CANVAS_ID;
     layer.insertBefore(canvas, layer.firstChild);
-    syncCenterLogo(layer, shell, st);
     activeCanvas = canvas;
     const rect = layer.getBoundingClientRect();
     const w = Math.max(320, Math.floor(rect.width || window.innerWidth || 1280));
@@ -1048,10 +1164,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
     destroyWorkerCanvas();
-    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, LOGO_ID, 'agy-jarvis-home-deck'].forEach((id) => {
+    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
+    if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     window.__AGY_JARVIS_SYNC__ = null;
     window.__AGY_JARVIS_CLEANUP__ = null;
   }
@@ -1064,11 +1181,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const mx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
     const my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
     worker.postMessage({ type: 'ptr', mx, my });
-    const logo = document.getElementById(LOGO_ID);
-    if (logo) {
-      logo.style.setProperty('--agy-jl-x', `${(mx * 16).toFixed(1)}px`);
-      logo.style.setProperty('--agy-jl-y', `${(my * 12).toFixed(1)}px`);
-    }
   }, { passive: true, signal: ac.signal });
   window.addEventListener('agy:telemetry', (e) => {
     if (document.hidden || !e || !e.detail) return;
