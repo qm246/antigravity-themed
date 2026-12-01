@@ -593,7 +593,11 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
 
 /* Crisp Keyboard Focus Accessibility */
 .agy-shell :is(button, a, [role="button"]):focus-visible,
-#agy-custom-theme-modal-dialog :is(button, input, select):focus-visible {
+#agy-custom-theme-modal-dialog :is(button, input, select):focus-visible,
+#agy-sb-filter input:focus-visible,
+#agy-stats-pop button:focus-visible,
+#agy-wide-inspector button:focus-visible,
+#agy-scratch-drawer :is(button, input, textarea):focus-visible {
   outline: 1.5px solid var(--agy-primary) !important;
   outline-offset: 2px !important;
 }

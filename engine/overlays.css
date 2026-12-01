@@ -522,3 +522,42 @@
   line-height: 1.5;
   text-align: center;
 }
+
+/* V19: Wide Code Inspector Line-Number Gutter & J.A.R.V.I.S. Tri-Color Overlay Framing (0 live blur) */
+#agy-wide-inspector pre.agy-wide-lines {
+  counter-reset: agy-wl;
+}
+#agy-wide-inspector pre.agy-wide-lines .agy-wl {
+  display: inline-block;
+  min-width: 100%;
+}
+#agy-wide-inspector pre.agy-wide-lines .agy-wl::before {
+  counter-increment: agy-wl;
+  content: counter(agy-wl);
+  display: inline-block;
+  width: 3.2em;
+  margin-right: 12px;
+  padding-right: 10px;
+  text-align: right;
+  color: #64748b;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  user-select: none;
+}
+#agy-wide-inspector pre.agy-wide-lines .agy-wl:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+html[data-agy-jarvis="1"] body #agy-wide-inspector .agy-wide-box,
+html[data-agy-jarvis="1"] body #agy-chat-finder,
+html[data-agy-jarvis="1"] body #agy-scratch-drawer,
+html[data-agy-jarvis="1"] body #agy-filmstrip-bar {
+  border-color: rgba(var(--agy-j-rgb), 0.38) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.15), 0 24px 64px rgba(0, 0, 0, 0.88), 0 0 24px rgba(var(--agy-j-rgb), 0.14) !important;
+}
+html[data-agy-jarvis="1"] body #agy-radial-menu .agy-rad-center {
+  border-color: rgba(var(--agy-j-rgb), 0.56) !important;
+  box-shadow: 0 0 28px rgba(var(--agy-j-rgb), 0.28), 0 12px 32px rgba(0, 0, 0, 0.78) !important;
+}
+html[data-agy-jarvis="1"] body #agy-wide-inspector pre.agy-wide-lines .agy-wl::before {
+  color: rgba(var(--agy-j-rgb), 0.62);
+  border-right-color: rgba(var(--agy-j-rgb), 0.16);
+}

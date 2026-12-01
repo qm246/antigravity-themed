@@ -1038,6 +1038,13 @@ html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-she
   align-items: flex-end;
   font-family: system-ui, -apple-system, sans-serif;
 }
+.agy-mini-toc.agy-side-toc {
+  position: sticky;
+  top: 8px;
+  float: right;
+  margin: 6px 10px -28px 0;
+  z-index: 12;
+}
 .agy-toc-toggle {
   display: inline-flex;
   align-items: center;
@@ -1993,14 +2000,27 @@ html[data-agy-craft="1"] .agy-shell .surface-composer :is([data-testid="model-se
   padding-top: 7px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
-#agy-stats-pop .agy-sp-langs span {
-  padding: 2px 6px;
+#agy-stats-pop .agy-sp-langs span,
+#agy-stats-pop .agy-sp-langs .agy-sp-lang-btn {
+  padding: 2px 7px;
   border-radius: 6px;
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.11);
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24);
   font-family: 'SF Mono', ui-monospace, Menlo, monospace;
   font-size: 9.5px;
   color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#agy-stats-pop .agy-sp-langs .agy-sp-lang-btn:hover {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22);
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.56);
+  color: #ffffff;
+}
+#agy-stats-pop .agy-sp-langs .agy-sp-exp-all {
+  margin-left: auto;
+  color: var(--agy-primary, #e2e8f0);
+  font-weight: 600;
 }
 #agy-stats-pop .agy-sp-langs b {
   color: var(--agy-primary, #e2e8f0);

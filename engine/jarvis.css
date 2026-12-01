@@ -1012,3 +1012,42 @@ html[data-agy-jarvis="1"] body :is(.agy-shell [data-testid="agent-response"], .a
 html[data-agy-jarvis="1"] body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) :is(.md-table-scroll, .agy-table-scroll-wrap)::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--agy-j-rgb), 0.66) !important;
 }
+
+/* N23 & V19: J.A.R.V.I.S. Tri-Color Outline TOC, Focus Rail, Export Chips & Accessible Focus Rings (0 live blur) */
+html[data-agy-jarvis="1"] body .agy-mini-toc .agy-toc-toggle {
+  border-color: rgba(var(--agy-j-rgb), 0.30) !important;
+  background: rgba(6, 11, 22, 0.90) !important;
+}
+html[data-agy-jarvis="1"] body .agy-mini-toc:hover .agy-toc-toggle,
+html[data-agy-jarvis="1"] body .agy-mini-toc.agy-toc-open .agy-toc-toggle {
+  border-color: var(--agy-j-accent) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.16), 0 0 14px rgba(var(--agy-j-rgb), 0.20) !important;
+}
+html[data-agy-jarvis="1"] body .agy-toc-menu {
+  background: rgba(6, 10, 20, 0.98) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.14), 0 16px 42px rgba(0, 0, 0, 0.86) !important;
+}
+html[data-agy-jarvis="1"] body .agy-toc-item:hover {
+  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.18), rgba(var(--agy-j-sec-rgb), 0.08)) !important;
+  box-shadow: inset 2px 0 0 var(--agy-j-accent) !important;
+}
+html[data-agy-jarvis="1"] body .agy-focus-rail:hover {
+  border-color: rgba(var(--agy-j-rgb), 0.30) !important;
+}
+html[data-agy-jarvis="1"] body .agy-fr-item:hover .agy-fr-tick {
+  background: var(--agy-j-accent) !important;
+  box-shadow: 0 0 8px var(--agy-j-accent) !important;
+}
+html[data-agy-jarvis="1"] body #agy-stats-pop .agy-sp-langs .agy-sp-lang-btn {
+  background: rgba(var(--agy-j-rgb), 0.13) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.32) !important;
+}
+html[data-agy-jarvis="1"] body #agy-stats-pop .agy-sp-langs .agy-sp-lang-btn:hover {
+  background: rgba(var(--agy-j-rgb), 0.24) !important;
+  border-color: var(--agy-j-accent) !important;
+}
+html[data-agy-jarvis="1"] body :is(.agy-shell button, .agy-shell a, .agy-shell [role="button"], #agy-sb-filter input, #agy-stats-pop button, #agy-wide-inspector button, #agy-scratch-drawer button, #agy-scratch-drawer input, #agy-scratch-drawer textarea):focus-visible {
+  outline: 1.5px solid var(--agy-j-accent) !important;
+  outline-offset: 2px !important;
+}

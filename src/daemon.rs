@@ -732,8 +732,8 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         };
         if last_scan.elapsed() >= Duration::from_millis(scan_interval_ms) {
             last_scan = Instant::now();
-            // P18: Evict idle dist_cache entries after 60s quiet window to keep Daemon RSS minimal
-            media_srv.evict_idle_dist_cache(Duration::from_secs(60));
+            // P32: Tiered idle cache eviction (60s soft drops cold lazy modules; 300s deep flushes DistCache + Md5Cache)
+            media_srv.evict_tiered_idle(Duration::from_secs(60), Duration::from_secs(300));
             if let Some(info) = read_port_info() {
                 let port_changed = last_port != Some(info.port);
                 if last_port.is_some() && port_changed {

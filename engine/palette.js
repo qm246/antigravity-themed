@@ -1119,6 +1119,27 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         run: () => { if (typeof window.__AGY_EXPORT_MD__ === 'function') window.__AGY_EXPORT_MD__(true); }
       },
       {
+        icon: '⌘',
+        title: 'Xuất toàn bộ Code Blocks → Markdown (.md)',
+        meta: 'Code .md',
+        kw: 'export code blocks bundle markdown snippet poc nckh',
+        run: () => { if (typeof window.__AGY_EXPORT_CODE__ === 'function') window.__AGY_EXPORT_CODE__(''); }
+      },
+      {
+        icon: '>$',
+        title: 'Xuất riêng lệnh Shell / Bash → Script (.sh)',
+        meta: 'Shell .sh',
+        kw: 'export shell bash script zsh sh ctf commands',
+        run: () => { if (typeof window.__AGY_EXPORT_CODE__ === 'function') window.__AGY_EXPORT_CODE__('sh'); }
+      },
+      {
+        icon: 'py',
+        title: 'Xuất riêng script Python → (.py)',
+        meta: 'Python .py',
+        kw: 'export python script exploit nckh',
+        run: () => { if (typeof window.__AGY_EXPORT_CODE__ === 'function') window.__AGY_EXPORT_CODE__('py'); }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',

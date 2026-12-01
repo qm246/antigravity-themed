@@ -9,6 +9,9 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     detectCodeLang,
     isShellBlock,
     cleanShellText,
+    isDiffBlock,
+    cleanDiffText,
+    recordCopyRing,
     collectTurns,
     cleanNodeText,
     extractUserPreview,
@@ -70,13 +73,17 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       clone.querySelectorAll('.agy-tbl-bar').forEach((n) => n.remove());
       body.appendChild(clone);
       acts.appendChild(mkBtn('Copy MD', (b) => {
-        copyText(tableToMarkdown(sourceEl)).then(() => {
+        const md = tableToMarkdown(sourceEl);
+        if (typeof recordCopyRing === 'function') recordCopyRing(md, 'MD');
+        copyText(md).then(() => {
           b.textContent = 'Copied MD ✓'; b.classList.add('active');
           setTimeout(() => { b.textContent = 'Copy MD'; b.classList.remove('active'); }, 1200);
         });
       }));
       acts.appendChild(mkBtn('CSV', (b) => {
-        copyText(tableToCsv(sourceEl)).then(() => {
+        const csv = tableToCsv(sourceEl);
+        if (typeof recordCopyRing === 'function') recordCopyRing(csv, 'CSV');
+        copyText(csv).then(() => {
           b.textContent = 'Copied CSV ✓'; b.classList.add('active');
           setTimeout(() => { b.textContent = 'CSV'; b.classList.remove('active'); }, 1200);
         });
@@ -87,9 +94,26 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       const lang = detectCodeLang(sourceEl);
       const pre = document.createElement('pre');
       const code = document.createElement('code');
-      code.textContent = rawText;
+      const lines = rawText.replace(/\n$/, '').split('\n');
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < lines.length; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'agy-wl';
+        sp.textContent = lines[i];
+        frag.appendChild(sp);
+        if (i < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
+      }
+      code.appendChild(frag);
       pre.appendChild(code);
+      if (lines.length >= 4) pre.classList.add('agy-wide-lines');
       body.appendChild(pre);
+
+      const lineBtn = mkBtn('# Dòng', (b) => {
+        const on = pre.classList.toggle('agy-wide-lines');
+        b.classList.toggle('active', on);
+      });
+      if (lines.length >= 4) lineBtn.classList.add('active');
+      acts.appendChild(lineBtn);
 
       acts.appendChild(mkBtn('Wrap', (b) => {
         const on = pre.classList.toggle('agy-wide-wrap');
@@ -97,13 +121,26 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       }));
       if (isShellBlock(lang, rawText)) {
         acts.appendChild(mkBtn('$ Copy', (b) => {
-          copyText(cleanShellText(rawText)).then(() => {
+          const cleaned = cleanShellText(rawText);
+          if (typeof recordCopyRing === 'function') recordCopyRing(cleaned, 'SH');
+          copyText(cleaned).then(() => {
             b.textContent = 'Copied ✓'; b.classList.add('active');
             setTimeout(() => { b.textContent = '$ Copy'; b.classList.remove('active'); }, 1200);
           });
         }));
       }
+      if (typeof isDiffBlock === 'function' && isDiffBlock(lang, rawText)) {
+        acts.appendChild(mkBtn('+ Clean', (b) => {
+          const cleaned = typeof cleanDiffText === 'function' ? cleanDiffText(rawText) : rawText;
+          if (typeof recordCopyRing === 'function') recordCopyRing(cleaned, 'PATCH');
+          copyText(cleaned).then(() => {
+            b.textContent = 'Patched ✓'; b.classList.add('active');
+            setTimeout(() => { b.textContent = '+ Clean'; b.classList.remove('active'); }, 1200);
+          });
+        }));
+      }
       acts.appendChild(mkBtn('Copy', (b) => {
+        if (typeof recordCopyRing === 'function') recordCopyRing(rawText, lang ? lang.toUpperCase().slice(0, 6) : 'CODE');
         copyText(rawText).then(() => {
           b.textContent = 'Copied ✓'; b.classList.add('active');
           setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('active'); }, 1200);
@@ -116,6 +153,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
       try { wideAc.abort(); } catch (e) {}
       if (window.__AGY_WIDE_CLOSE__ === close) window.__AGY_WIDE_CLOSE__ = null;
       wrap.remove();
+      if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
       scheduleInspectGc();
     };
     window.__AGY_WIDE_CLOSE__ = close;
@@ -169,7 +207,11 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     let sel = 0;
     let hasJumped = false;
 
-    const close = () => { box.remove(); scheduleInspectGc(); };
+    const close = () => {
+      box.remove();
+      if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
+      scheduleInspectGc();
+    };
     const findBestBlock = (container, qLow) => {
       const blocks = container.querySelectorAll('pre, table, h1, h2, h3, li, p, blockquote');
       for (const b of blocks) {
@@ -369,6 +411,83 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     return true;
   }
 
+  function exportCodeBundle(langFilter = '') {
+    const shell = findActiveShell();
+    if (!shell) return false;
+    const flt = String(langFilter || '').trim().toLowerCase();
+    const matchLang = (lang, raw) => {
+      if (!flt) return true;
+      if (flt === 'sh') return ['bash', 'sh', 'zsh', 'shell', 'console'].includes(lang) || isShellBlock(lang, raw);
+      if (flt === 'py') return lang === 'py' || lang === 'python';
+      if (flt === 'js') return ['javascript', 'js', 'jsx', 'typescript', 'ts', 'tsx'].includes(lang);
+      if (flt === 'rs') return lang === 'rs' || lang === 'rust';
+      return lang === flt;
+    };
+    const pres = shell.querySelectorAll('[data-testid="agent-response"] pre');
+    const items = [];
+    for (let i = 0; i < pres.length; i++) {
+      const pre = pres[i];
+      if (pre.closest('.agy-mini-toc')) continue;
+      const codeEl = pre.querySelector('code') || pre;
+      const raw = (codeEl.textContent || '').replace(/\n$/, '');
+      if (!raw.trim()) continue;
+      const lang = detectCodeLang(pre);
+      if (matchLang(lang, raw)) items.push({ lang, raw });
+    }
+    if (!items.length) {
+      if (typeof showQuickToast === 'function') {
+        showQuickToast(flt ? `Không có khối code ${flt.toUpperCase()} để xuất` : 'Không có khối code nào để xuất');
+      }
+      return false;
+    }
+    const rawTitle = (document.title || 'Antigravity Chat').replace(/\s*-\s*Antigravity\s*$/i, '').trim();
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const slug = rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chat';
+    let ext = 'md';
+    let mime = 'text/markdown;charset=utf-8';
+    let content = '';
+    if (flt === 'sh') {
+      ext = 'sh';
+      mime = 'text/x-shellscript;charset=utf-8';
+      content = [
+        '#!/usr/bin/env bash',
+        `# Exported from Antigravity (${rawTitle}) on ${dateStr} · ${items.length} block(s)`,
+        '',
+        ...items.map((it, idx) => `# --- Block #${idx + 1} ---\n${cleanShellText(it.raw)}\n`),
+      ].join('\n');
+    } else if (flt === 'py') {
+      ext = 'py';
+      mime = 'text/x-python;charset=utf-8';
+      content = [
+        `# Exported from Antigravity (${rawTitle}) on ${dateStr} · ${items.length} block(s)`,
+        '',
+        ...items.map((it, idx) => `# --- Block #${idx + 1} ---\n${it.raw}\n`),
+      ].join('\n');
+    } else {
+      const blocks = items.map((it, idx) => `### Block #${idx + 1}${it.lang ? ` · \`${it.lang}\`` : ''}\n\n\`\`\`${it.lang || ''}\n${it.raw}\n\`\`\`\n`);
+      content = [
+        `# ${rawTitle} — Code Bundle${flt ? ` (${flt.toUpperCase()})` : ''}`,
+        '',
+        `> Exported on ${dateStr} · ${items.length} code block(s)`,
+        '',
+        ...blocks,
+      ].join('\n');
+    }
+    const filename = `antigravity-${slug}-code${flt && ext === 'md' ? `-${flt}` : ''}-${dateStr}.${ext}`;
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (typeof showQuickToast === 'function') showQuickToast(`⤓ Đã xuất ${items.length} khối code → ${filename}`);
+    scheduleInspectGc();
+    return true;
+  }
+
   function openImageLightbox(img) {
     if (!img || !img.src) return;
     const prev = document.getElementById(LB_ID);
@@ -447,5 +566,5 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     applyTf();
   }
 
-  return { openWideInspector, openChatFinder, exportConversationMarkdown, openImageLightbox };
+  return { openWideInspector, openChatFinder, exportConversationMarkdown, exportCodeBundle, openImageLightbox };
 };

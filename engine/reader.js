@@ -329,6 +329,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           window.__AGY_INSPECT_INST__ = factory({
             findActiveShell, getActiveAccent, escapeHtml, copyText,
             tableToMarkdown, tableToCsv, detectCodeLang, isShellBlock, cleanShellText,
+            isDiffBlock, cleanDiffText, recordCopyRing,
             collectTurns, cleanNodeText, extractUserPreview, getConvKey, getConvPins,
             flashElement, showQuickToast
           });
@@ -339,6 +340,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
   function openWideInspector(kind, sourceEl, metaLabel) {
     withInspect((m) => m.openWideInspector(kind, sourceEl, metaLabel));
+  }
+  function exportCodeBundle(langFilter = '') {
+    withInspect((m) => m.exportCodeBundle(langFilter));
   }
 
   function syncTableTools(shell, enabled) {
@@ -969,6 +973,19 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function syncResponseTocs(shell, isRunning) {
     if (!shell) return;
+    if (!window.__AGY_TOC_AC__) {
+      const tac = new AbortController();
+      window.__AGY_TOC_AC__ = tac;
+      document.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest && e.target.closest('.agy-mini-toc')) return;
+        document.querySelectorAll('.agy-mini-toc.agy-toc-open').forEach((n) => n.classList.remove('agy-toc-open'));
+      }, { capture: true, signal: tac.signal });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.agy-mini-toc.agy-toc-open').forEach((n) => n.classList.remove('agy-toc-open'));
+        }
+      }, { capture: true, signal: tac.signal });
+    }
     const allResps = isRunning ? shell.querySelectorAll('[data-testid="agent-response"]') : null;
     const activeResp = (allResps && allResps.length) ? allResps[allResps.length - 1] : null;
     const cards = shell.querySelectorAll('[data-testid="agent-response"]:not([data-agy-toc-chk])');
@@ -1008,7 +1025,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       });
       tog.addEventListener('click', (e) => {
         e.stopPropagation();
-        toc.classList.toggle('agy-toc-open');
+        const willOpen = !toc.classList.contains('agy-toc-open');
+        document.querySelectorAll('.agy-mini-toc.agy-toc-open').forEach((n) => n.classList.remove('agy-toc-open'));
+        if (willOpen) toc.classList.add('agy-toc-open');
       });
       toc.appendChild(tog);
       toc.appendChild(menu);
@@ -1036,6 +1055,52 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           void hi;
         });
         card.appendChild(rail);
+      }
+    }
+
+    // N23: Side-Panel Markdown Artifact / Report Sticky Outline TOC
+    const sp = shell.querySelector('[data-side-panel-body="true"]:not([data-has-browser-hole="true"])');
+    if (sp) {
+      const spHeads = Array.from(sp.querySelectorAll('h1, h2, h3')).filter((h) => !h.closest('.agy-mini-toc') && Boolean((h.textContent || '').trim()));
+      const spSig = spHeads.map((h) => `${h.tagName}:${(h.textContent || '').trim().slice(0, 24)}`).join('|');
+      const existingSpToc = sp.querySelector(':scope > .agy-mini-toc.agy-side-toc');
+      if (sp.dataset.agySideTocSig !== spSig || (spHeads.length >= 3 && !existingSpToc)) {
+        sp.dataset.agySideTocSig = spSig;
+        if (existingSpToc) existingSpToc.remove();
+        if (spHeads.length >= 3) {
+          const stoc = document.createElement('div');
+          stoc.className = 'agy-mini-toc agy-side-toc';
+          const stog = document.createElement('button');
+          stog.type = 'button';
+          stog.className = 'agy-toc-toggle';
+          stog.textContent = `§ Mục lục (${spHeads.length})`;
+          stog.title = 'Nhảy nhanh tới các tiêu đề trong Side-Panel Artifact';
+          const smenu = document.createElement('div');
+          smenu.className = 'agy-toc-menu';
+          spHeads.forEach((h) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'agy-toc-item';
+            btn.dataset.lvl = h.tagName === 'H3' ? '3' : '2';
+            btn.textContent = (h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 64);
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              stoc.classList.remove('agy-toc-open');
+              h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              flashElement(h);
+            });
+            smenu.appendChild(btn);
+          });
+          stog.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = !stoc.classList.contains('agy-toc-open');
+            document.querySelectorAll('.agy-mini-toc.agy-toc-open').forEach((n) => n.classList.remove('agy-toc-open'));
+            if (willOpen) stoc.classList.add('agy-toc-open');
+          });
+          stoc.appendChild(stog);
+          stoc.appendChild(smenu);
+          sp.insertBefore(stoc, sp.firstChild);
+        }
       }
     }
   }
@@ -1222,7 +1287,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     });
     if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
     document.querySelectorAll('.agy-mini-toc').forEach((n) => n.remove());
-    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs],[data-agy-toc-chk],[data-agy-toc-ready],[data-agy-callout],[data-agy-callout-chk]').forEach((el) => {
+    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs],[data-agy-toc-chk],[data-agy-toc-ready],[data-agy-side-toc-sig],[data-agy-callout],[data-agy-callout-chk]').forEach((el) => {
       delete el.dataset.agyChatScroller;
       delete el.dataset.agySidebarScroller;
       delete el.dataset.agySideScroller;
@@ -1235,6 +1300,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       delete el.dataset.agyIoObs;
       delete el.dataset.agyTocChk;
       delete el.dataset.agyTocReady;
+      delete el.dataset.agySideTocSig;
       delete el.dataset.agyCallout;
       delete el.dataset.agyCalloutChk;
     });
@@ -2418,8 +2484,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       mainBody.appendChild(pop);
     }
     if (pinned) pop.dataset.agyStatsPinned = '1';
-    const langsHtml = stats.topLangs.length
-      ? `<div class="agy-sp-langs">${stats.topLangs.map(([k, n]) => `<span><b>${escapeHtml(k)}</b> ×${n}</span>`).join('')}</div>`
+    const langsHtml = stats.codeBlocks > 0
+      ? `<div class="agy-sp-langs">${stats.topLangs.map(([k, n]) => `<button type="button" class="agy-sp-lang-btn" data-exp-lang="${escapeHtml(k.toLowerCase())}" title="Xuất riêng các khối ${escapeHtml(k)}"><b>${escapeHtml(k)}</b> ×${n}</button>`).join('')}<button type="button" class="agy-sp-lang-btn agy-sp-exp-all" data-exp-lang="" title="Xuất toàn bộ khối code trong hội thoại (.md)">⤓ Xuất Code</button></div>`
       : '';
     pop.innerHTML = `
       <div class="agy-sp-hdr">
@@ -2433,6 +2499,17 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       </div>
       ${langsHtml}
     `;
+    if (!pop.dataset.agyStatsClick) {
+      pop.dataset.agyStatsClick = '1';
+      pop.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('button[data-exp-lang]') : null;
+        if (!b) return;
+        e.stopPropagation();
+        const flt = b.dataset.expLang || '';
+        hideStatsPopover(true);
+        exportCodeBundle(flt);
+      });
+    }
     const btn = document.querySelector(`#${HUD_ID} [data-hud="stats"]`);
     if (btn) btn.classList.toggle('agy-hud-on', pop.dataset.agyStatsPinned === '1');
     if (window.__AGY_STATS_AC__) {
@@ -3760,6 +3837,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       else clearTimeout(window.__AGY_IDLE_CRAFT_ID__);
       window.__AGY_IDLE_CRAFT_ID__ = 0;
     }
+    if (window.__AGY_TOC_AC__) {
+      try { window.__AGY_TOC_AC__.abort(); } catch (e) {}
+      window.__AGY_TOC_AC__ = null;
+    }
     window.__AGY_DOM_SCAN_TS__ = 0;
     window.__AGY_DOM_SCAN_CNT__ = -1;
     removePinBar();
@@ -3900,6 +3981,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return false;
   };
   window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
+  window.__AGY_EXPORT_CODE__ = exportCodeBundle;
   window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
   window.__AGY_TOGGLE_FILMSTRIP__ = toggleFilmstripBar;
   window.__AGY_SFX__ = playStageSfx;

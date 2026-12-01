@@ -140,12 +140,18 @@ pub fn cold_boot_preload_assets(jarvis_mode: bool) -> &'static [(&'static str, &
     }
 }
 
+/// Returns true for core stylesheets kept warm during soft idle windows.
+pub fn is_hot_dist_asset(name: &str) -> bool {
+    matches!(name, "base.css" | "reader.css")
+}
+
 pub struct MediaServer {
     port: u16,
     auth_token: Option<String>,
     shutdown: Arc<AtomicBool>,
     sse_wake: Arc<(Mutex<bool>, Condvar)>,
     dist_cache: DistCache,
+    md5_cache: Md5Cache,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -208,6 +214,7 @@ impl MediaServer {
             last_access: Instant::now(),
         }));
         let dist_cache_srv = Arc::clone(&dist_cache);
+        let md5_cache_srv = Arc::clone(&md5_cache);
         let token_arc = Arc::new(auth_token.clone());
         let handle = thread::Builder::new()
             .name("agy-media-http".into())
@@ -291,6 +298,7 @@ impl MediaServer {
             shutdown,
             sse_wake,
             dist_cache,
+            md5_cache: md5_cache_srv,
             handle: Some(handle),
         })
     }
@@ -304,23 +312,44 @@ impl MediaServer {
         trim_working_set();
     }
 
-    // P18: Evict idle dist_cache entries after quiet window and return freed heap pages to macOS
-    pub fn evict_idle_dist_cache(&self, max_idle: Duration) -> bool {
-        let evicted = if let Ok(mut guard) = self.dist_cache.lock() {
-            if !guard.entries.is_empty() && guard.last_access.elapsed() >= max_idle {
-                guard.entries.clear();
-                guard.entries.shrink_to_fit();
-                true
-            } else {
-                false
+    // P32: Tiered idle cache eviction — soft window keeps hot core CSS while dropping cold lazy assets;
+    // deep window flushes remaining DistCache + Md5Cache entries and returns heap pages to macOS.
+    pub fn evict_tiered_idle(&self, soft_idle: Duration, deep_idle: Duration) -> usize {
+        let mut removed = 0usize;
+        if let Ok(mut guard) = self.dist_cache.lock() {
+            let elapsed = guard.last_access.elapsed();
+            if elapsed >= deep_idle {
+                if !guard.entries.is_empty() {
+                    removed += guard.entries.len();
+                    guard.entries.clear();
+                    guard.entries.shrink_to_fit();
+                }
+                if let Ok(mut md5_guard) = self.md5_cache.lock() {
+                    if !md5_guard.is_empty() {
+                        removed += md5_guard.len();
+                        md5_guard.clear();
+                        md5_guard.shrink_to_fit();
+                    }
+                }
+            } else if elapsed >= soft_idle && !guard.entries.is_empty() {
+                let before = guard.entries.len();
+                guard.entries.retain(|k, _| is_hot_dist_asset(k));
+                let dropped = before.saturating_sub(guard.entries.len());
+                if dropped > 0 {
+                    guard.entries.shrink_to_fit();
+                    removed += dropped;
+                }
             }
-        } else {
-            false
-        };
-        if evicted {
+        }
+        if removed > 0 {
             trim_working_set();
         }
-        evicted
+        removed
+    }
+
+    // P18: Backwards-compatible single-threshold idle eviction wrapper
+    pub fn evict_idle_dist_cache(&self, max_idle: Duration) -> bool {
+        self.evict_tiered_idle(max_idle, max_idle.saturating_mul(5)) > 0
     }
 
     pub fn port(&self) -> u16 {
@@ -4536,5 +4565,63 @@ mod tests {
         assert_eq!(jarvis.len(), 4);
         assert!(jarvis.contains(&("jarvis.css", "text/css; charset=utf-8")));
         assert!(jarvis.contains(&("jarvis.js", "application/javascript; charset=utf-8")));
+    }
+
+    #[test]
+    fn tiered_dist_cache_eviction_keeps_hot_then_flushes_all() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_tiered_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        fs::create_dir_all(&paths.dist_dir).unwrap();
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), Arc::clone(&md5_cache), 0).unwrap();
+
+        let mk_entry = || CachedEngineAsset {
+            bytes: Arc::new(b"body{}".to_vec()),
+            gzip_bytes: None,
+            etag: "\"1\"".to_string(),
+            mime: "text/css; charset=utf-8",
+            mtime_ns: 1,
+        };
+        {
+            let mut g = srv.dist_cache.lock().unwrap();
+            for name in ["base.css", "reader.css", "studio.js", "overlays.css"] {
+                g.entries.insert(name.to_string(), mk_entry());
+            }
+            g.last_access = Instant::now() - Duration::from_secs(75);
+        }
+        md5_cache
+            .lock()
+            .unwrap()
+            .insert("vid.mp4".into(), (100, 1, "abc".into()));
+
+        // Soft idle (60s..300s): retains base.css + reader.css, drops cold lazy assets, keeps Md5Cache
+        let soft_removed = srv.evict_tiered_idle(Duration::from_secs(60), Duration::from_secs(300));
+        assert_eq!(soft_removed, 2);
+        {
+            let g = srv.dist_cache.lock().unwrap();
+            assert!(g.entries.contains_key("base.css"));
+            assert!(g.entries.contains_key("reader.css"));
+            assert!(!g.entries.contains_key("studio.js"));
+            assert!(!g.entries.contains_key("overlays.css"));
+            drop(g);
+        }
+        assert_eq!(md5_cache.lock().unwrap().len(), 1);
+
+        // Deep idle (>=300s): flushes both DistCache and Md5Cache completely
+        {
+            let mut g = srv.dist_cache.lock().unwrap();
+            g.last_access = Instant::now() - Duration::from_secs(320);
+        }
+        let deep_removed = srv.evict_tiered_idle(Duration::from_secs(60), Duration::from_secs(300));
+        assert_eq!(deep_removed, 3);
+        assert!(srv.dist_cache.lock().unwrap().entries.is_empty());
+        assert!(md5_cache.lock().unwrap().is_empty());
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
     }
 }
