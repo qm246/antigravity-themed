@@ -188,33 +188,33 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   const COMBOS = [
     {
       label: 'Combo: Frosted Obsidian',
-      hint: 'Obsidian Ash · Specular Rim · Dim 40%',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 40, vignette: 24, aiCardOpacity: 46, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
+      hint: 'Obsidian Ash · Specular Rim · Dim 28%',
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
       label: 'Combo: Storm Night Sky',
-      hint: 'Storm Indigo · Midnight Ink · Dim 40%',
-      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 40, vignette: 26, aiCardOpacity: 48, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
+      hint: 'Storm Indigo · Midnight Ink · Dim 28%',
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
     },
     {
       label: 'Combo: Mist Pines',
-      hint: 'Gothic Mist · Smoked Glass · Dim 38%',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 38, vignette: 22, aiCardOpacity: 46, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
+      hint: 'Gothic Mist · Smoked Glass · Dim 26%',
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 26, vignette: 14, aiCardOpacity: 34, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
     },
     {
       label: 'Combo: Amber Study Night',
-      hint: 'Amber Dusk · Frosted Obsidian · Dim 44%',
-      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 44, vignette: 28, aiCardOpacity: 50, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
+      hint: 'Amber Dusk · Frosted Obsidian · Dim 32%',
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 32, vignette: 18, aiCardOpacity: 38, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
     },
     {
       label: 'Combo: Tactical Crimson',
-      hint: 'Crimson Noir · Tactical · Dim 46%',
-      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 46, vignette: 30, aiCardOpacity: 52, glowIntensity: 28, videoSpeed: 0.85, uiRadius: 9 }
+      hint: 'Crimson Noir · Tactical · Dim 34%',
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 34, vignette: 20, aiCardOpacity: 40, glowIntensity: 28, videoSpeed: 0.85, uiRadius: 9 }
     },
     {
       label: 'Combo: OLED Code Night',
-      hint: 'Abyssal Pitch · Dim 54%',
-      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 54, vignette: 36, aiCardOpacity: 58, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 7 }
+      hint: 'Abyssal Pitch · Dim 44%',
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 44, vignette: 24, aiCardOpacity: 46, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 7 }
     }
   ];
 
@@ -877,23 +877,9 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     return null;
   }
 
-  function buildActions(query) {
-    const codecItems = buildCodecActions(query);
-    if (codecItems) return codecItems;
+  function buildCatalogItems() {
     const cur = getState();
-    const q = normVi(query).trim();
     const items = [];
-
-    const dimMatch = q.match(/^(?:dim\s*)?(\d{2})$/);
-    if (dimMatch) {
-      const target = Math.max(15, Math.min(92, parseInt(dimMatch[1], 10)));
-      items.push({
-        icon: '◐',
-        title: `Đặt độ tối nền (Dim): ${target}%`,
-        meta: 'Áp dụng ngay',
-        run: () => { applyTheme({ dimming: target }); showQuickToast(`Độ tối nền: ${target}%`); }
-      });
-    }
 
     items.push(
       {
@@ -1324,23 +1310,23 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       {
         icon: '💎',
         title: 'Độ trong suốt kính: Crystal Clear (Sáng trong khoe Video 4K)',
-        meta: 'Dim 30%',
+        meta: 'Dim 18%',
         kw: 'glass preset crystal clear trong suot video 4k normal mode',
-        run: () => { applyTheme({ dimming: 30, aiCardOpacity: 32, vignette: 12, glowIntensity: 85 }); showQuickToast('💎 Kính: Crystal Clear'); }
+        run: () => { applyTheme({ dimming: 18, aiCardOpacity: 24, vignette: 8, glowIntensity: 85 }); showQuickToast('💎 Kính: Crystal Clear'); }
       },
       {
         icon: '◈',
         title: 'Độ trong suốt kính: Balanced Obsidian (Cân bằng chuẩn)',
-        meta: 'Dim 44%',
+        meta: 'Dim 28%',
         kw: 'glass preset balanced obsidian can bang normal mode',
-        run: () => { applyTheme({ dimming: 44, aiCardOpacity: 48, vignette: 24, glowIntensity: 65 }); showQuickToast('◈ Kính: Balanced Obsidian'); }
+        run: () => { applyTheme({ dimming: 28, aiCardOpacity: 36, vignette: 16, glowIntensity: 65 }); showQuickToast('◈ Kính: Balanced Obsidian'); }
       },
       {
         icon: '🖤',
         title: 'Độ trong suốt kính: Deep Ink (Tối sâu tập trung đọc code)',
-        meta: 'Dim 64%',
+        meta: 'Dim 56%',
         kw: 'glass preset deep ink toi sau tap trung code normal mode',
-        run: () => { applyTheme({ dimming: 64, aiCardOpacity: 72, vignette: 38, glowIntensity: 45 }); showQuickToast('🖤 Kính: Deep Ink'); }
+        run: () => { applyTheme({ dimming: 56, aiCardOpacity: 64, vignette: 32, glowIntensity: 45 }); showQuickToast('🖤 Kính: Deep Ink'); }
       },
       {
         icon: '🎞',
@@ -1457,14 +1443,14 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       {
         icon: '◈',
         title: 'Xem trước J.A.R.V.I.S. Helmet Boot Intro (MK-85 Cinematic)',
-        meta: '4.2s FUI',
+        meta: '~6.4s FUI',
         kw: 'replay boot intro jarvis stark helmet iron man mk85',
         run: () => mountBootSequence(true, 'jarvis')
       },
       {
         icon: '✦',
         title: 'Xem trước Obsidian Studio Boot Intro (Normal Mode)',
-        meta: '3.8s Studio',
+        meta: '~5.6s Studio',
         kw: 'replay boot intro obsidian studio normal mode',
         run: () => mountBootSequence(true, 'normal')
       },
@@ -1648,12 +1634,47 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       });
     });
 
-    if (!q) return items.slice(0, 14);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      it._hay = normVi(`${it.title} ${it.meta || ''} ${it.kw || ''}`);
+    }
+    return items;
+  }
+
+  let catalogCache = null;
+  function getCatalogItems(rebuild = false) {
+    if (!catalogCache || rebuild) catalogCache = buildCatalogItems();
+    return catalogCache;
+  }
+
+  function buildActions(query) {
+    const codecItems = buildCodecActions(query);
+    if (codecItems) return codecItems;
+    const q = normVi(query).trim();
+    const dyn = [];
+    const dimMatch = q.match(/^(?:dim\s*)?(\d{1,2})$/);
+    if (dimMatch) {
+      const target = Math.max(0, Math.min(92, parseInt(dimMatch[1], 10)));
+      dyn.push({
+        icon: '◐',
+        title: `Đặt độ tối nền (Dim): ${target}%`,
+        meta: 'Áp dụng ngay',
+        run: () => { applyTheme({ dimming: target }); showQuickToast(`Độ tối nền: ${target}%`); }
+      });
+    }
+    const cat = getCatalogItems(false);
+    if (!q) return dyn.length ? dyn.concat(cat).slice(0, 14) : cat.slice(0, 14);
     const toks = q.split(/\s+/).filter(Boolean);
-    return items.filter((it) => {
-      const hay = normVi(`${it.title} ${it.meta || ''} ${it.kw || ''}`);
-      return toks.every((t) => hay.includes(t));
-    }).slice(0, 14);
+    const out = dyn.slice();
+    for (let i = 0; i < cat.length && out.length < 14; i++) {
+      const hay = cat[i]._hay;
+      let ok = true;
+      for (let ti = 0; ti < toks.length; ti++) {
+        if (!hay.includes(toks[ti])) { ok = false; break; }
+      }
+      if (ok) out.push(cat[i]);
+    }
+    return out;
   }
 
   const backdrop = document.createElement('div');
@@ -1742,6 +1763,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         if (d && d.ok && Array.isArray(d.ports) && box.isConnected) {
           window.__AGY_LOCAL_PORTS__ = d.ports;
           renderPortBar(d.ports);
+          getCatalogItems(true);
           if (input && input.value.trim()) render();
         }
       })
@@ -1752,6 +1774,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   const previewEl = box.querySelector('#agy-pal-preview');
   const listEl = box.querySelector('#agy-pal-list');
   let filtered = [];
+  let listButtons = [];
   let selIdx = 0;
 
   const palAc = new AbortController();
@@ -1777,6 +1800,29 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     }
   }, { capture: true, signal: palAc.signal });
 
+  function stylePalRow(btn, active) {
+    if (!btn) return;
+    btn.style.background = active ? 'rgba(255,255,255,0.11)' : 'transparent';
+    btn.style.color = active ? '#ffffff' : '#d4d4d8';
+    const ic = btn.firstElementChild && btn.firstElementChild.firstElementChild;
+    if (ic) ic.style.color = active ? accent : '#94a3b8';
+  }
+
+  function updateSelection(nextIdx, scrollIntoView = false) {
+    if (!filtered.length) return;
+    const bounded = Math.max(0, Math.min(filtered.length - 1, nextIdx));
+    if (bounded === selIdx && listButtons[selIdx]) return;
+    const prev = selIdx;
+    selIdx = bounded;
+    if (listButtons[prev]) stylePalRow(listButtons[prev], false);
+    if (listButtons[selIdx]) {
+      stylePalRow(listButtons[selIdx], true);
+      if (scrollIntoView) {
+        try { listButtons[selIdx].scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      }
+    }
+  }
+
   function render() {
     filtered = buildActions(input.value);
     if (previewEl) {
@@ -1790,13 +1836,14 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     }
     if (selIdx >= filtered.length) selIdx = Math.max(0, filtered.length - 1);
     if (filtered.length === 0) {
+      listButtons = [];
       listEl.innerHTML = '<div style="padding:18px;text-align:center;font-size:12.5px;color:#71717a;">Không tìm thấy lệnh phù hợp</div>';
       return;
     }
     listEl.innerHTML = filtered.map((it, idx) => {
       const active = idx === selIdx;
       return `
-        <button type="button" data-idx="${idx}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;border:none;cursor:pointer;text-align:left;background:${active ? 'rgba(255,255,255,0.11)' : 'transparent'};color:${active ? '#ffffff' : '#d4d4d8'};">
+        <button type="button" data-idx="${idx}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;border:none;cursor:pointer;text-align:left;transition:background-color 0.14s ease,color 0.14s ease;background:${active ? 'rgba(255,255,255,0.11)' : 'transparent'};color:${active ? '#ffffff' : '#d4d4d8'};">
           <span style="display:flex;align-items:center;gap:9px;min-width:0;">
             <span style="width:18px;text-align:center;color:${active ? accent : '#94a3b8'};font-size:12.5px;flex-shrink:0;">${it.icon}</span>
             ${it.dot ? `<span class="agy-pal-swatch" style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(it.dot)};flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,0.20);"></span>` : ''}
@@ -1806,13 +1853,11 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         </button>
       `;
     }).join('');
-    listEl.querySelectorAll('button[data-idx]').forEach((btn) => {
+    listButtons = Array.from(listEl.querySelectorAll('button[data-idx]'));
+    for (let i = 0; i < listButtons.length; i++) {
+      const btn = listButtons[i];
       btn.addEventListener('mouseenter', () => {
-        selIdx = parseInt(btn.dataset.idx, 10) || 0;
-        listEl.querySelectorAll('button[data-idx]').forEach((b, j) => {
-          b.style.background = j === selIdx ? 'rgba(255,255,255,0.11)' : 'transparent';
-          b.style.color = j === selIdx ? '#ffffff' : '#d4d4d8';
-        });
+        updateSelection(parseInt(btn.dataset.idx, 10) || 0, false);
       });
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.dataset.idx, 10) || 0;
@@ -1820,7 +1865,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         close();
         if (picked && typeof picked.run === 'function') picked.run();
       });
-    });
+    }
   }
 
   backdrop.addEventListener('click', (e) => {
@@ -1839,16 +1884,10 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       close();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (filtered.length > 0) {
-        selIdx = (selIdx + 1) % filtered.length;
-        render();
-      }
+      if (filtered.length > 0) updateSelection((selIdx + 1) % filtered.length, true);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (filtered.length > 0) {
-        selIdx = (selIdx - 1 + filtered.length) % filtered.length;
-        render();
-      }
+      if (filtered.length > 0) updateSelection((selIdx - 1 + filtered.length) % filtered.length, true);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const picked = filtered[selIdx];

@@ -1156,9 +1156,9 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="input-cancel-button"]:ho
   color: var(--agy-j-hi, #ffffff) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="overview-panel-host"] {
-  background: rgba(6, 11, 22, 0.62) !important;
-  border-left: 1px solid rgba(var(--agy-j-rgb), 0.24) !important;
-  box-shadow: inset 1px 0 0 rgba(var(--agy-j-rgb), 0.10);
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="conversation-navigator-turn"]:hover {
   background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.14), rgba(var(--agy-j-sec-rgb), 0.06)) !important;

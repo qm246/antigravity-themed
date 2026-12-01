@@ -673,6 +673,7 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
 #[cfg(target_os = "macos")]
 pub fn system_telemetry() -> SystemTelemetry {
     use std::sync::Mutex;
+    use std::time::{Duration, Instant};
 
     const HOST_CPU_LOAD_INFO: i32 = 3;
     const HOST_CPU_LOAD_INFO_COUNT: u32 = 4;
@@ -692,6 +693,16 @@ pub fn system_telemetry() -> SystemTelemetry {
             newlen: usize,
         ) -> i32;
         fn getloadavg(loadavg: *mut f64, nelem: i32) -> i32;
+    }
+
+    static TELEM_CACHE: OnceLock<Mutex<Option<(Instant, SystemTelemetry)>>> = OnceLock::new();
+    let telem_lock = TELEM_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = telem_lock.lock() {
+        if let Some((ts, snap)) = *guard {
+            if ts.elapsed() < Duration::from_millis(1200) {
+                return snap;
+            }
+        }
     }
 
     static HOST_PORT: OnceLock<u32> = OnceLock::new();
@@ -791,7 +802,7 @@ pub fn system_telemetry() -> SystemTelemetry {
     let (net_rx_kbps, net_tx_kbps) = sample_net_throughput();
     let (agy_ram_mb, agy_proc_count, daemon_ram_kb) = cached_antigravity_footprint();
 
-    SystemTelemetry {
+    let res = SystemTelemetry {
         cpu_pct,
         mem_used_mb,
         mem_total_mb,
@@ -804,7 +815,11 @@ pub fn system_telemetry() -> SystemTelemetry {
         agy_ram_mb,
         agy_proc_count,
         daemon_ram_kb,
+    };
+    if let Ok(mut guard) = telem_lock.lock() {
+        *guard = Some((Instant::now(), res));
     }
+    res
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1516,5 +1531,17 @@ mod tests {
             let _ = std::fs::remove_dir_all(&multi_a);
             let _ = std::fs::remove_dir_all(&multi_b);
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn test_system_telemetry_ttl_cache() {
+        let a = system_telemetry();
+        let b = system_telemetry();
+        assert!(a.mem_total_mb > 0);
+        assert_eq!(a.mem_used_mb, b.mem_used_mb);
+        assert_eq!(a.daemon_ram_kb, b.daemon_ram_kb);
+        assert_eq!(a.agy_ram_mb, b.agy_ram_mb);
+        assert_eq!(a.agy_proc_count, b.agy_proc_count);
     }
 }

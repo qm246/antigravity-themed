@@ -535,6 +535,79 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const ac = new AbortController();
     window.__AGY_V10_AC__ = ac;
 
+    const prefersReduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let pauseParallaxUntil = 0;
+    let chatParallaxOn = false;
+    const pauseChatParallax = () => {
+      pauseParallaxUntil = performance.now() + 350;
+      if (chatParallaxOn) {
+        chatParallaxOn = false;
+        const mw = document.getElementById('agy-live-media-wrap');
+        if (mw && !window.__AGY_PARALLAX_AC__) mw.style.transform = '';
+      }
+    };
+    const hideBackdropCursorFx = () => {
+      const aura = document.getElementById('agy-cursor-aura');
+      if (aura) aura.style.opacity = '0';
+      if (chatParallaxOn) {
+        chatParallaxOn = false;
+        const mw = document.getElementById('agy-live-media-wrap');
+        if (mw && !window.__AGY_PARALLAX_AC__) mw.style.transform = '';
+      }
+    };
+    if (!prefersReduced) {
+      window.addEventListener('wheel', pauseChatParallax, { passive: true, signal: ac.signal });
+      window.addEventListener('scroll', pauseChatParallax, { capture: true, passive: true, signal: ac.signal });
+      window.addEventListener('keydown', pauseChatParallax, { passive: true, signal: ac.signal });
+      const ptrBus = ctx.ptrBus || window.__AGY_PTR_BUS__;
+      if (ptrBus && typeof ptrBus.subscribe === 'function') {
+        ptrBus.subscribe((pt) => {
+          const st = getState();
+          const root = document.documentElement;
+          if (st.jarvisMode || !st.wpEnabled || st.focusMode || (root && root.dataset.agyIdle === '1')) {
+            hideBackdropCursorFx();
+            return;
+          }
+          let aura = document.getElementById('agy-cursor-aura');
+          if (!aura && document.body) {
+            aura = document.createElement('div');
+            aura.id = 'agy-cursor-aura';
+            document.body.appendChild(aura);
+          }
+          if (aura) {
+            aura.style.transform = `translate3d(${Math.round(pt.x - 220)}px, ${Math.round(pt.y - 220)}px, 0)`;
+            if (aura.style.opacity !== '1') aura.style.opacity = '1';
+          }
+          if (!window.__AGY_PARALLAX_AC__ && st.homeParallax !== false && pt.ts >= pauseParallaxUntil) {
+            const mw = document.getElementById('agy-live-media-wrap');
+            if (mw && mw.style.display !== 'none') {
+              mw.style.transform = `translate3d(${(-pt.nx * 3).toFixed(2)}px, ${(-pt.ny * 2.2).toFixed(2)}px, 0) scale(1.012)`;
+              chatParallaxOn = true;
+            }
+          }
+        }, { signal: ac.signal, onLeave: hideBackdropCursorFx });
+      }
+      window.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || document.hidden) return;
+        const st = getState();
+        if (st.jarvisMode || !st.wpEnabled || st.focusMode) return;
+        const tgt = e.target;
+        if (!tgt || !tgt.closest || !document.body) return;
+        if (!tgt.closest('[data-main-content-body="true"]')) return;
+        if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], [data-side-panel-body="true"], #agy-ambient-clock, #agy-micro-hud, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop, #agy-filmstrip-bar, #agy-scratch-drawer, #agy-radial-menu')) return;
+        const live = document.querySelectorAll('.agy-bg-ripple');
+        if (live.length >= 2 && live[0].parentNode) live[0].remove();
+        const rpl = document.createElement('div');
+        rpl.className = 'agy-bg-ripple';
+        rpl.style.left = `${Math.round(e.clientX)}px`;
+        rpl.style.top = `${Math.round(e.clientY)}px`;
+        document.body.appendChild(rpl);
+        const rm = () => { if (rpl.parentNode) rpl.remove(); };
+        rpl.addEventListener('animationend', rm, { once: true });
+        setTimeout(rm, 460);
+      }, { passive: true, signal: ac.signal });
+    }
+
     document.addEventListener('click', (e) => {
       if (!getState().uiCraft) return;
       const img = e.target && e.target.nodeType === 1 ? e.target.closest('img[data-agy-zoomable="1"]') : null;
@@ -654,18 +727,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       }
     };
 
-    window.addEventListener('pointermove', (e) => {
-      if (document.hidden || !document.hasFocus()) return;
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
-      tx = Math.max(-1, Math.min(1, ((e.clientX / vw) - 0.5) * 2));
-      ty = Math.max(-1, Math.min(1, ((e.clientY / vh) - 0.5) * 2));
-      scheduleParallax();
-    }, { passive: true, signal: ac.signal });
-
     const resetParallax = () => { tx = 0; ty = 0; scheduleParallax(); };
-    window.addEventListener('blur', resetParallax, { signal: ac.signal });
-    document.addEventListener('mouseleave', resetParallax, { signal: ac.signal });
+    const ptrBus = ctx.ptrBus || window.__AGY_PTR_BUS__;
+    if (ptrBus && typeof ptrBus.subscribe === 'function') {
+      ptrBus.subscribe((pt) => {
+        if (document.hidden || !document.hasFocus()) return;
+        tx = pt.nx;
+        ty = pt.ny;
+        scheduleParallax();
+      }, { signal: ac.signal, onLeave: resetParallax });
+    } else {
+      window.addEventListener('pointermove', (e) => {
+        if (document.hidden || !document.hasFocus()) return;
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        tx = Math.max(-1, Math.min(1, ((e.clientX / vw) - 0.5) * 2));
+        ty = Math.max(-1, Math.min(1, ((e.clientY / vh) - 0.5) * 2));
+        scheduleParallax();
+      }, { passive: true, signal: ac.signal });
+      window.addEventListener('blur', resetParallax, { signal: ac.signal });
+      document.addEventListener('mouseleave', resetParallax, { signal: ac.signal });
+    }
   }
 
   function withAmbient(cb) {
@@ -958,6 +1040,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_SPEC_EL__ = comp;
     let lastX = 0;
     let lastY = 0;
+    let compRect = null;
+    let petRect = null;
+    let cachedPetEl = null;
+    const refreshRects = () => {
+      if (!comp.isConnected) return;
+      compRect = comp.getBoundingClientRect();
+      cachedPetEl = document.getElementById(PET_ID);
+      petRect = (cachedPetEl && cachedPetEl.dataset.agyPetSleep !== '1') ? cachedPetEl.getBoundingClientRect() : null;
+    };
+    const clearRects = () => { compRect = null; petRect = null; };
+    comp.addEventListener('pointerenter', refreshRects, { passive: true, signal: ac.signal });
+    window.addEventListener('resize', clearRects, { passive: true, signal: ac.signal });
     comp.addEventListener('pointermove', (e) => {
       if (document.hidden || (document.documentElement && document.documentElement.dataset.agyIdle === '1')) return;
       lastX = e.clientX;
@@ -966,22 +1060,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_SPEC_RAF__ = requestAnimationFrame(() => {
         window.__AGY_SPEC_RAF__ = 0;
         if (!comp.isConnected) return;
-        const r = comp.getBoundingClientRect();
-        if (r.width <= 0) return;
-        const pct = Math.max(0, Math.min(100, ((lastX - r.left) / r.width) * 100));
+        if (!compRect) refreshRects();
+        if (!compRect || compRect.width <= 0) return;
+        const pct = Math.max(0, Math.min(100, ((lastX - compRect.left) / compRect.width) * 100));
         comp.style.setProperty('--agy-comp-mx', `${pct.toFixed(1)}%`);
         if (comp.dataset.agyCompHover !== '1') comp.dataset.agyCompHover = '1';
-        const pet = document.getElementById(PET_ID);
-        if (pet && pet.dataset.agyPetSleep !== '1') {
-          const pr = pet.getBoundingClientRect();
-          const dx = Math.max(-1, Math.min(1, (lastX - (pr.left + pr.width * 0.5)) / 180));
-          const dy = Math.max(-1, Math.min(1, (lastY - (pr.top + pr.height * 0.5)) / 120));
-          pet.style.setProperty('--agy-pet-px', `${(dx * 2.2).toFixed(2)}px`);
-          pet.style.setProperty('--agy-pet-py', `${(dy * 1.4).toFixed(2)}px`);
+        if (cachedPetEl && cachedPetEl.isConnected && cachedPetEl.dataset.agyPetSleep !== '1' && petRect) {
+          const dx = Math.max(-1, Math.min(1, (lastX - (petRect.left + petRect.width * 0.5)) / 180));
+          const dy = Math.max(-1, Math.min(1, (lastY - (petRect.top + petRect.height * 0.5)) / 120));
+          cachedPetEl.style.setProperty('--agy-pet-px', `${(dx * 2.2).toFixed(2)}px`);
+          cachedPetEl.style.setProperty('--agy-pet-py', `${(dy * 1.4).toFixed(2)}px`);
         }
       });
     }, { passive: true, signal: ac.signal });
     comp.addEventListener('pointerleave', () => {
+      clearRects();
       delete comp.dataset.agyCompHover;
       const pet = document.getElementById(PET_ID);
       if (pet) {
@@ -1964,16 +2057,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       for (let i = 0; i < pres.length; i++) enhanceCodeBlock(pres[i], isPreRunning(pres[i]));
       return;
     }
-    // Time-Sliced Frame Scheduler (4ms budget per RAF for ProMotion 120Hz fluidity)
-    const vh = window.innerHeight || 900;
-    const visible = [];
-    const deferred = [];
-    for (let i = 0; i < pres.length; i++) {
-      const r = pres[i].getBoundingClientRect();
-      if (r.bottom >= -180 && r.top <= vh + 180) visible.push(pres[i]);
-      else deferred.push(pres[i]);
-    }
-    const queue = [...visible, ...deferred];
+    // Q10: Tail-first Time-Sliced Frame Scheduler (0 forced reflows, 4ms budget/rAF)
+    const queue = pres.slice().reverse();
     let idx = 0;
     const runSlice = () => {
       window.__AGY_CODE_SLICE_RAF__ = 0;
@@ -1981,7 +2066,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       while (idx < queue.length) {
         const pre = queue[idx++];
         enhanceCodeBlock(pre, isPreRunning(pre));
-        if (idx >= visible.length && performance.now() >= deadline) break;
+        if (idx >= 2 && performance.now() >= deadline) break;
       }
       if (idx < queue.length) {
         window.__AGY_CODE_SLICE_RAF__ = requestAnimationFrame(runSlice);
@@ -3652,6 +3737,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (document.documentElement) delete document.documentElement.dataset.agyRedact;
     unbindAutoCalm();
     unbindHomeParallax();
+    unbindComposerSpecular();
+    const auraEl = document.getElementById('agy-cursor-aura');
+    if (auraEl) auraEl.remove();
+    document.querySelectorAll('.agy-bg-ripple').forEach((n) => n.remove());
     closeSystemInspector();
     removeAmbientClock();
     removeMicroHud();
@@ -3795,9 +3884,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_SFX__ = playStageSfx;
   window.__AGY_JARVIS_VOICE_CUE__ = playJarvisVoiceCue;
   syncAll();
-  if (window.__AGY_V10_AC__) {
-    window.addEventListener('pointermove', (e) => {
-      window.__AGY_LAST_PTR__ = { x: e.clientX, y: e.clientY };
-    }, { passive: true, signal: window.__AGY_V10_AC__.signal });
+  const curInitSt = getState();
+  if (curInitSt.jarvisMode || !curInitSt.wpEnabled || curInitSt.focusMode) {
+    const aura0 = document.getElementById('agy-cursor-aura');
+    if (aura0) aura0.style.opacity = '0';
   }
 };

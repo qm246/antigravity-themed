@@ -714,7 +714,7 @@ html[data-agy-telem-dock="1"] #agy-custom-theme-sidebar-btn {
 }
 #agy-theme-xfade[data-agy-morph="to-jarvis"].agy-xf-run,
 #agy-theme-xfade[data-agy-morph="to-normal"].agy-xf-run {
-  animation: agyXfadeMorph 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: agyXfadeMorph 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 #agy-theme-xfade[data-agy-morph="to-jarvis"]::after,
 #agy-theme-xfade[data-agy-morph="to-normal"]::after {
@@ -736,10 +736,48 @@ html[data-agy-telem-dock="1"] #agy-custom-theme-sidebar-btn {
 }
 #agy-theme-xfade[data-agy-morph="to-jarvis"].agy-xf-run::after,
 #agy-theme-xfade[data-agy-morph="to-normal"].agy-xf-run::after {
-  animation: agyXfadeIris 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: agyXfadeIris 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 html[data-agy-mode-morph="1"] .agy-shell :is([data-testid="agent-response"][data-agy-latest="1"], .surface-composer, .surface-composer-card, .bg-sidebar) {
-  transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease !important;
+  transition: background-color 0.34s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease !important;
+}
+
+/* Normal Obsidian Interactive Cursor Aura & Backdrop Click Ripple (0 live blur) */
+#agy-cursor-aura {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  contain: strict;
+  opacity: 0;
+  will-change: transform, opacity;
+  transform: translate3d(-999px, -999px, 0);
+  transition: opacity 0.34s ease;
+  background: radial-gradient(circle, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.13) 0%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.04) 42%, transparent 70%);
+}
+html[data-agy-jarvis="1"] #agy-cursor-aura,
+html[data-agy-idle="1"] #agy-cursor-aura {
+  opacity: 0 !important;
+}
+@keyframes agyBgRipple {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.16); opacity: 0.44; }
+  100% { transform: translate3d(-50%, -50%, 0) scale(1); opacity: 0; }
+}
+.agy-bg-ripple {
+  position: fixed;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.52);
+  pointer-events: none;
+  z-index: 2;
+  contain: strict;
+  will-change: transform, opacity;
+  animation: agyBgRipple 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (max-width: 640px) {

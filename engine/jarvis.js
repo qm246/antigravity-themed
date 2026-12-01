@@ -88,12 +88,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
     let coreMode = 'sphere', energyMode = 'normal', chroma = 0.94;
-    let thinking = false, hasMsgs = false, dimming = 46, audioBass = 0, smoothBass = 0;
+    let thinking = false, hasMsgs = false, dimming = 28, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
     let clockRad = 0, sClockRad = 0, hibernated = false;
     let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
+    let ptrU = 0.5, ptrV = 0.5, ptrAct = 0, sPtrU = 0.5, sPtrV = 0.5, sPtrAct = 0, lastPtrActTs = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
     let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
     let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
@@ -102,6 +103,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let progBg = null, progPts = null, progLine = null, progLogo = null;
     let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null;
     let logoFillVbo = null, logoEdgeVbo = null;
+    let vaoQuad = null, vaoSphereLine = null, vaoReactorLine = null, vaoDynRing = null;
+    let vaoLogoFill = null, vaoLogoEdge = null, vaoSpherePt = null, vaoReactorPt = null;
     let spherePtCount = 0, sphereLineVerts = 0, reactorPtCount = 0, reactorLineVerts = 0;
     let logoFillVerts = 0, logoEdgeVerts = 0;
     let uBg = {}, uPts = {}, uLine = {}, uLogo = {};
@@ -303,7 +306,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         V300 +
         'precision highp float;' +
         'in vec2 vUv;out vec4 outColor;' +
-        'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2,uP3;' +
+        'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2,uP3,uMouse;' +
         'uniform float uTime,uRad,uEnergy,uBass,uVis,uPulseR,uPulseA,uPulseEm;' +
         'void main(){' +
           'vec2 px=vUv*uRes;' +
@@ -322,6 +325,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'float rippleMask=exp(-dist*0.95)*smoothstep(0.14,0.62,dist);' +
           'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.052+uEnergy*0.042)*uVis);' +
           'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*115.0)*uPulseA*uVis;vec3 wCol=mix(mix(uP1,uP2,sweep),vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave*1.35;}' +
+          'if(uMouse.z>0.01){vec2 md=(px-uMouse.xy)/max(1.0,uRad*0.85);float mD2=dot(md,md);float mGlow=exp(-mD2*1.65)*0.14*uMouse.z*uVis;float mCore=exp(-mD2*9.5)*0.08*uMouse.z*uVis;col+=mix(uP1,uP2,0.45)*mGlow+mix(uP3,vec3(1.0),0.35)*mCore;}' +
           'outColor=vec4(col,1.0);' +
         '}'
       );
@@ -329,7 +333,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       progPts = link(
         V300 +
         'in vec3 aPos;in float aCol,aSeed;' +
-        'uniform vec2 uRes,uCenter;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uDpr,uVis;' +
+        'uniform vec2 uRes,uCenter;uniform vec3 uMouse;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uDpr,uVis;' +
         'uniform vec3 uP1,uP2,uP3;' +
         'out vec3 vColor;out float vAlpha;' +
         'void main(){' +
@@ -339,12 +343,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'vec3 r2=vec3(r1.x,r1.y*cx-r1.z*sx,r1.y*sx+r1.z*cx);' +
           'float persp=3.2/(3.2+r2.z);' +
           'vec2 screen=uCenter+r2.xy*uRad*persp;' +
+          'float mInf=0.0;' +
+          'if(uMouse.z>0.01){vec2 pm=screen-uMouse.xy;float pm2=dot(pm,pm);mInf=exp(-pm2/max(1.0,uRad*uRad*0.36))*uMouse.z;screen+=normalize(pm+vec2(0.001,0.001))*(mInf*18.0*uDpr);}' +
           'vec2 ndc=(screen/uRes)*2.0-1.0;' +
           'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
           'float depth=clamp((r2.z+1.0)*0.5,0.0,1.0);' +
-          'gl_PointSize=(2.8+depth*(5.2+uEnergy*2.0+uBass*2.8))*uDpr;' +
+          'gl_PointSize=(2.8+depth*(5.2+uEnergy*2.0+uBass*2.8)+mInf*2.4)*uDpr;' +
           'vColor=(aCol>1.5)?uP3:((aCol>0.5)?uP2:uP1);' +
-          'vAlpha=(0.14+depth*(0.74+uEnergy*0.22))*uVis;' +
+          'vAlpha=(0.14+depth*(0.74+uEnergy*0.22)+mInf*0.28)*uVis;' +
         '}',
         V300 +
         'precision mediump float;' +
@@ -427,11 +433,54 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       );
 
       if (!progBg || !progPts || !progLine || !progLogo) return false;
-      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uP3','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
-      ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
+      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uP3','uMouse','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
+      ['uRes','uCenter','uMouse','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uUseModelRot','uP1','uP2','uP3','uBaseAlpha'].forEach((k) => { uLine[k] = gl.getUniformLocation(progLine, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uVis','uP1','uP2','uP3'].forEach((k) => { uLogo[k] = gl.getUniformLocation(progLogo, k); });
       buildGeometry();
+      const aBgPos = gl.getAttribLocation(progBg, 'aPos');
+      const aPtsPos = gl.getAttribLocation(progPts, 'aPos');
+      const aPtsCol = gl.getAttribLocation(progPts, 'aCol');
+      const aPtsSeed = gl.getAttribLocation(progPts, 'aSeed');
+      const aLinePos = gl.getAttribLocation(progLine, 'aPos');
+      const aLineCol = gl.getAttribLocation(progLine, 'aCol');
+      const aLogoPos = gl.getAttribLocation(progLogo, 'aPos');
+      const aLogoKind = gl.getAttribLocation(progLogo, 'aKind');
+      const makeVao = (setup) => {
+        const v = gl.createVertexArray();
+        if (!v) return null;
+        gl.bindVertexArray(v);
+        setup();
+        gl.bindVertexArray(null);
+        return v;
+      };
+      vaoQuad = makeVao(() => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+        if (aBgPos >= 0) { gl.enableVertexAttribArray(aBgPos); gl.vertexAttribPointer(aBgPos, 2, gl.FLOAT, false, 0, 0); }
+      });
+      const setupLineVao = (vbo) => makeVao(() => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        if (aLinePos >= 0) { gl.enableVertexAttribArray(aLinePos); gl.vertexAttribPointer(aLinePos, 3, gl.FLOAT, false, 16, 0); }
+        if (aLineCol >= 0) { gl.enableVertexAttribArray(aLineCol); gl.vertexAttribPointer(aLineCol, 1, gl.FLOAT, false, 16, 12); }
+      });
+      vaoSphereLine = setupLineVao(sphereLineVbo);
+      vaoReactorLine = setupLineVao(reactorLineVbo);
+      vaoDynRing = setupLineVao(dynRingVbo);
+      const setupLogoVao = (vbo) => makeVao(() => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        if (aLogoPos >= 0) { gl.enableVertexAttribArray(aLogoPos); gl.vertexAttribPointer(aLogoPos, 3, gl.FLOAT, false, 16, 0); }
+        if (aLogoKind >= 0) { gl.enableVertexAttribArray(aLogoKind); gl.vertexAttribPointer(aLogoKind, 1, gl.FLOAT, false, 16, 12); }
+      });
+      vaoLogoFill = setupLogoVao(logoFillVbo);
+      vaoLogoEdge = setupLogoVao(logoEdgeVbo);
+      const setupPtVao = (vbo) => makeVao(() => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        if (aPtsPos >= 0) { gl.enableVertexAttribArray(aPtsPos); gl.vertexAttribPointer(aPtsPos, 3, gl.FLOAT, false, 20, 0); }
+        if (aPtsCol >= 0) { gl.enableVertexAttribArray(aPtsCol); gl.vertexAttribPointer(aPtsCol, 1, gl.FLOAT, false, 20, 12); }
+        if (aPtsSeed >= 0) { gl.enableVertexAttribArray(aPtsSeed); gl.vertexAttribPointer(aPtsSeed, 1, gl.FLOAT, false, 20, 16); }
+      });
+      vaoSpherePt = setupPtVao(spherePtVbo);
+      vaoReactorPt = setupPtVao(reactorPtVbo);
       return true;
     }
 
@@ -512,6 +561,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       streamAmp = Math.max(0, streamAmp - dt * 2.4);
       smx += (mx - smx) * Math.min(1, dt * 5);
       smy += (my - smy) * Math.min(1, dt * 5);
+      const targetAct = (ptrAct > 0.5 && (ts - lastPtrActTs) < 2200) ? 1.0 : 0.0;
+      const pLerp = Math.min(1, dt * 7.5);
+      sPtrU += (ptrU - sPtrU) * pLerp;
+      sPtrV += (ptrV - sPtrV) * pLerp;
+      sPtrAct += (targetAct - sPtrAct) * Math.min(1, dt * 5.0);
       scxFrac += (cxFrac - scxFrac) * Math.min(1, dt * 8);
       scyFrac += (cyFrac - scyFrac) * Math.min(1, dt * 8);
       sClockRad += (clockRad - sClockRad) * Math.min(1, dt * 6);
@@ -556,10 +610,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       gl.disable(gl.BLEND);
       gl.useProgram(progBg);
-      gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
-      const bgLoc = gl.getAttribLocation(progBg, 'aPos');
-      gl.enableVertexAttribArray(bgLoc);
-      gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(vaoQuad);
       if (resDirty) gl.uniform2f(uBg.uRes, pw, ph);
       gl.uniform2f(uBg.uCenter, cx, ph - cy);
       if (skinDirty) {
@@ -569,6 +620,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         gl.uniform3fv(uBg.uP2, skin.p2);
         gl.uniform3fv(uBg.uP3, skin.p3);
       }
+      gl.uniform3f(uBg.uMouse, sPtrU * pw, (1.0 - sPtrV) * ph, sPtrAct);
       gl.uniform1f(uBg.uTime, ts * 0.001);
       gl.uniform1f(uBg.uRad, rad);
       gl.uniform1f(uBg.uEnergy, energy);
@@ -584,13 +636,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       gl.useProgram(progLine);
       const isMalibuSilk = coreMode === 'reactor';
-      gl.bindBuffer(gl.ARRAY_BUFFER, isMalibuSilk ? reactorLineVbo : sphereLineVbo);
-      const lPos = gl.getAttribLocation(progLine, 'aPos');
-      const lCol = gl.getAttribLocation(progLine, 'aCol');
-      gl.enableVertexAttribArray(lPos);
-      gl.enableVertexAttribArray(lCol);
-      gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
-      gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
+      gl.bindVertexArray(isMalibuSilk ? vaoReactorLine : vaoSphereLine);
       if (resDirty) gl.uniform2f(uLine.uRes, pw, ph);
       gl.uniform2f(uLine.uCenter, cx, cy);
       gl.uniform1f(uLine.uRad, rad * 0.96);
@@ -622,19 +668,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);
         rFloats = pushSilkWave(rFloats, 1.32, -0.46, 0.78, -tSec * 0.78, 3, wAmp * 0.85, 2.0, 64);
       }
+      gl.bindVertexArray(vaoDynRing);
       gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringBuf.subarray(0, rFloats));
-      gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
-      gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
       gl.uniform1f(uLine.uUseModelRot, 0.0);
       gl.uniform1f(uLine.uBaseAlpha, (0.48 + energy * 0.24 + liveAmp * 0.24) * visMul);
       gl.drawArrays(gl.LINES, 0, rFloats / 4);
 
       gl.useProgram(progLogo);
-      const lgPos = gl.getAttribLocation(progLogo, 'aPos');
-      const lgKind = gl.getAttribLocation(progLogo, 'aKind');
-      gl.enableVertexAttribArray(lgPos);
-      gl.enableVertexAttribArray(lgKind);
       if (resDirty) gl.uniform2f(uLogo.uRes, pw, ph);
       gl.uniform2f(uLogo.uCenter, cx, cy);
       gl.uniform1f(uLogo.uRad, rad * 0.96);
@@ -649,28 +690,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         gl.uniform3fv(uLogo.uP2, skin.p2);
         gl.uniform3fv(uLogo.uP3, skin.p3);
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, logoFillVbo);
-      gl.vertexAttribPointer(lgPos, 3, gl.FLOAT, false, 16, 0);
-      gl.vertexAttribPointer(lgKind, 1, gl.FLOAT, false, 16, 12);
+      gl.bindVertexArray(vaoLogoFill);
       gl.drawArrays(gl.TRIANGLES, 0, logoFillVerts);
-      gl.bindBuffer(gl.ARRAY_BUFFER, logoEdgeVbo);
-      gl.vertexAttribPointer(lgPos, 3, gl.FLOAT, false, 16, 0);
-      gl.vertexAttribPointer(lgKind, 1, gl.FLOAT, false, 16, 12);
+      gl.bindVertexArray(vaoLogoEdge);
       gl.drawArrays(gl.TRIANGLES, 0, logoEdgeVerts);
 
       gl.useProgram(progPts);
-      gl.bindBuffer(gl.ARRAY_BUFFER, isMalibuSilk ? reactorPtVbo : spherePtVbo);
-      const pPos = gl.getAttribLocation(progPts, 'aPos');
-      const pCol = gl.getAttribLocation(progPts, 'aCol');
-      const pSeed = gl.getAttribLocation(progPts, 'aSeed');
-      gl.enableVertexAttribArray(pPos);
-      gl.enableVertexAttribArray(pCol);
-      gl.enableVertexAttribArray(pSeed);
-      gl.vertexAttribPointer(pPos, 3, gl.FLOAT, false, 20, 0);
-      gl.vertexAttribPointer(pCol, 1, gl.FLOAT, false, 20, 12);
-      gl.vertexAttribPointer(pSeed, 1, gl.FLOAT, false, 20, 16);
+      gl.bindVertexArray(isMalibuSilk ? vaoReactorPt : vaoSpherePt);
       if (resDirty) gl.uniform2f(uPts.uRes, pw, ph);
       gl.uniform2f(uPts.uCenter, cx, cy);
+      gl.uniform3f(uPts.uMouse, sPtrU * pw, sPtrV * ph, sPtrAct);
       gl.uniform1f(uPts.uRad, rad * 0.96);
       gl.uniform1f(uPts.uRotY, rotY * 0.55);
       gl.uniform1f(uPts.uRotX, rotX);
@@ -686,6 +715,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.uniform1f(uPts.uVis, visMul * 0.85);
       const tDraw0 = performance.now();
       gl.drawArrays(gl.POINTS, 0, isMalibuSilk ? reactorPtCount : spherePtCount);
+      gl.bindVertexArray(null);
       const drawMs = performance.now() - tDraw0;
       avgDrawMs = avgDrawMs * 0.88 + drawMs * 0.12;
       if (step && (ts - lastDprAdjTs) > 2500) {
@@ -748,13 +778,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         thinking = Boolean(m.thinking);
         if (typeof m.blurred === 'boolean') blurred = m.blurred;
         hasMsgs = Boolean(m.hasMsgs);
-        dimming = Number(m.dimming) || 46;
+        dimming = Number.isFinite(Number(m.dimming)) ? Number(m.dimming) : 28;
         running = Boolean(m.animate);
         lastActiveTs = performance.now();
         const ok = initGL();
         const dbg = ok ? gl.getExtension('WEBGL_debug_renderer_info') : null;
         const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : (ok ? String(gl.getParameter(gl.RENDERER) || '') : '');
-        self.postMessage({ type: 'ready', webgl2: ok, renderer, err: lastGlErr, dpr });
+        self.postMessage({ type: 'ready', webgl2: ok, vao: Boolean(vaoQuad), renderer, err: lastGlErr, dpr });
         if (ok) {
           renderOne(performance.now(), false);
           if (running && !rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
@@ -822,7 +852,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
         if (m.thinking !== undefined) thinking = Boolean(m.thinking);
         if (m.hasMsgs !== undefined) hasMsgs = Boolean(m.hasMsgs);
-        if (m.dimming !== undefined) dimming = Number(m.dimming) || 46;
+        if (m.dimming !== undefined) dimming = Number.isFinite(Number(m.dimming)) ? Number(m.dimming) : 28;
         lastActiveTs = performance.now();
         if (hibernated) return;
         if (m.animate !== undefined) {
@@ -842,8 +872,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.cpuPct)) cpuPct = m.cpuPct;
         if (Number.isFinite(m.pomoPct)) pomoPct = m.pomoPct;
       } else if (m.type === 'ptr') {
-        mx = m.mx; my = m.my;
-        lastActiveTs = performance.now();
+        mx = Number.isFinite(m.mx) ? m.mx : 0;
+        my = Number.isFinite(m.my) ? m.my : 0;
+        ptrU = Number.isFinite(m.u) ? Math.max(0, Math.min(1, m.u)) : 0.5;
+        ptrV = Number.isFinite(m.v) ? Math.max(0, Math.min(1, m.v)) : 0.5;
+        ptrAct = m.active === false ? 0 : 1;
+        if (m.active !== false) {
+          lastActiveTs = performance.now();
+          lastPtrActTs = lastActiveTs;
+        }
       } else if (m.type === 'calm') {
         calm = Boolean(m.calm);
         lastActiveTs = performance.now();
@@ -987,6 +1024,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function reapParkedWorker() {
+    if (window.__AGY_JARVIS_PARK_HIDE_T__) {
+      clearTimeout(window.__AGY_JARVIS_PARK_HIDE_T__);
+      window.__AGY_JARVIS_PARK_HIDE_T__ = 0;
+    }
     if (window.__AGY_JARVIS_REAP_T__) {
       clearTimeout(window.__AGY_JARVIS_REAP_T__);
       window.__AGY_JARVIS_REAP_T__ = 0;
@@ -1014,15 +1055,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       return;
     }
     reapParkedWorker();
-    try { worker.postMessage({ type: 'hibernate', on: true }); } catch (e) {}
-    activeCanvas.classList.remove('agy-j-bg-on');
-    activeCanvas.style.display = 'none';
+    const parkedWorker = worker;
+    const parkedCanvas = activeCanvas;
+    parkedCanvas.classList.remove('agy-j-bg-on');
     if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     window.__AGY_JARVIS_PARKED__ = {
-      worker,
+      worker: parkedWorker,
       workerUrl,
-      canvas: activeCanvas,
+      canvas: parkedCanvas,
       webgl2: Boolean(window.__AGY_JARVIS_WEBGL2__),
+      vao: Boolean(window.__AGY_JARVIS_VAO__),
       renderer: window.__AGY_JARVIS_RENDERER__ || '',
       glErr: window.__AGY_JARVIS_GL_ERR__ || ''
     };
@@ -1031,7 +1073,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_HIBERNATED__ = true;
-    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 18000);
+    window.__AGY_JARVIS_PARK_HIDE_T__ = setTimeout(() => {
+      window.__AGY_JARVIS_PARK_HIDE_T__ = 0;
+      const pk = window.__AGY_JARVIS_PARKED__;
+      if (!pk || pk.canvas !== parkedCanvas) return;
+      try { parkedWorker.postMessage({ type: 'hibernate', on: true }); } catch (e) {}
+      parkedCanvas.style.display = 'none';
+    }, 170);
+    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 45000);
   }
 
   function destroyWorkerCanvas() {
@@ -1056,6 +1105,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_HIBERNATED__ = false;
     window.__AGY_JARVIS_WEBGL2__ = false;
+    window.__AGY_JARVIS_VAO__ = false;
     window.__AGY_JARVIS_RENDERER__ = '';
     window.__AGY_JARVIS_GL_ERR__ = '';
   }
@@ -1078,7 +1128,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       cxFrac,
       cyFrac,
       clockRad,
-      dimming: Number(st.dimming) || 46,
+      dimming: Number.isFinite(Number(st.dimming)) ? Number(st.dimming) : 28,
       animate: isCanvasAllowed(st),
       blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
     });
@@ -1149,6 +1199,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
     // P4: Instant zero-compile wake from 45s hibernated WebGL2 Worker!
     if (window.__AGY_JARVIS_PARKED__) {
+      if (window.__AGY_JARVIS_PARK_HIDE_T__) {
+        clearTimeout(window.__AGY_JARVIS_PARK_HIDE_T__);
+        window.__AGY_JARVIS_PARK_HIDE_T__ = 0;
+      }
       if (window.__AGY_JARVIS_REAP_T__) {
         clearTimeout(window.__AGY_JARVIS_REAP_T__);
         window.__AGY_JARVIS_REAP_T__ = 0;
@@ -1161,6 +1215,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (activeCanvas.parentElement !== layer) layer.insertBefore(activeCanvas, layer.firstChild);
       activeCanvas.style.display = '';
       window.__AGY_JARVIS_WEBGL2__ = pk.webgl2;
+      window.__AGY_JARVIS_VAO__ = Boolean(pk.vao);
       window.__AGY_JARVIS_RENDERER__ = pk.renderer;
       window.__AGY_JARVIS_GL_ERR__ = pk.glErr;
       window.__AGY_JARVIS_WORKER_ACTIVE__ = true;
@@ -1199,6 +1254,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         worker.onmessage = (ev) => {
           if (ev.data && ev.data.type === 'ready') {
             window.__AGY_JARVIS_WEBGL2__ = Boolean(ev.data.webgl2);
+            window.__AGY_JARVIS_VAO__ = Boolean(ev.data.vao);
             window.__AGY_JARVIS_RENDERER__ = ev.data.renderer || '';
             window.__AGY_JARVIS_GL_ERR__ = ev.data.err || '';
           }
@@ -1220,7 +1276,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
-          dimming: Number(st.dimming) || 46,
+          dimming: Number.isFinite(Number(st.dimming)) ? Number(st.dimming) : 28,
           animate: isCanvasAllowed(st),
           blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
         }, [off]);
@@ -1792,28 +1848,44 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_TOGGLE_CORE__ = null;
   }
 
-  window.addEventListener('pointermove', (e) => {
-    if (!worker || document.hidden) return;
-    const now = performance.now();
-    if (now - lastPtrTs < 28) return;
-    lastPtrTs = now;
-    const mx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-    const my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-    worker.postMessage({ type: 'ptr', mx, my });
-  }, { passive: true, signal: ac.signal });
-  // J14: Interactive 3D Core Tap Ripple on empty Home backdrop (0 DOM, 0 extra RAM)
+  const jPtrBus = ctx.ptrBus || window.__AGY_PTR_BUS__;
+  if (jPtrBus && typeof jPtrBus.subscribe === 'function') {
+    jPtrBus.subscribe((pt) => {
+      if (!worker || document.hidden) return;
+      const now = pt.ts || performance.now();
+      if (now - lastPtrTs < 24) return;
+      lastPtrTs = now;
+      worker.postMessage({ type: 'ptr', mx: pt.nx, my: pt.ny, u: pt.u, v: pt.v, active: true });
+    }, {
+      signal: ac.signal,
+      onLeave: () => {
+        if (worker) worker.postMessage({ type: 'ptr', mx: 0, my: 0, u: 0.5, v: 0.5, active: false });
+      }
+    });
+  } else {
+    window.addEventListener('pointermove', (e) => {
+      if (!worker || document.hidden) return;
+      const now = performance.now();
+      if (now - lastPtrTs < 24) return;
+      lastPtrTs = now;
+      const u = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
+      const v = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
+      worker.postMessage({ type: 'ptr', mx: (u - 0.5) * 2, my: (v - 0.5) * 2, u, v, active: true });
+    }, { passive: true, signal: ac.signal });
+  }
+  // J14 + Q3: Interactive 3D Core & Backdrop Margin Tap Ripple (0 DOM, 0 extra RAM)
   window.addEventListener('pointerdown', (e) => {
     if (!worker || document.hidden || e.button !== 0) return;
     const st = getState();
     if (!st.jarvisMode || !st.jarvisBackdrop) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
-    if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], #agy-j-arc-ring, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop')) return;
+    if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], [data-side-panel-body="true"], #agy-j-hud-frame, #agy-micro-hud, #agy-j-arc-ring, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop')) return;
     const shell = findActiveShell();
-    if (!shell || shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]')) return;
-    if (!tgt.closest('[data-main-content-body="true"]')) return;
+    if (!shell || !tgt.closest('[data-main-content-body="true"]')) return;
+    const onHome = !shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]');
     worker.postMessage({ type: 'pulse', emerald: false });
-    playFuiSfx('skin');
+    if (onHome) playFuiSfx('skin');
   }, { passive: true, signal: ac.signal });
   window.addEventListener('agy:telemetry', (e) => {
     if (document.hidden || !e || !e.detail) return;
@@ -1856,7 +1928,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const tagEl = document.querySelector(`#${FRAME_ID} .agy-jf-tag`);
     if (tagEl) {
-      tagEl.textContent = `${skin.tag} · ${coreMode === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'} ▾`;
+      tagEl.textContent = `${skin.code} · ${coreMode === 'reactor' ? 'ARC' : 'NEURAL'} ▾`;
     }
     const lbl = document.querySelector(`#${CORE_ID} .agy-j-core-lbl`);
     if (lbl && !doneFlashTimer) {

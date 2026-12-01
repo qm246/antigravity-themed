@@ -117,9 +117,16 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     let cx = 640, cy = 360;
     let isJarvis = false;
     let p1Rgba = 'rgba(245,158,11,', p2Rgba = 'rgba(56,189,248,';
+    let p1Solid = 'rgba(245,158,11,1)', p2Solid = 'rgba(56,189,248,1)';
     let vSec = 2.4;
     let startTs = 0, rafId = 0, running = false;
     let voiceLvl = 0, smoothVoice = 0;
+
+    const N_SEGS_1 = [[0, 1.9, 1], [2.4, 4.4, 0.72], [4.9, 6.0, 0.85]];
+    const N_SEGS_2 = [[0.2, 2.3, 0.9], [3.2, 5.4, 0.82]];
+    const J_SEGS_1 = [[0, 1.85, 1], [2.35, 4.15, 0.72], [4.65, 5.95, 0.9]];
+    const J_SEGS_2 = [[0.15, 2.2, 0.92], [2.8, 4.9, 0.86]];
+    const J_SEGS_3 = [[0, 1.4, 0.9], [1.9, 3.2, 0.9], [3.8, 5.4, 0.9]];
 
     let sprP1 = null, sprP2 = null, sprW = null, haloSpr = null;
     let parts = [];
@@ -208,11 +215,12 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
       }
     }
 
-    function drawRing(rad, tx, tz, sp, segs, rgbaPrefix, lw, alpha, ticks, beads, beadSpr) {
+    function drawRing(rad, tx, tz, sp, segs, solidCol, lw, alpha, ticks, beads, beadSpr) {
       const cX = Math.cos(tx), sX = Math.sin(tx), cZ = Math.cos(tz), sZ = Math.sin(tz);
       const invR = 1 / Math.max(1, rad);
       ctx2d.lineCap = 'round';
       ctx2d.lineWidth = lw;
+      ctx2d.strokeStyle = solidCol;
       for (let si = 0; si < segs.length; si++) {
         const sg = segs[si];
         const a0 = sp + sg[0], a1 = sp + sg[1];
@@ -226,7 +234,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
           const px = cx + (x0 * cZ - y1 * sZ) * p, py = cy + (x0 * sZ + y1 * cZ) * p;
           if (i === 0) ctx2d.moveTo(px, py); else ctx2d.lineTo(px, py);
         }
-        ctx2d.strokeStyle = rgbaPrefix + (alpha * (sg[2] || 1)).toFixed(3) + ')';
+        ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha * (sg[2] || 1)));
         ctx2d.stroke();
       }
       if (ticks > 0) {
@@ -242,10 +250,11 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
           ctx2d.moveTo(cx + (x1 * cZ - y11 * sZ) * p1, cy + (x1 * sZ + y11 * cZ) * p1);
           ctx2d.lineTo(cx + (x2 * cZ - y12 * sZ) * p2, cy + (x2 * sZ + y12 * cZ) * p2);
         }
-        ctx2d.strokeStyle = rgbaPrefix + (alpha * 0.48).toFixed(3) + ')';
+        ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha * 0.48));
         ctx2d.lineWidth = Math.max(0.75, lw * 0.65);
         ctx2d.stroke();
       }
+      ctx2d.globalAlpha = 1;
       if (beads > 0 && beadSpr) {
         for (let b = 0; b < beads; b++) {
           const a = sp * 1.3 + (b / beads) * Math.PI * 2;
@@ -265,6 +274,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
       voiceLvl *= 0.90;
 
       ctx2d.globalCompositeOperation = 'source-over';
+      ctx2d.globalAlpha = 1;
       ctx2d.clearRect(0, 0, W, H);
       ctx2d.globalCompositeOperation = 'lighter';
 
@@ -288,19 +298,21 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         }
         ctx2d.globalAlpha = 1;
 
-        drawRing(132 * (0.86 + 0.14 * ringApp), 0.16, 0.06, t * 0.32, [[0, 1.9, 1], [2.4, 4.4, 0.72], [4.9, 6.0, 0.85]], p1Rgba, 1.4, 0.56 * ringApp, 72, 2, sprP1);
-        drawRing(104 * (0.88 + 0.12 * ringApp), -0.34, 0.24, -t * 0.46, [[0.2, 2.3, 0.9], [3.2, 5.4, 0.82]], p2Rgba, 1.2, 0.46 * ringApp, 36, 2, sprP2);
+        drawRing(132 * (0.86 + 0.14 * ringApp), 0.16, 0.06, t * 0.32, N_SEGS_1, p1Solid, 1.4, 0.56 * ringApp, 72, 2, sprP1);
+        drawRing(104 * (0.88 + 0.12 * ringApp), -0.34, 0.24, -t * 0.46, N_SEGS_2, p2Solid, 1.2, 0.46 * ringApp, 36, 2, sprP2);
 
         const r1 = 152 + Math.sin(t * 1.8) * 5;
         ctx2d.beginPath();
         ctx2d.arc(cx, cy, r1, -Math.PI * 0.5 + t * 0.35, -Math.PI * 0.5 + t * 0.35 + Math.min(1, t / vSec) * Math.PI * 2);
-        ctx2d.strokeStyle = p2Rgba + (0.48 * ringApp).toFixed(3) + ')';
+        ctx2d.strokeStyle = p2Solid;
+        ctx2d.globalAlpha = Math.max(0, Math.min(1, 0.48 * ringApp));
         ctx2d.lineWidth = 1.6;
         ctx2d.stroke();
 
         if (verT > 0 && verT < 1.05) {
           const wf = verT / 1.05;
-          ctx2d.strokeStyle = p2Rgba + ((1 - wf) * 0.65).toFixed(3) + ')';
+          ctx2d.strokeStyle = p2Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, (1 - wf) * 0.65));
           ctx2d.lineWidth = 2.0 * (1 - wf * 0.6);
           ctx2d.beginPath();
           ctx2d.arc(cx, cy, 86 + wf * 145, 0, Math.PI * 2);
@@ -351,18 +363,20 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
               }
             }
           }
-          ctx2d.strokeStyle = p2Rgba + (0.20 * gEase + smoothVoice * 0.18).toFixed(3) + ')';
+          ctx2d.strokeStyle = p2Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, 0.20 * gEase + smoothVoice * 0.18));
           ctx2d.lineWidth = 0.85;
           ctx2d.stroke();
+          ctx2d.globalAlpha = 1;
         }
 
         const rApp = Math.min(1, Math.max(0, (t - 0.34) / 0.92));
         if (rApp > 0.01) {
           const e = 1 - Math.pow(1 - rApp, 3);
           const vBoost = 1 + smoothVoice * 0.08;
-          drawRing(166 * e * vBoost, 0.92 + Math.sin(t * 0.5) * 0.08, 0.28, t * 0.52, [[0, 1.85, 1], [2.35, 4.15, 0.72], [4.65, 5.95, 0.9]], p1Rgba, 1.7, 0.76 * e, 72, 3, sprP1);
-          drawRing(136 * e * vBoost, -0.78 + Math.cos(t * 0.6) * 0.08, -0.42, -t * 0.68, [[0.15, 2.2, 0.92], [2.8, 4.9, 0.86]], p2Rgba, 1.4, 0.72 * e, 48, 2, sprP2);
-          drawRing(106 * e, 0.56, 0.66, t * 0.92, [[0, 1.4, 0.9], [1.9, 3.2, 0.9], [3.8, 5.4, 0.9]], p1Rgba, 1.25, 0.68 * e, 24, 2, sprP1);
+          drawRing(166 * e * vBoost, 0.92 + Math.sin(t * 0.5) * 0.08, 0.28, t * 0.52, J_SEGS_1, p1Solid, 1.7, 0.76 * e, 72, 3, sprP1);
+          drawRing(136 * e * vBoost, -0.78 + Math.cos(t * 0.6) * 0.08, -0.42, -t * 0.68, J_SEGS_2, p2Solid, 1.4, 0.72 * e, 48, 2, sprP2);
+          drawRing(106 * e, 0.56, 0.66, t * 0.92, J_SEGS_3, p1Solid, 1.25, 0.68 * e, 24, 2, sprP1);
 
           // Live J.A.R.V.I.S. Voice-Reactive Radial Waveform Ring!
           const vSegs = 64;
@@ -377,7 +391,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
             if (i === 0) ctx2d.moveTo(vx, vy); else ctx2d.lineTo(vx, vy);
           }
           ctx2d.closePath();
-          ctx2d.strokeStyle = p2Rgba + (0.28 + smoothVoice * 0.66).toFixed(3) + ')';
+          ctx2d.strokeStyle = p2Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, 0.28 + smoothVoice * 0.66));
           ctx2d.lineWidth = 1.3 + smoothVoice * 1.4;
           ctx2d.stroke();
         }
@@ -410,7 +425,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
             ctx2d.moveTo(fX[i], fY[i]);
             ctx2d.lineTo(bX[i], bY[i]);
           }
-          ctx2d.strokeStyle = p2Rgba + (0.40 * lApp).toFixed(3) + ')';
+          ctx2d.strokeStyle = p2Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, 0.40 * lApp));
           ctx2d.lineWidth = 1.6;
           ctx2d.stroke();
 
@@ -419,31 +435,36 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
             if (i === 0) ctx2d.moveTo(fX[i], fY[i]); else ctx2d.lineTo(fX[i], fY[i]);
           }
           ctx2d.closePath();
-          ctx2d.fillStyle = p1Rgba + ((0.16 + smoothVoice * 0.12) * lApp).toFixed(3) + ')';
+          ctx2d.fillStyle = p1Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, (0.16 + smoothVoice * 0.12) * lApp));
           ctx2d.fill();
-          ctx2d.strokeStyle = p1Rgba + ((0.16 + smoothVoice * 0.12) * lApp).toFixed(3) + ')';
+          ctx2d.strokeStyle = p1Solid;
           ctx2d.lineWidth = 9.5;
           ctx2d.stroke();
-          ctx2d.strokeStyle = p1Rgba + ((0.44 + smoothVoice * 0.24) * lApp).toFixed(3) + ')';
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, (0.44 + smoothVoice * 0.24) * lApp));
           ctx2d.lineWidth = 4.6;
           ctx2d.stroke();
-          ctx2d.strokeStyle = 'rgba(255,255,255,' + (0.94 * lApp).toFixed(3) + ')';
+          ctx2d.strokeStyle = '#ffffff';
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, 0.94 * lApp));
           ctx2d.lineWidth = 1.7;
           ctx2d.stroke();
         }
 
         if (verT > 0 && verT < 1.25) {
           const wf = verT / 1.25;
-          ctx2d.strokeStyle = p1Rgba + ((1 - wf) * 0.82).toFixed(3) + ')';
+          ctx2d.strokeStyle = p1Solid;
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, (1 - wf) * 0.82));
           ctx2d.lineWidth = 2.4 * (1 - wf * 0.6);
           ctx2d.beginPath();
           ctx2d.arc(cx, cy, 62 + wf * 205, 0, Math.PI * 2);
           ctx2d.stroke();
-          ctx2d.fillStyle = 'rgba(255,255,255,' + ((1 - wf) * 0.24).toFixed(3) + ')';
+          ctx2d.fillStyle = '#ffffff';
+          ctx2d.globalAlpha = Math.max(0, Math.min(1, (1 - wf) * 0.24));
           ctx2d.fillRect(cx - 240, cy - 1.5, 480, 3);
         }
       }
 
+      ctx2d.globalAlpha = 1;
       rafId = requestAnimationFrame(frame);
     }
 
@@ -456,6 +477,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         isJarvis = Boolean(m.isJarvis);
         p1Rgba = m.p1Rgba || p1Rgba;
         p2Rgba = m.p2Rgba || p2Rgba;
+        p1Solid = p1Rgba + '1)';
+        p2Solid = p2Rgba + '1)';
         vSec = m.vSec || 2.4;
         canvas.width = Math.max(1, Math.floor(W * dpr));
         canvas.height = Math.max(1, Math.floor(H * dpr));
@@ -530,10 +553,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     const hwCpuTxt = (telem && typeof telem.cpuPct === 'number') ? `${Math.round(telem.cpuPct)}% LOAD` : 'M1 PRO 10C';
     const hwDmnTxt = (telem && telem.daemonRamKb) ? `${(telem.daemonRamKb / 1024).toFixed(1)} MB` : 'NATIVE RUST';
 
-    // Stage timing: J.A.R.V.I.S. allows full spoken voice line (~3.2s) to breathe cleanly
-    const stage2Ms = isJarvisBoot ? 1200 : 950;
-    const verifyMs = isJarvisBoot ? 2550 : 1950;
-    const totalMs = isJarvisBoot ? 4500 : 3750;
+    // Q6: Extended Stage Timing — J.A.R.V.I.S. (IJ-2 Pro) ~6.4s w/ dissolve, Obsidian (IN-2) ~5.6s
+    const stage2Ms = isJarvisBoot ? 1550 : 1250;
+    const verifyMs = isJarvisBoot ? 3350 : 2650;
+    const totalMs = isJarvisBoot ? 5650 : 4850;
     const barDur = ((totalMs - 340) / 1000).toFixed(2);
 
     const bootStyle = document.createElement('style');
@@ -555,7 +578,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         user-select: none;
         opacity: 1;
         will-change: opacity, transform;
-        transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1), transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: opacity 0.76s cubic-bezier(0.16, 1, 0.3, 1), transform 0.76s cubic-bezier(0.16, 1, 0.3, 1);
       }
       #agy-boot-overlay.done {
         opacity: 0;
@@ -1599,7 +1622,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
             if (!document.getElementById('agy-boot-overlay')) ctx.releaseOneShotModule('boot');
           }, 1200);
         }
-      }, 540));
+      }, 780));
     }
 
     // ── Stage 1: Deferred Audio Init (+110ms P5) so Frames 0..12 lock cleanly at 120Hz ──
@@ -1611,8 +1634,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         playSpatialWhoosh(240, 1850, 0.72, 0.16, 0);
         playGlassTone(587.33, 0.55, 0.09, 0.16);
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => playJarvisVoiceLine(), 260));
-        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(0, 'IGNITED'), 280));
-        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(1, 'VOICE OK'), 620));
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(0, 'IGNITED'), 320));
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(1, 'VOICE OK'), 780));
       } else {
         // SN-4 Kyoto Koto & Rain Opening Arpeggio (staggered < 0.4ms/pluck)
         playKotoPluck(261.63, 0.80, 0.16, 0);
@@ -1637,7 +1660,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         if (vSubEl) vSubEl.textContent = 'HELMET VISOR LOCK & TELEMETRY CALIBRATION';
         if (stepEl) stepEl.textContent = '[ 02 / 03 ] VISOR & VOICE CALIBRATION';
         markCheck(2, 'METAL OK');
-        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(3, 'SYNCED'), 540));
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(3, 'SYNCED'), 680));
       } else {
         if (vTitleEl) vTitleEl.textContent = `SYNCING WORKSPACE · ${safeOp}`;
         if (vSubEl) vSubEl.textContent = '4K MEDIA CACHE & OBSIDIAN CRAFT';
@@ -1671,6 +1694,11 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
       if (pctEl) pctEl.textContent = '100%';
       triggerScan();
     }, verifyMs));
+
+    // Q6: Pre-warm live backdrop while overlay is still opaque so exit dissolve has 0 stutter
+    window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
+      if (!finished && typeof setBootBgPaused === 'function') setBootBgPaused(false);
+    }, Math.max(verifyMs + 200, totalMs - 280)));
 
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       finishBoot(false);

@@ -2190,9 +2190,9 @@ html[data-agy-craft="1"] .agy-shell [data-testid="input-cancel-button"]:hover {
   color: #fecaca !important;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="overview-panel-host"] {
-  background: rgba(7, 10, 17, 0.86) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.04);
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="conversation-navigator-turn"] {
   border-radius: 7px;

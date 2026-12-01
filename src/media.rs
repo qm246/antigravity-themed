@@ -3002,6 +3002,17 @@ fn etag_matches(if_none_match: &str, etag: &str) -> bool {
         .any(|part| !part.trim().is_empty() && norm(part) == norm_target)
 }
 
+fn engine_cache_control(query: &str) -> &'static str {
+    let has_v = query
+        .split('&')
+        .any(|kv| kv.strip_prefix("v=").is_some_and(|v| !v.is_empty()));
+    if has_v {
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=86400"
+    }
+}
+
 fn serve_engine_cached(
     stream: &mut TcpStream,
     paths: &AppPaths,
@@ -3012,6 +3023,7 @@ fn serve_engine_cached(
     accept_gzip: bool,
     head_only: bool,
     cors: &str,
+    cache_control: &str,
 ) -> Result<()> {
     let from_dist = file_path.starts_with(&paths.dist_dir)
         || fs::canonicalize(&paths.dist_dir)
@@ -3133,7 +3145,7 @@ fn serve_engine_cached(
     if let Some(inm) = if_none_match {
         if etag_matches(inm, &etag) {
             let hdr = format!(
-                "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nVary: Accept-Encoding\r\nCache-Control: public, max-age=86400\r\nContent-Length: 0\r\n\r\n"
+                "HTTP/1.1 304 Not Modified\r\n{cors}ETag: {etag}\r\nVary: Accept-Encoding\r\nCache-Control: {cache_control}\r\nContent-Length: 0\r\n\r\n"
             );
             stream.write_all(hdr.as_bytes())?;
             return Ok(());
@@ -3148,7 +3160,7 @@ fn serve_engine_cached(
     let size = body.len();
     let enc_hdr = if use_gz { "Content-Encoding: gzip\r\n" } else { "" };
     let hdr = format!(
-        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\n{enc_hdr}Vary: Accept-Encoding\r\nETag: {etag}\r\nCache-Control: public, max-age=86400\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
+        "HTTP/1.1 200 OK\r\n{cors}Accept-Ranges: bytes\r\n{enc_hdr}Vary: Accept-Encoding\r\nETag: {etag}\r\nCache-Control: {cache_control}\r\nContent-Length: {size}\r\nContent-Type: {mime}\r\n\r\n"
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
@@ -4058,6 +4070,7 @@ fn handle_connection(
                                 accept_gzip,
                                 head_only,
                                 &cors,
+                                engine_cache_control(query),
                             )?;
                         } else {
                             serve_file(
@@ -4789,6 +4802,73 @@ mod tests {
         assert!(dist_cache_total_bytes(&g.entries) <= DIST_CACHE_MAX_BYTES + huge.len());
         assert!(g.entries.len() < 5, "expected at least one cold asset evicted, remaining={}", g.entries.len());
         drop(g);
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn test_engine_cache_control_helper() {
+        assert_eq!(
+            engine_cache_control("v=abc123"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            engine_cache_control("foo=1&v=9f2"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(engine_cache_control(""), "public, max-age=86400");
+        assert_eq!(engine_cache_control("v="), "public, max-age=86400");
+        assert_eq!(engine_cache_control("foo=bar"), "public, max-age=86400");
+    }
+
+    #[test]
+    fn engine_versioned_query_uses_immutable_cache_control() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_imm_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        fs::create_dir_all(&paths.dist_dir).unwrap();
+        fs::write(paths.dist_dir.join("base.css"), b"body{color:#fff}").unwrap();
+
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), md5_cache, 0).unwrap();
+        let port = srv.port();
+
+        let (st1, hdr1, _) = http_raw(
+            port,
+            format!("GET /engine/base.css?v=test123 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st1, 200);
+        assert!(
+            hdr1.contains("Cache-Control: public, max-age=31536000, immutable"),
+            "unexpected headers for versioned asset: {hdr1}"
+        );
+        let etag = hdr1
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("base.css ETag")
+            .trim()
+            .to_string();
+
+        let (st304, hdr304, _) = http_raw(
+            port,
+            format!("GET /engine/base.css?v=test123 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st304, 304);
+        assert!(hdr304.contains("Cache-Control: public, max-age=31536000, immutable"));
+
+        let (st2, hdr2, _) = http_raw(
+            port,
+            format!("GET /engine/base.css HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st2, 200);
+        assert!(
+            hdr2.contains("Cache-Control: public, max-age=86400\r\n"),
+            "unexpected headers for unversioned asset: {hdr2}"
+        );
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

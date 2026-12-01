@@ -117,32 +117,32 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     {
       id: 'frosted_obsidian',
       label: '✧ Frosted Obsidian',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', vignette: 24, aiCardOpacity: 46, glowIntensity: 18, videoSpeed: 0.75, dimming: 40, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 18, videoSpeed: 0.75, dimming: 28, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'storm_night',
       label: '🌌 Storm Night Sky',
-      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', vignette: 26, aiCardOpacity: 48, glowIntensity: 24, videoSpeed: 0.85, dimming: 40, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 24, videoSpeed: 0.85, dimming: 28, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'dark_video_pro',
       label: '⚡ Mist Pines Pro',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', vignette: 22, aiCardOpacity: 46, glowIntensity: 20, videoSpeed: 0.75, dimming: 38, uiRadius: 11, zebraTables: true }
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', vignette: 14, aiCardOpacity: 34, glowIntensity: 20, videoSpeed: 0.75, dimming: 26, uiRadius: 11, zebraTables: true }
     },
     {
       id: 'amber_study',
       label: '🕯 Amber Study Night',
-      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', vignette: 28, aiCardOpacity: 50, glowIntensity: 16, videoSpeed: 0.75, dimming: 44, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', vignette: 18, aiCardOpacity: 38, glowIntensity: 16, videoSpeed: 0.75, dimming: 32, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'crimson_redteam',
       label: '🔴 Crimson Red Team',
-      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Crimson Noir', inputStyle: 'accent_bar', vignette: 30, aiCardOpacity: 52, glowIntensity: 28, videoSpeed: 0.75, dimming: 46, uiRadius: 9, zebraTables: true }
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Crimson Noir', inputStyle: 'accent_bar', vignette: 20, aiCardOpacity: 40, glowIntensity: 28, videoSpeed: 0.75, dimming: 34, uiRadius: 9, zebraTables: true }
     },
     {
       id: 'oled_code_night',
       label: '🖤 OLED Code Night',
-      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', vignette: 36, aiCardOpacity: 58, glowIntensity: 0, videoSpeed: 0.5, dimming: 54, uiRadius: 7, codeFont: 'sf_mono', zebraTables: true }
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', vignette: 24, aiCardOpacity: 46, glowIntensity: 0, videoSpeed: 0.5, dimming: 44, uiRadius: 7, codeFont: 'sf_mono', zebraTables: true }
     }
   ];
 
@@ -885,7 +885,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div class="agy-st-slider-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
                 <span style="display: flex; justify-content: space-between;"><span>Dim nền</span><strong id="agy-dim-val" style="color: #f8fafc;">${st.dimming}%</strong></span>
-                <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 100%;" />
+                <input id="agy-dim-slider" type="range" min="0" max="92" value="${st.dimming}" style="width: 100%;" />
               </label>
               <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
                 <span style="display: flex; justify-content: space-between;"><span>Vignette 4 góc</span><strong id="agy-vig-val" style="color: #f8fafc;">${st.vignette}%</strong></span>
@@ -893,7 +893,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </label>
               <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
                 <span style="display: flex; justify-content: space-between;"><span>Độ đậm AI Card</span><strong id="agy-aiop-val" style="color: #f8fafc;">${st.aiCardOpacity}%</strong></span>
-                <input id="agy-aiop-slider" type="range" min="18" max="90" value="${st.aiCardOpacity}" style="width: 100%;" />
+                <input id="agy-aiop-slider" type="range" min="14" max="90" value="${st.aiCardOpacity}" style="width: 100%;" />
               </label>
               <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #94a3b8;">
                 <span style="display: flex; justify-content: space-between;"><span>Cường độ Glow</span><strong id="agy-glow-val" style="color: #f8fafc;">${st.glowIntensity}%</strong></span>
@@ -1814,9 +1814,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     // N15: 3 Adaptive Glass Intensity Presets (Crystal Clear / Balanced Obsidian / Deep Ink)
     const GLASS_PRESETS = {
-      crystal: { label: '💎 Crystal Clear', cfg: { dimming: 30, aiCardOpacity: 32, vignette: 12, glowIntensity: 85 } },
-      balanced: { label: '◈ Balanced Obsidian', cfg: { dimming: 44, aiCardOpacity: 48, vignette: 24, glowIntensity: 65 } },
-      deep: { label: '🖤 Deep Ink', cfg: { dimming: 64, aiCardOpacity: 72, vignette: 38, glowIntensity: 45 } }
+      crystal: { label: '💎 Crystal Clear', cfg: { dimming: 18, aiCardOpacity: 24, vignette: 8, glowIntensity: 85 } },
+      balanced: { label: '◈ Balanced Obsidian', cfg: { dimming: 28, aiCardOpacity: 36, vignette: 16, glowIntensity: 65 } },
+      deep: { label: '🖤 Deep Ink', cfg: { dimming: 56, aiCardOpacity: 64, vignette: 32, glowIntensity: 45 } }
     };
     container.querySelectorAll('.agy-glass-preset-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2666,7 +2666,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         themeName: DEFAULT_THEME_KEY,
         bubbleName: DEFAULT_THEME_KEY,
         inputStyle: 'sync',
-        dimming: 46,
+        dimming: 28,
         wpEnabled: true,
         wpMode: defMode,
         customWp: '',
@@ -2683,9 +2683,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         uiPalette: 'auto',
         adaptiveHex: '',
         customAccentHex: '',
-        aiCardOpacity: 48,
+        aiCardOpacity: 36,
         glowIntensity: 100,
-        vignette: 0,
+        vignette: 16,
         videoSpeed: 1.0,
         videoPaused: false,
         focusMode: false,
