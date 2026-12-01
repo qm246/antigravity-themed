@@ -1078,6 +1078,27 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__(); }
       },
       {
+        icon: '💎',
+        title: 'Độ trong suốt kính: Crystal Clear (Sáng trong khoe Video 4K)',
+        meta: 'Dim 44%',
+        kw: 'glass preset crystal clear trong suot video 4k normal mode',
+        run: () => { applyTheme({ dimming: 44, aiCardOpacity: 64, vignette: 18, glowIntensity: 100 }); showQuickToast('💎 Kính: Crystal Clear'); }
+      },
+      {
+        icon: '◈',
+        title: 'Độ trong suốt kính: Balanced Obsidian (Cân bằng chuẩn)',
+        meta: 'Dim 66%',
+        kw: 'glass preset balanced obsidian can bang normal mode',
+        run: () => { applyTheme({ dimming: 66, aiCardOpacity: 76, vignette: 30, glowIntensity: 85 }); showQuickToast('◈ Kính: Balanced Obsidian'); }
+      },
+      {
+        icon: '🖤',
+        title: 'Độ trong suốt kính: Deep Ink (Tối sâu tập trung đọc code)',
+        meta: 'Dim 82%',
+        kw: 'glass preset deep ink toi sau tap trung code normal mode',
+        run: () => { applyTheme({ dimming: 82, aiCardOpacity: 90, vignette: 46, glowIntensity: 55 }); showQuickToast('🖤 Kính: Deep Ink'); }
+      },
+      {
         icon: '🎞',
         title: 'Mở thanh Filmstrip Scene Bar (Chọn nhanh hình nền / Video 4K)',
         meta: '⌃⌥W',

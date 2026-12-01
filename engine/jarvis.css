@@ -416,6 +416,9 @@ html[data-agy-jarvis="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-
   stroke: #34d399 !important;
   stroke-dashoffset: 8 !important;
 }
+html[data-agy-ram-warn="1"] #agy-jarvis-sb-telem .agy-jst-g-p1 .agy-jst-arc {
+  stroke: #f59e0b !important;
+}
 #agy-jarvis-sb-telem .agy-jst-val {
   position: absolute;
   top: 15px;

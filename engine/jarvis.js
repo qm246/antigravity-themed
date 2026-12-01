@@ -86,7 +86,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let lastGlErr = '';
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
-    let coreMode = 'sphere', energyMode = 'normal';
+    let coreMode = 'sphere', energyMode = 'normal', chroma = 1.08;
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
@@ -544,7 +544,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const dimFactor = Math.max(0.50, Math.min(1.06, 1.18 - (dimming / 100) * 0.50));
       const clockFrameBoost = sClockRad > 24 ? 0.94 : 1.0;
       const eVisMul = energyMode === 'calm' ? 0.78 : (energyMode === 'overdrive' ? 1.24 : 1.04);
-      const visMul = (hasMsgs ? 0.78 : 1.04) * dimFactor * (1 - smoothCalm * 0.14) * clockFrameBoost * eVisMul;
+      const chromaMul = Math.max(0.68, Math.min(1.42, chroma || 1.08));
+      const visMul = (hasMsgs ? 0.78 : 1.04) * dimFactor * (1 - smoothCalm * 0.14) * clockFrameBoost * eVisMul * chromaMul;
       const cx = (W * scxFrac + smx * 14) * dpr;
       const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
@@ -738,6 +739,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (Number.isFinite(m.chroma)) chroma = m.chroma;
         if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
@@ -799,6 +801,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         const prevEnergy = energyMode;
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (Number.isFinite(m.chroma)) chroma = m.chroma;
         if (m.energyMode) energyMode = m.energyMode;
         if (canvas && !hibernated && prevEnergy !== energyMode && W > 0 && H > 0) {
           const targetDpr = energyMode === 'calm' ? 1.0 : baseDpr;
@@ -1065,6 +1068,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       skin: getSkin(st),
       coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
       energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
+      chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100)),
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
       cxFrac,
@@ -1208,6 +1212,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           skin: getSkin(st),
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
+          chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100)),
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
           dimming: Number(st.dimming) || 69,
@@ -1695,8 +1700,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const skin = getSkin(st);
     const coreMode = st.jarvisCore === 'reactor' ? 'reactor' : 'sphere';
     const energyMode = (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal';
+    const chroma = Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100));
     if (worker) {
-      worker.postMessage({ type: 'state', skin, coreMode, energyMode });
+      worker.postMessage({ type: 'state', skin, coreMode, energyMode, chroma });
     }
     const tagEl = document.querySelector(`#${FRAME_ID} .agy-jf-tag`);
     if (tagEl) {

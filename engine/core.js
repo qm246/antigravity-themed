@@ -94,11 +94,11 @@
   }
 
   const SK = (k) => `agy_${k}_v3`;
-  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,composerPet:composer_pet:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1,jarvisVoiceCues:jarvis_voice_cues:1'.split(',').map((s) => {
+  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,composerPet:composer_pet:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1,jarvisVoiceCues:jarvis_voice_cues:1,autoRamGuard:auto_ram_guard:1'.split(',').map((s) => {
     const [f, k, d] = s.split(':');
     return [f, k, d === '1'];
   });
-  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80,optMaxDim:opt_max_dim:3840:1920:3840'.split(',').map((s) => {
+  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80,optMaxDim:opt_max_dim:3840:1920:3840,jarvisChroma:jarvis_chroma:108:70:140'.split(',').map((s) => {
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
@@ -356,6 +356,7 @@
           if (!d || !d.ok) return;
           window.__AGY_LAST_TELEM__ = d;
           applyPowerSnapshot(d, true);
+          checkAutoRamPressure(d);
           window.dispatchEvent(new CustomEvent('agy:telemetry', { detail: d }));
         } catch (err) {}
       });
@@ -368,6 +369,43 @@
         } catch (err) {}
       });
     } catch (err) {}
+  }
+
+  // P20: Auto-RAM Pressure Watchdog driven purely by existing SSE telemetry (0 extra timers)
+  function checkAutoRamPressure(d) {
+    if (!d) return;
+    const tot = Number(d.memTotalMb || 0);
+    const used = Number(d.memUsedMb || 0);
+    const agyMb = Number(d.agyRamMb || 0);
+    const pct = tot > 0 ? (used / tot) * 100 : 0;
+    const high = pct >= 82 || agyMb >= 2400;
+    if (document.documentElement) {
+      if (high) document.documentElement.dataset.agyRamWarn = '1';
+      else delete document.documentElement.dataset.agyRamWarn;
+    }
+    const st = getState();
+    if (!st.autoRamGuard || !high) {
+      window.__AGY_RAM_HIGH_STREAK__ = 0;
+      return;
+    }
+    const streak = (window.__AGY_RAM_HIGH_STREAK__ || 0) + 1;
+    window.__AGY_RAM_HIGH_STREAK__ = streak;
+    const now = Date.now();
+    if (streak >= 2 && (now - (window.__AGY_RAM_GUARD_LAST__ || 0)) >= 300000 && !document.hidden) {
+      window.__AGY_RAM_GUARD_LAST__ = now;
+      window.__AGY_RAM_HIGH_STREAK__ = 0;
+      if (st.jarvisMode && st.jarvisEnergy !== 'calm') {
+        applyTheme({ jarvisEnergy: 'calm' }, { skipSave: true });
+      }
+      purgeAllRam({ silent: true }).then((res) => {
+        if (typeof showQuickToast === 'function') {
+          const hf = res && res.daemon ? Number(res.daemon.heapFreedMb || 0) : 0;
+          showQuickToast(hf >= 0.1
+            ? `🛡 Auto-RAM Guard (${Math.round(pct)}%): đã giải phóng -${hf.toFixed(1)} MB V8 Heap`
+            : `🛡 Auto-RAM Guard (${Math.round(pct)}%): đã tối ưu bộ nhớ & hạ lõi về Calm`);
+        }
+      });
+    }
   }
 
   function isVideoWindowBlocked(st) {
@@ -1745,11 +1783,11 @@
         persistThemeConfig(st, Boolean(opts.debounceSave));
       }
 
-      // P10: Zero-recalc fast path when switching J.A.R.V.I.S. palette / core / energy while already in J.A.R.V.I.S. mode!
+      // P10: Zero-recalc fast path when switching J.A.R.V.I.S. palette / core / energy / chroma while already in J.A.R.V.I.S. mode!
       const ovKeys = Object.keys(overrides);
       const fastJarvisOnly = Boolean(
         !jarvisChanged && st.jarvisMode && ovKeys.length > 0 &&
-        ovKeys.every((k) => k === 'jarvisStyle' || k === 'jarvisCore' || k === 'jarvisEnergy') &&
+        ovKeys.every((k) => k === 'jarvisStyle' || k === 'jarvisCore' || k === 'jarvisEnergy' || k === 'jarvisChroma') &&
         typeof window.__AGY_JARVIS_FAST_UPDATE__ === 'function'
       );
       if (fastJarvisOnly) {

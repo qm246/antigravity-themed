@@ -1254,7 +1254,54 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (bar) bar.remove();
       bar = document.createElement('div');
       bar.id = PROG_ID;
+      bar.title = 'Kéo hoặc bấm để nhảy nhanh vị trí cuộc hội thoại';
       bar.innerHTML = '<i></i>';
+      // N16: Interactive Reading Progress Scrubber with live Turn tooltip
+      const getSc = () => {
+        const c = window.__AGY_CRAFT_SCROLLER__;
+        return (c && c.isConnected) ? c : findPrimaryChatScroller(findActiveShell());
+      };
+      const showTip = (clientX, frac) => {
+        let tip = document.getElementById('agy-rp-tip');
+        if (!tip) {
+          tip = document.createElement('div');
+          tip.id = 'agy-rp-tip';
+          document.body.appendChild(tip);
+        }
+        const turns = mainBody.querySelectorAll('[data-testid="agent-response"]').length;
+        const estTurn = turns > 0 ? Math.max(1, Math.min(turns, Math.round(frac * (turns - 1)) + 1)) : 0;
+        tip.textContent = turns > 1 ? `Turn ${estTurn}/${turns} · ${Math.round(frac * 100)}%` : `${Math.round(frac * 100)}%`;
+        const br = bar.getBoundingClientRect();
+        tip.style.top = `${Math.round(br.bottom + 6)}px`;
+        tip.style.left = `${Math.max(18, Math.min(window.innerWidth - 110, Math.round(clientX)))}px`;
+      };
+      const hideTip = () => { const t = document.getElementById('agy-rp-tip'); if (t) t.remove(); };
+      const scrubTo = (clientX, smooth) => {
+        const sc = getSc();
+        if (!sc) return;
+        const br = bar.getBoundingClientRect();
+        if (br.width < 20) return;
+        const frac = Math.max(0, Math.min(1, (clientX - br.left) / br.width));
+        const maxS = Math.max(0, sc.scrollHeight - sc.clientHeight);
+        if (maxS > 0) sc.scrollTo({ top: Math.round(frac * maxS), behavior: smooth ? 'smooth' : 'auto' });
+        showTip(clientX, frac);
+      };
+      let dragging = false;
+      bar.addEventListener('pointermove', (e) => {
+        const br = bar.getBoundingClientRect();
+        if (br.width < 20) return;
+        const frac = Math.max(0, Math.min(1, (e.clientX - br.left) / br.width));
+        if (dragging) scrubTo(e.clientX, false);
+        else showTip(e.clientX, frac);
+      });
+      bar.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        dragging = true;
+        try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+        scrubTo(e.clientX, true);
+      });
+      bar.addEventListener('pointerup', () => { dragging = false; });
+      bar.addEventListener('pointerleave', () => { if (!dragging) hideTip(); });
       mainBody.insertBefore(bar, mainBody.firstChild);
     }
     let aurora = document.getElementById(AURORA_ID);
@@ -3049,6 +3096,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!shell || shell.dataset.agyDelegated === '1') return;
     shell.dataset.agyDelegated = '1';
     if (!window.__AGY_READER_AC__) window.__AGY_READER_AC__ = new AbortController();
+    window.addEventListener('agy:telemetry', (ev) => {
+      if (!document.hidden && ev && ev.detail) updateNormalSidebarTelemetryDom(ev.detail);
+    }, { signal: window.__AGY_READER_AC__.signal });
     shell.addEventListener('click', (e) => {
       const btn = e.target && e.target.closest ? e.target.closest('[data-agy-act]') : null;
       if (!btn || !shell.contains(btn)) return;
@@ -3233,6 +3283,94 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (tb && !tb.contains(e.target)) removeSelToolbar();
     }, { capture: true, passive: true, signal: ac.signal });
     window.addEventListener('scroll', removeSelToolbar, { capture: true, passive: true, signal: ac.signal });
+  }
+
+  // J16: Dual-Mode Obsidian Minimal Sidebar Telemetry Dock (Normal Mode only — 0 extra timers, 1-click RAM Purge!)
+  const NORM_TELEM_ID = 'agy-normal-sb-telem';
+  function updateNormalSidebarTelemetryDom(dataOverride) {
+    const el = document.getElementById(NORM_TELEM_ID);
+    if (!el) return;
+    const d = dataOverride || window.__AGY_LAST_TELEM__;
+    const CIRC = 81.68;
+    const setArc = (key, pct, txt) => {
+      const arc = el.querySelector(`[data-ng-arc="${key}"]`);
+      const val = el.querySelector(`[data-ng-val="${key}"]`);
+      const p = Math.max(0.05, Math.min(1, Number(pct) || 0.05));
+      if (arc) arc.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(2);
+      if (val && txt != null) val.textContent = txt;
+    };
+    if (d && d.memTotalMb) {
+      const usedGb = Number(d.memUsedMb || 0) / 1024;
+      const totGb = Math.max(1, Number(d.memTotalMb || 32768) / 1024);
+      const ramPct = Math.max(0.05, Math.min(1, usedGb / totGb));
+      setArc('mem', ramPct, `${Math.round(ramPct * 100)}%`);
+      const ramSub = el.querySelector('[data-nt="ram"]');
+      if (ramSub) ramSub.textContent = `${usedGb.toFixed(1)}/${totGb.toFixed(0)}G`;
+    }
+    const bi = window.__AGY_BATTERY_INFO__;
+    const pwrPct = (bi && bi.supported && Number.isFinite(bi.level)) ? Math.max(0.05, Math.min(1, bi.level / 100)) : 1.0;
+    const pwrTxt = (bi && bi.supported && Number.isFinite(bi.level)) ? `${bi.charging ? '⚡' : ''}${bi.level}%` : 'AC';
+    setArc('pwr', pwrPct, pwrTxt);
+    const st = getState();
+    const mTxt = st.zenMode ? 'ZEN' : (st.wpMode === 'video' ? '4K' : 'IMG');
+    setArc('mode', st.zenMode ? 0.45 : (st.wpMode === 'video' ? 0.85 : 0.65), mTxt);
+  }
+  function syncNormalSidebarTelemetry(shell, st) {
+    const existing = document.getElementById(NORM_TELEM_ID);
+    const show = Boolean(shell && st && !st.jarvisMode && !st.focusMode && st.microHud !== false);
+    if (!show) {
+      if (existing) existing.remove();
+      return;
+    }
+    const sb = shell.querySelector('.bg-sidebar');
+    if (!sb) return;
+    let el = existing;
+    if (!el || el.parentElement !== sb) {
+      if (el) el.remove();
+      el = document.createElement('div');
+      el.id = NORM_TELEM_ID;
+      el.title = 'Bấm MEM để giải phóng RAM · Bấm PWR mở Quick Palette · Bấm MODE bật J.A.R.V.I.S.';
+      const mkG = (k, cls, lbl, initV, tip) => `
+        <div class="agy-nst-g ${cls}" data-ng="${k}" title="${tip}">
+          <svg class="agy-nst-svg" viewBox="0 0 34 34" aria-hidden="true">
+            <circle class="agy-nst-trk" cx="17" cy="17" r="13"></circle>
+            <circle class="agy-nst-arc" data-ng-arc="${k}" cx="17" cy="17" r="13" stroke-dasharray="81.68" stroke-dashoffset="42"></circle>
+          </svg>
+          <span class="agy-nst-val" data-ng-val="${k}">${initV}</span>
+          <span class="agy-nst-lbl">${lbl}</span>
+        </div>`;
+      el.innerHTML = `
+        <div class="agy-nst-row"><span class="agy-nst-title">OBSIDIAN</span><span data-nt="ram">--/32G</span><span>NORMAL</span></div>
+        <div class="agy-nst-gauges">
+          ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Bấm để giải phóng RAM ngay (V8 GC + Daemon Cache)')}
+          ${mkG('pwr', 'agy-nst-p2', 'PWR', 'AC', 'Bấm mở Quick Palette (⌃⌥K)')}
+          ${mkG('mode', 'agy-nst-p3', 'MODE', '4K', 'Bấm chuyển sang J.A.R.V.I.S. Mode (⌃⌥J)')}
+        </div>
+      `;
+      el.addEventListener('click', (e) => {
+        const g = e.target && e.target.closest ? e.target.closest('[data-ng]') : null;
+        if (!g) return;
+        e.stopPropagation();
+        const k = g.dataset.ng;
+        if (k === 'mem' && typeof window.__AGY_PURGE_RAM__ === 'function') {
+          g.classList.add('agy-nst-purging');
+          const vEl = g.querySelector('[data-ng-val="mem"]');
+          if (vEl) vEl.textContent = 'GC..';
+          window.__AGY_PURGE_RAM__().finally(() => {
+            setTimeout(() => {
+              if (g.isConnected) g.classList.remove('agy-nst-purging');
+              updateNormalSidebarTelemetryDom();
+            }, 520);
+          });
+        } else if (k === 'mode') {
+          applyTheme({ jarvisMode: true }, { crossfade: true });
+        } else if (window.__AGY_INTERNAL__ && typeof window.__AGY_INTERNAL__.openQuickPalette === 'function') {
+          window.__AGY_INTERNAL__.openQuickPalette();
+        }
+      });
+      sb.appendChild(el);
+    }
+    updateNormalSidebarTelemetryDom();
   }
 
   // N10: Home Ambient Quick Pill (Normal Mode empty Home only — 1-click Scene / AMB-5 / Focus 25m)
@@ -3515,6 +3653,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const { accent } = getActiveAccent();
     ensureStyles(accent, craftOn);
     syncMicroHud(shell, Boolean(st.microHud));
+    syncNormalSidebarTelemetry(shell, st);
     syncComposerPet(shell, st.composerPet !== false);
     syncPromptPill(shell, Boolean(craftOn && !st.focusMode));
     if (!st.codeTools && !st.convMap && !st.autoCalm && !craftOn && !st.ambientClock) {
@@ -3564,6 +3703,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           } else if (card.dataset.agyOldTurn) {
             delete card.dataset.agyOldTurn;
           }
+          // P21: Virtualized offscreen trim for deep-old turns (>12 from bottom) + lazy async offscreen media
+          if (!isRunningNow && ri < resCards.length - 12) {
+            if (card.dataset.agyDeepOld !== '1') {
+              card.dataset.agyDeepOld = '1';
+              card.querySelectorAll('img').forEach((im) => {
+                if (im.loading !== 'lazy') im.loading = 'lazy';
+                if (im.decoding !== 'async') im.decoding = 'async';
+              });
+            }
+          } else if (card.dataset.agyDeepOld) {
+            delete card.dataset.agyDeepOld;
+          }
           // J13: Tactical Response Telemetry Header + 1-click Fold on J.A.R.V.I.S. AI responses (0 per-card listeners via P19)
           if (st.jarvisMode && (!isRunningNow || ri < resCards.length - 1)) {
             let rh = card.querySelector(':scope > .agy-j-resp-hdr');
@@ -3604,6 +3755,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     removeComposerPet();
     syncPromptPill(null, false);
     syncHomeQuickPill(null, false, null);
+    syncNormalSidebarTelemetry(null, null);
+    const rpTip = document.getElementById('agy-rp-tip');
+    if (rpTip) rpTip.remove();
     removeSelToolbar();
     if (window.__AGY_SEL_AC__) { try { window.__AGY_SEL_AC__.abort(); } catch (e) {} window.__AGY_SEL_AC__ = null; }
     document.querySelectorAll('[data-agy-delegated]').forEach((el) => delete el.dataset.agyDelegated);

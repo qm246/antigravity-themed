@@ -691,6 +691,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               }).join('')}
             </div>
 
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
+              <span style="font-size: 11.5px; font-weight: 600; color: #e4e4e7;">Độ trong suốt kính nhanh (N15):</span>
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="agy-glass-preset-btn" data-gpreset="crystal" style="padding: 4px 10px; border-radius: 999px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.34); color: #e0f2fe; font-size: 11px; cursor: pointer;">💎 Crystal Clear</button>
+                <button type="button" class="agy-glass-preset-btn" data-gpreset="balanced" style="padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.20); color: #f8fafc; font-size: 11px; cursor: pointer;">◈ Balanced Obsidian</button>
+                <button type="button" class="agy-glass-preset-btn" data-gpreset="deep" style="padding: 4px 10px; border-radius: 999px; background: rgba(15,23,42,0.72); border: 1px solid rgba(148,163,184,0.28); color: #cbd5e1; font-size: 11px; cursor: pointer;">🖤 Deep Ink</button>
+              </div>
+            </div>
+
             <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                 <span style="font-size: 12px; font-weight: 600; color: #e4e4e7;">Combo phối sẵn &amp; Preset cá nhân</span>
@@ -903,6 +912,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="normal" ${(st.jarvisEnergy !== 'calm' && st.jarvisEnergy !== 'overdrive') ? 'selected' : ''}>◈ Normal</option>
                   <option value="overdrive" ${st.jarvisEnergy === 'overdrive' ? 'selected' : ''}>⚡ Overdrive</option>
                 </select>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1;" title="Độ rực & ánh sáng 3D WebGL2 J.A.R.V.I.S. (70%–140%, 0-recalc)">
+                  Rực
+                  <input id="agy-jarvis-chroma-slider" type="range" min="70" max="140" step="2" value="${st.jarvisChroma || 108}" style="width: 66px;" />
+                  <strong id="agy-jarvis-chroma-val" style="min-width: 30px; color: #f8fafc;">${st.jarvisChroma || 108}%</strong>
+                </label>
               </div>
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;">
@@ -991,6 +1005,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <label class="agy-st-tile">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tạm dừng &amp; Ngủ đông khi ẩn</div><div style="font-size: 10.5px; color: #94a3b8;">Dừng sau 1.5s · Giải phóng Decoder GPU sau 90s ẩn</div></div>
                 <input id="agy-pause-blur-toggle" type="checkbox" ${st.pauseOnBlur ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Tự giải phóng V8 Heap & hạ lõi về Calm 1.0x DPR khi tổng RAM > 82% trong 30s">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Auto-RAM Guard (&gt;82%)</div><div style="font-size: 10.5px; color: #94a3b8;">Tự chạy RAM Purge &amp; cảnh báo hổ phách khi thiếu RAM</div></div>
+                <input id="agy-auto-ram-toggle" type="checkbox" ${st.autoRamGuard !== false ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự nén Video &gt;15MB</div><div style="font-size: 10.5px; color: #94a3b8;">Apple VideoToolbox HEVC (giữ chuẩn 4K / 2K chọn bên dưới)</div></div>
@@ -1670,6 +1688,23 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    // N15: 3 Adaptive Glass Intensity Presets (Crystal Clear / Balanced Obsidian / Deep Ink)
+    const GLASS_PRESETS = {
+      crystal: { label: '💎 Crystal Clear', cfg: { dimming: 44, aiCardOpacity: 64, vignette: 18, glowIntensity: 100 } },
+      balanced: { label: '◈ Balanced Obsidian', cfg: { dimming: 66, aiCardOpacity: 76, vignette: 30, glowIntensity: 85 } },
+      deep: { label: '🖤 Deep Ink', cfg: { dimming: 82, aiCardOpacity: 90, vignette: 46, glowIntensity: 55 } }
+    };
+    container.querySelectorAll('.agy-glass-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const gp = GLASS_PRESETS[btn.dataset.gpreset];
+        if (!gp) return;
+        applyTheme(gp.cfg);
+        refreshLivePreview(gp.cfg);
+        if (showQuickToast) showQuickToast(`Độ trong suốt kính: ${gp.label}`);
+        renderThemePanels(container);
+      });
+    });
+
     const jarvisEnergySel = container.querySelector('#agy-jarvis-energy-select');
     if (jarvisEnergySel) {
       jarvisEnergySel.addEventListener('change', (e) => {
@@ -1679,6 +1714,24 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           const m = { calm: '🌙 JW-4C Energy: Calm (Dịu nhẹ)', normal: '◈ JW-4C Energy: Normal', overdrive: '⚡ JW-4C Energy: Overdrive' };
           showQuickToast(m[em]);
         }
+      });
+    }
+
+    const jarvisChromaSl = container.querySelector('#agy-jarvis-chroma-slider');
+    const jarvisChromaVal = container.querySelector('#agy-jarvis-chroma-val');
+    if (jarvisChromaSl) {
+      jarvisChromaSl.addEventListener('input', (e) => {
+        const v = Math.max(70, Math.min(140, parseInt(e.target.value, 10) || 108));
+        if (jarvisChromaVal) jarvisChromaVal.textContent = `${v}%`;
+        applyTheme(getState().jarvisMode ? { jarvisChroma: v } : { jarvisMode: true, jarvisChroma: v }, { debounceSave: true });
+      });
+    }
+
+    const autoRamToggle = container.querySelector('#agy-auto-ram-toggle');
+    if (autoRamToggle) {
+      autoRamToggle.addEventListener('change', (e) => {
+        applyTheme({ autoRamGuard: e.target.checked });
+        if (showQuickToast) showQuickToast(e.target.checked ? '🛡 Đã bật Auto-RAM Guard (>82%)' : 'Tắt Auto-RAM Guard');
       });
     }
 
@@ -2496,7 +2549,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
-    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'jarvisChroma', 'autoRamGuard', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
     const applyImportedJson = (rawText) => {
       const parsed = JSON.parse(String(rawText || '').trim());
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
