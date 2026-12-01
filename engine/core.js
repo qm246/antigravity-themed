@@ -60,7 +60,7 @@
   }
 
   const SK = (k) => `agy_${k}_v3`;
-  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1'.split(',').map((s) => {
+  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,composerPet:composer_pet:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1'.split(',').map((s) => {
     const [f, k, d] = s.split(':');
     return [f, k, d === '1'];
   });
@@ -1492,7 +1492,7 @@
     if (st) st.remove();
   }
 
-  function mountBootSequence(forceReplay = false) {
+  function mountBootSequence(forceReplay = false, modeOverride = '') {
     const st = getState();
     if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
       removeBootPrecurtain();
@@ -1504,7 +1504,7 @@
     loadLazyModule('boot')
       .then((fn) => {
         if (typeof fn === 'function') {
-          const run = () => fn(window.__AGY_INTERNAL__, forceReplay);
+          const run = () => fn(window.__AGY_INTERNAL__, forceReplay, modeOverride);
           if (document.body) run();
           else document.addEventListener('DOMContentLoaded', run, { once: true });
         } else {
@@ -2008,7 +2008,7 @@
     document.querySelectorAll('.agy-table-scroll-wrap').forEach((el) => el.classList.remove('agy-table-scroll-wrap'));
     document.querySelectorAll('[data-agy-tbl-wrapped],[data-agy-has-hole]').forEach((el) => { delete el.dataset.agyTblWrapped; delete el.dataset.agyHasHole; });
     cleanupOutgoingVideo();
-    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'agy-preload-reader-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-studio-craft-style', 'agy-aurora-bar', 'agy-scroll-pill', 'agy-filmstrip-bar', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
+    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'agy-preload-reader-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-studio-craft-style', 'agy-aurora-bar', 'agy-scroll-pill', 'agy-filmstrip-bar', 'agy-composer-pet', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
     document.documentElement.removeAttribute('data-agy-safe-mode');
     ['agyCleanShot', 'agyRedact', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyCraft', 'agyIdle', 'agyJarvis', 'agyJarvisStyle'].forEach((k) => {
       delete document.documentElement.dataset[k];
@@ -2378,7 +2378,7 @@
       return;
     }
     const st = getState();
-    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock && !st.tawaGreeting && !st.zebraTables && !st.microHud && st.ambientSound === 'off') || window.__AGY_READER_LOADING__) return;
+    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock && !st.tawaGreeting && !st.zebraTables && !st.microHud && !st.composerPet && st.ambientSound === 'off') || window.__AGY_READER_LOADING__) return;
     window.__AGY_READER_LOADING__ = true;
     loadLazyModule('reader')
       .then((fn) => {
@@ -2392,6 +2392,7 @@
     const st = stOverride || getState();
     if (!st.jarvisMode) {
       if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
+        if (typeof window.__AGY_SFX__ === 'function') window.__AGY_SFX__('mode_off', { jarvis: true });
         try { window.__AGY_JARVIS_CLEANUP__(); } catch (e) {}
       }
       return;

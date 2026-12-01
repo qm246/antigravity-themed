@@ -1123,11 +1123,52 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '🐾',
+        title: cur.composerPet !== false
+          ? 'Ẩn Pet trên thanh chat (Kuro Obsidian Cat / Stark Drone)'
+          : 'Hiện Pet tương tác trên thanh chat (Kuro Cat / Stark Drone)',
+        meta: cur.composerPet !== false ? 'Đang bật' : 'Đang tắt',
+        kw: 'pet cat meo kuro drone companion thu cung thanh chat composer',
+        run: () => {
+          const next = cur.composerPet === false;
+          applyTheme({ composerPet: next });
+          showQuickToast(next ? '🐾 Composer Pet: BẬT (Click để nựng · Kéo ngang)' : '🐾 Composer Pet: TẮT');
+        }
+      },
+      {
+        icon: '🔊',
+        title: cur.bootSfx !== false
+          ? 'Tắt âm thanh hiệu ứng (Intro / Bắt đầu & Xong task / Pet)'
+          : 'Bật âm thanh hiệu ứng (Intro / Bắt đầu & Xong task / Pet)',
+        meta: cur.bootSfx !== false ? 'Đang bật' : 'Đang tắt',
+        kw: 'sfx sound am thanh hieu ung chime task start done intro pet',
+        run: () => {
+          const next = cur.bootSfx === false;
+          applyTheme({ bootSfx: next });
+          if (next && typeof window.__AGY_SFX__ === 'function') window.__AGY_SFX__('task_start', { force: true });
+          showQuickToast(next ? '🔊 Âm thanh hiệu ứng: BẬT' : '🔇 Âm thanh hiệu ứng: TẮT');
+        }
+      },
+      {
         icon: '↻',
-        title: 'Chạy lại J.A.R.V.I.S. Holographic Boot Intro',
-        meta: 'J.A.R.V.I.S.',
-        kw: 'replay boot intro jarvis stark khoi dong',
+        title: 'Chạy lại Boot Intro (Tự động theo Mode hiện tại)',
+        meta: cur.jarvisMode ? 'J.A.R.V.I.S.' : 'Obsidian',
+        kw: 'replay boot intro khoi dong obsidian jarvis',
         run: () => mountBootSequence(true)
+      },
+      {
+        icon: '◈',
+        title: 'Xem trước J.A.R.V.I.S. Helmet Boot Intro (MK-85 Cinematic)',
+        meta: '4.2s FUI',
+        kw: 'replay boot intro jarvis stark helmet iron man mk85',
+        run: () => mountBootSequence(true, 'jarvis')
+      },
+      {
+        icon: '✦',
+        title: 'Xem trước Obsidian Studio Boot Intro (Normal Mode)',
+        meta: '3.8s Studio',
+        kw: 'replay boot intro obsidian studio normal mode',
+        run: () => mountBootSequence(true, 'normal')
       },
       {
         icon: '✦',

@@ -13,7 +13,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   const FRAME_ID = 'agy-jarvis-frame';
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
-  const DECK_ID = 'agy-jarvis-home-deck';
 
   const SKIN_META = {
     mark7: {
@@ -62,9 +61,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   // Real JS function serialized via Function.toString() -> Blob URL (100% minifier-safe, zero escaping)
   function jarvisWorkerMain() {
     let canvas = null, gl = null;
-    let W = 0, H = 0, dpr = 1;
+    let W = 0, H = 0, baseDpr = 1, curDpr = 1, dpr = 1;
     let rafId = 0, running = false;
     let lastGlErr = '';
+    let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
     let coreMode = 'sphere';
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
@@ -458,7 +458,23 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.uniform3fv(uPts.uP2, skin.p2);
       gl.uniform3fv(uPts.uP3, skin.p3);
       gl.uniform1f(uPts.uVis, visMul);
+      const tDraw0 = performance.now();
       gl.drawArrays(gl.POINTS, 0, isReactor ? reactorPtCount : spherePtCount);
+      const drawMs = performance.now() - tDraw0;
+      avgDrawMs = avgDrawMs * 0.88 + drawMs * 0.12;
+      if (step && (ts - lastDprAdjTs) > 2500) {
+        const wantDpr = (avgDrawMs > 6.5) ? 1.0 : baseDpr;
+        if (Math.abs(wantDpr - curDpr) > 0.05) {
+          curDpr = wantDpr;
+          dpr = curDpr;
+          const nw = Math.floor(W * dpr), nh = Math.floor(H * dpr);
+          if (canvas && (canvas.width !== nw || canvas.height !== nh)) {
+            canvas.width = nw;
+            canvas.height = nh;
+          }
+          lastDprAdjTs = ts;
+        }
+      }
     }
 
     function loop(ts) {
@@ -478,7 +494,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const m = e.data || {};
       if (m.type === 'init') {
         canvas = m.canvas;
-        W = m.w; H = m.h; dpr = m.dpr;
+        W = m.w; H = m.h;
+        baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
+        curDpr = baseDpr;
+        dpr = curDpr;
         canvas.width = Math.floor(W * dpr);
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
@@ -491,14 +510,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         const ok = initGL();
         const dbg = ok ? gl.getExtension('WEBGL_debug_renderer_info') : null;
         const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : (ok ? String(gl.getParameter(gl.RENDERER) || '') : '');
-        self.postMessage({ type: 'ready', webgl2: ok, renderer, err: lastGlErr });
+        self.postMessage({ type: 'ready', webgl2: ok, renderer, err: lastGlErr, dpr });
         if (ok) {
           renderOne(performance.now(), false);
           if (running && !rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
         }
       } else if (m.type === 'resize') {
         if (!canvas) return;
-        W = m.w; H = m.h; dpr = m.dpr;
+        W = m.w; H = m.h;
+        baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
+        curDpr = Math.min(curDpr, baseDpr);
+        dpr = curDpr;
         const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
         if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
         lastActiveTs = performance.now();
@@ -539,6 +561,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else if (m.type === 'stop') {
         running = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        if (gl) {
+          try {
+            [quadVbo, spherePtVbo, sphereLineVbo, reactorPtVbo, reactorLineVbo, dynRingVbo].forEach((b) => { if (b) gl.deleteBuffer(b); });
+            [progBg, progPts, progLine].forEach((p) => { if (p) gl.deleteProgram(p); });
+            const lc = gl.getExtension('WEBGL_lose_context');
+            if (lc) lc.loseContext();
+          } catch (err) {}
+          gl = null;
+        }
         if (canvas) { canvas.width = 0; canvas.height = 0; }
       }
     };
@@ -554,11 +585,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   let engageTimer = 0;
   let wasThinking = false;
   let lastPtrTs = 0;
-  let lastTelemData = null;
-  let lastPortsCount = null;
+  let lastTelemData = window.__AGY_LAST_TELEM__ || null;
   let bootedSfxPlayed = false;
 
   function playFuiSfx(kind) {
+    if (typeof window.__AGY_SFX__ === 'function') {
+      const map = { toggle: 'mode_on', skin: 'skin', done: 'task_done' };
+      window.__AGY_SFX__(map[kind] || kind, { jarvis: true });
+      return;
+    }
     if (!getState().bootSfx) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -569,29 +604,18 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         return;
       }
       const now = ctxA.currentTime;
-      const beep = (f0, f1, delay, dur, vol, type = 'sine') => {
-        const osc = ctxA.createOscillator();
-        const g = ctxA.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(f0, now + delay);
-        if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, now + delay + dur);
-        g.gain.setValueAtTime(0.0001, now + delay);
-        g.gain.linearRampToValueAtTime(vol, now + delay + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-        osc.connect(g).connect(ctxA.destination);
-        osc.start(now + delay);
-        osc.stop(now + delay + dur + 0.015);
-      };
-      if (kind === 'skin') {
-        beep(980, 1480, 0, 0.032, 0.012, 'triangle');
-      } else if (kind === 'done') {
-        beep(660, 990, 0, 0.09, 0.010, 'sine');
-        beep(990, 1320, 0.06, 0.14, 0.011, 'sine');
-      } else {
-        beep(440, 880, 0, 0.055, 0.011, 'triangle');
-        beep(1174, 1318, 0.045, 0.08, 0.009, 'sine');
-      }
-      setTimeout(() => { try { ctxA.close(); } catch (e) {} }, 320);
+      const osc = ctxA.createOscillator();
+      const g = ctxA.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(kind === 'skin' ? 980 : 440, now);
+      osc.frequency.exponentialRampToValueAtTime(kind === 'skin' ? 1480 : 880, now + 0.05);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.011, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+      osc.connect(g).connect(ctxA.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+      setTimeout(() => { try { ctxA.close(); } catch (e) {} }, 220);
     } catch (e) {}
   }
 
@@ -853,7 +877,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     } else {
       if (wasThinking) {
         if (worker) worker.postMessage({ type: 'pulse', emerald: true });
-        playFuiSfx('done');
         core.classList.add('agy-j-core-done');
         if (lbl) lbl.textContent = `${skin.code} · VERIFIED`;
         if (doneFlashTimer) clearTimeout(doneFlashTimer);
@@ -878,8 +901,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const usedGb = d && d.memUsedMb ? (Number(d.memUsedMb) / 1024) : 0;
     const totGb = d && d.memTotalMb ? (Number(d.memTotalMb) / 1024) : 32;
     const cpuNum = (d && Number.isFinite(Number(d.cpuPct))) ? Math.max(0, Math.min(100, Number(d.cpuPct))) : 0;
-    const cpuTxt = (d && Number.isFinite(Number(d.cpuPct))) ? `${Math.round(cpuNum)}%` : '--%';
-    const therm = d ? (d.thermalLevel === 0 ? 'NOMINAL' : (d.thermalLevel === 1 ? 'FAIR' : 'WARM')) : 'NOMINAL';
     const ramPct = Math.max(0.08, Math.min(1, totGb > 0 ? usedGb / totGb : 0.35));
 
     // Push real Diegetic Telemetry to WebGL2 orbital rings!
@@ -905,19 +926,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (barEl) barEl.style.transform = `scaleX(${ramPct.toFixed(3)})`;
       if (modeEl) modeEl.textContent = getState().jarvisBackdrop ? 'WEBGL2 GPU' : '4K VIDEO';
     }
-    const deck = document.getElementById(DECK_ID);
-    if (deck) {
-      const sysVal = deck.querySelector('[data-jhd="sys-v"]');
-      const sysSub = deck.querySelector('[data-jhd="sys-sub"]');
-      const portVal = deck.querySelector('[data-jhd="port-v"]');
-      if (sysVal && d) sysVal.textContent = `CPU ${cpuTxt} · RAM ${usedGb.toFixed(1)}/${totGb.toFixed(0)} GB`;
-      if (sysSub && d) sysSub.textContent = `THERMAL ${therm} · DAEMON ${Math.round((d.daemonRamKb || 3000) / 1024 * 10) / 10} MB`;
-      if (portVal && lastPortsCount !== null) portVal.textContent = `${lastPortsCount} ACTIVE LISTENER${lastPortsCount === 1 ? '' : 'S'}`;
-    }
   }
 
-  function refreshTelemetryAndPorts() {
+  function refreshTelemetryOnce() {
     if (document.hidden || window.__AGY_WIN_BLURRED__) return;
+    if (window.__AGY_SSE_OPEN__ && window.__AGY_LAST_TELEM__) {
+      lastTelemData = window.__AGY_LAST_TELEM__;
+      applyTelemetryDom();
+      return;
+    }
     const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
     if (!base) return;
     const hdrs = {};
@@ -930,18 +947,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         applyTelemetryDom();
       })
       .catch(() => {});
-    const deck = document.getElementById(DECK_ID);
-    if (deck && !deck.classList.contains('agy-jhd-hidden')) {
-      fetch(`${base}/local_ports`, { headers: hdrs })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((p) => {
-          if (p && Array.isArray(p.ports)) {
-            lastPortsCount = p.ports.length;
-            applyTelemetryDom();
-          }
-        })
-        .catch(() => {});
-    }
   }
 
   function mountSidebarTelemetry(shell, st) {
@@ -962,79 +967,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (typeof openQuickPalette === 'function') openQuickPalette();
       });
       sb.appendChild(el);
-      refreshTelemetryAndPorts();
+      refreshTelemetryOnce();
     } else {
       applyTelemetryDom();
     }
-  }
-
-  function mountHomeCommandDeck(shell, st) {
-    const mainBody = shell.querySelector('[data-main-content-body="true"]');
-    if (!mainBody) return;
-    const hasMsgs = Boolean(shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
-    let deck = document.getElementById(DECK_ID);
-    if (!deck || deck.parentElement !== mainBody) {
-      if (deck) deck.remove();
-      deck = document.createElement('div');
-      deck.id = DECK_ID;
-      deck.innerHTML = `
-        <div class="agy-jhd-card" data-jhd-act="palette" style="cursor:pointer;">
-          <div class="agy-jhd-k"><span>M1 PRO TELEMETRY</span><span>DIEGETIC</span></div>
-          <div class="agy-jhd-v" data-jhd="sys-v">Calibrating sensors...</div>
-          <div class="agy-jhd-sub" data-jhd="sys-sub">METAL WEBGL2 · 120HZ↔30HZ</div>
-        </div>
-        <div class="agy-jhd-card" data-jhd-act="palette" style="cursor:pointer;">
-          <div class="agy-jhd-k"><span>NETWORK // PORTS</span><span>LOCAL</span></div>
-          <div class="agy-jhd-v" data-jhd="port-v">Scanning loopback...</div>
-          <div class="agy-jhd-sub">CDP LOCKED · GZIP RAM CACHE</div>
-        </div>
-        <div class="agy-jhd-card">
-          <div class="agy-jhd-k"><span>QUICK PROTOCOL</span><span data-jhd="skin-code">MK-VII</span></div>
-          <div class="agy-jhd-btns">
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="skin">◈ Skin</button>
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="core">${st.jarvisCore === 'reactor' ? 'Reactor' : 'Sphere'}</button>
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="bg">${st.jarvisBackdrop ? '3D GPU' : '4K Vid'}</button>
-            <button type="button" class="agy-jhd-btn" data-jhd-btn="cmd">⌃⌥K</button>
-          </div>
-        </div>
-      `;
-      deck.addEventListener('click', (e) => {
-        const btn = e.target && e.target.closest ? e.target.closest('[data-jhd-btn]') : null;
-        if (btn) {
-          e.stopPropagation();
-          const act = btn.dataset.jhdBtn;
-          if (act === 'skin') {
-            const order = ['mark7', 'malibu', 'mark85', 'crimson'];
-            const cur = getState().jarvisStyle || 'mark7';
-            const next = order[(order.indexOf(cur) + 1) % order.length];
-            playFuiSfx('skin');
-            applyTheme({ jarvisStyle: next });
-          } else if (act === 'core') {
-            const nextCore = getState().jarvisCore === 'reactor' ? 'sphere' : 'reactor';
-            playFuiSfx('skin');
-            applyTheme({ jarvisCore: nextCore });
-          } else if (act === 'bg') {
-            playFuiSfx('skin');
-            applyTheme({ jarvisBackdrop: !getState().jarvisBackdrop });
-          } else if (act === 'cmd' && typeof openQuickPalette === 'function') {
-            openQuickPalette();
-          }
-          return;
-        }
-        const card = e.target && e.target.closest ? e.target.closest('[data-jhd-act="palette"]') : null;
-        if (card && typeof openQuickPalette === 'function') openQuickPalette();
-      });
-      mainBody.appendChild(deck);
-      refreshTelemetryAndPorts();
-    }
-    deck.classList.toggle('agy-jhd-hidden', hasMsgs);
-    const codeEl = deck.querySelector('[data-jhd="skin-code"]');
-    if (codeEl) codeEl.textContent = getSkin(st).code;
-    const coreBtn = deck.querySelector('[data-jhd-btn="core"]');
-    if (coreBtn) coreBtn.textContent = st.jarvisCore === 'reactor' ? 'Reactor' : 'Sphere';
-    const bgBtn = deck.querySelector('[data-jhd-btn="bg"]');
-    if (bgBtn) bgBtn.textContent = st.jarvisBackdrop ? '3D GPU' : '4K Vid';
-    applyTelemetryDom();
   }
 
   function syncJarvis() {
@@ -1050,11 +986,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     ensureJarvisCss();
     const shell = findActiveShell();
     if (!shell) return;
+    const staleDeck = document.getElementById('agy-jarvis-home-deck');
+    if (staleDeck) staleDeck.remove();
     mountBackdropCanvas(shell, st);
     mountHudFrame(shell, st);
     mountComposerCore(shell, st);
     mountSidebarTelemetry(shell, st);
-    mountHomeCommandDeck(shell, st);
     postWorkerState();
     syncAudioPump();
   }
@@ -1065,7 +1002,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
     destroyWorkerCanvas();
-    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, DECK_ID].forEach((id) => {
+    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
@@ -1084,12 +1021,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       my: (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2,
     });
   }, { passive: true, signal: ac.signal });
+  window.addEventListener('agy:telemetry', (e) => {
+    if (document.hidden || !e || !e.detail) return;
+    lastTelemData = e.detail;
+    applyTelemetryDom();
+  }, { signal: ac.signal });
   window.addEventListener('resize', syncWorkerResize, { passive: true, signal: ac.signal });
   window.addEventListener('focus', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
   window.addEventListener('blur', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
   document.addEventListener('visibilitychange', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
 
-  telemTimer = setInterval(refreshTelemetryAndPorts, 9000);
+  telemTimer = setInterval(refreshTelemetryOnce, 15000);
 
   window.__AGY_JARVIS_SYNC__ = syncJarvis;
   window.__AGY_JARVIS_CLEANUP__ = cleanup;

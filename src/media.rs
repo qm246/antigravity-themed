@@ -2987,6 +2987,7 @@ fn serve_engine_cached(
                     },
                 );
             }
+            trim_working_set();
         }
         (bytes, gzip_bytes, etag, mime)
     };

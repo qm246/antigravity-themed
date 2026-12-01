@@ -910,6 +910,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div class="agy-st-sec-title">Thẩm mỹ thông minh &amp; Bảo vệ Pin</div>
             <div class="agy-st-sec-sub">Công tắc gọn 1 chạm — mọi tính năng đều chạy nhẹ 120fps.</div>
             <div class="agy-st-tile-grid">
+              <label class="agy-st-tile" title="Thú cưng tương tác ngồi trên thanh chat (Obsidian Cat Kuro / J.A.R.V.I.S. Mini-Drone) — click để nựng, chuột phải để ngủ, kéo ngang để đổi vị trí">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Composer Pet (Kuro / Drone)</div><div style="font-size: 10.5px; color: #94a3b8;">Pet tương tác trên thanh chat · tự biến hình theo Mode</div></div>
+                <input id="agy-pet-toggle" type="checkbox" ${st.composerPet !== false ? 'checked' : ''} />
+              </label>
               <label class="agy-st-tile" title="Thanh điều khiển mini kín đáo ở góc trên phải khung chat (Video, Âm thanh, Pomodoro, Zen, Studio Dock)">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Edge Micro-HUD</div><div style="font-size: 10.5px; color: #94a3b8;">Thanh điều khiển 1 chạm kín đáo góc trên phải</div></div>
                 <input id="agy-microhud-toggle" type="checkbox" ${st.microHud ? 'checked' : ''} />
@@ -995,11 +999,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
-                <div class="agy-st-sec-title">Boot Intro (J.A.R.V.I.S. HUD), Avatars &amp; Câu chào</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Màn khởi động J.A.R.V.I.S. 0-click (xác thực Operator → Welcome back, Sir.), ảnh đại diện &amp; font lời chào.</div>
+                <div class="agy-st-sec-title">Boot Intro (Obsidian / J.A.R.V.I.S. MK-85), Âm thanh &amp; Câu chào</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">2 kịch bản Intro riêng biệt theo Mode + âm thanh hiệu ứng (Intro, bắt đầu/xong task, pet) &amp; lời chào.</div>
               </div>
               <div style="display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
                 <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro</button>
+                <button id="agy-replay-jarvis-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.42); color: #fde68a; font-size: 11.5px; cursor: pointer;">◈ J.A.R.V.I.S. Intro</button>
                 <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
                 <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
               </div>
@@ -1007,7 +1012,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} /> Boot Intro</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-reveal-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} /> Vẽ nền</label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} /> Âm click nhỏ</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Bật/tắt toàn bộ âm thanh hiệu ứng: Boot Intro, bắt đầu task, xong task, chuyển Mode &amp; Pet"><input id="agy-boot-sfx-toggle" type="checkbox" ${st.bootSfx ? 'checked' : ''} /> Âm thanh hiệu ứng</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Operator: <input id="agy-boot-op-input" type="text" maxlength="20" value="${escapeHtml(st.bootOperator || 'MINH')}" style="width: 78px; padding: 2.5px 7px; border-radius: 6px; background: rgba(0,0,0,0.44); border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; font-size: 11.5px; font-family: monospace; text-transform: uppercase;" /></label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;"><input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} /> Câu chào</label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">Font lời chào:
@@ -1748,6 +1753,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ homeParallax: e.target.checked });
       });
     }
+    const petToggle = container.querySelector('#agy-pet-toggle');
+    if (petToggle) {
+      petToggle.addEventListener('change', (e) => {
+        applyTheme({ composerPet: e.target.checked });
+      });
+    }
     const microHudToggle = container.querySelector('#agy-microhud-toggle');
     if (microHudToggle) {
       microHudToggle.addEventListener('change', (e) => {
@@ -2077,6 +2088,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       replayBootBtn.addEventListener('click', () => {
         closeHostModalsForPreview();
         mountBootSequence(true);
+      });
+    }
+    const replayJarvisBootBtn = container.querySelector('#agy-replay-jarvis-boot-btn');
+    if (replayJarvisBootBtn) {
+      replayJarvisBootBtn.addEventListener('click', () => {
+        closeHostModalsForPreview();
+        mountBootSequence(true, 'jarvis');
       });
     }
     const replayRevealBtn = container.querySelector('#agy-replay-reveal-btn');
@@ -2418,7 +2436,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
-    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisStyle', 'jarvisCore', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
     const applyImportedJson = (rawText) => {
       const parsed = JSON.parse(String(rawText || '').trim());
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
