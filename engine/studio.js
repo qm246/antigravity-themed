@@ -867,6 +867,41 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
           </div>
 
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 11px; border-color: ${st.jarvisMode ? 'rgba(245, 158, 11, 0.42)' : 'rgba(255, 255, 255, 0.10)'};">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <div class="agy-st-sec-title">◈ J.A.R.V.I.S. HUD Mode (Bật/Tắt độc lập · ⌃⌥J)</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Giao diện Stark FUI riêng biệt + Hình nền động 3D Fibonacci Neural Core (0 MB ổ cứng · tự tắt khi rời cửa sổ · 0 tải khi OFF).</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #f8fafc; font-weight: 500; cursor: pointer;">
+                  <input id="agy-jarvis-mode-toggle" type="checkbox" ${st.jarvisMode ? 'checked' : ''} />
+                  J.A.R.V.I.S. Mode
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="Bật hình nền động 3D Neural Core (giải phóng bộ giải mã video 4K) — hoặc tắt để phủ J.A.R.V.I.S. HUD lên video 4K của bạn">
+                  <input id="agy-jarvis-bg-toggle" type="checkbox" ${st.jarvisBackdrop ? 'checked' : ''} />
+                  Nền động 3D Core
+                </label>
+              </div>
+            </div>
+            <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
+              ${[
+                ['mark7', 'MK-VII Amber', '#f59e0b', 'Jayse Hansen HUD'],
+                ['malibu', 'Malibu Cyan', '#22d3ee', 'Arwes Hologram'],
+                ['mark85', 'MK-85 Stealth', '#38bdf8', 'Tối giản ProMotion'],
+                ['crimson', 'Battle Red', '#f43f5e', 'Red Team SOC']
+              ].map(([id, lbl, col, sub]) => {
+                const active = st.jarvisStyle === id;
+                return `
+                  <button type="button" class="agy-jarvis-skin-btn" data-jskin="${id}" style="padding: 7px 9px; border-radius: 9px; text-align: left; cursor: pointer; background: ${active ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.34)'}; border: 1px solid ${active ? col : 'rgba(255,255,255,0.12)'}; display: flex; flex-direction: column; gap: 2px;">
+                    <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: #f8fafc;"><i style="width: 7px; height: 7px; border-radius: 50%; background: ${col}; display: inline-block;"></i>${lbl}</span>
+                    <span style="font-size: 10px; color: #94a3b8;">${sub}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
           <div class="agy-st-card">
             <div class="agy-st-sec-title">Thẩm mỹ thông minh &amp; Bảo vệ Pin</div>
             <div class="agy-st-sec-sub">Công tắc gọn 1 chạm — mọi tính năng đều chạy nhẹ 120fps.</div>
@@ -1027,6 +1062,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Focus Mode (Ẩn nền)</span><span class="agy-st-kbd">⌘⇧B</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tạm dừng / Phát video</span><span class="agy-st-kbd">⌃⌥P</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Chuyển cảnh nền tiếp theo</span><span class="agy-st-kbd">⌃⌥N</span></div>
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Bật / tắt J.A.R.V.I.S. HUD Mode</span><span class="agy-st-kbd">⌃⌥J</span></div>
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);"><span>Tăng / giảm Dim ±5%</span><span class="agy-st-kbd">⌃⌥↑ / ↓</span></div>
             </div>
           </div>
@@ -1565,6 +1601,34 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         renderThemePanels(container);
       });
     }
+
+    const jarvisModeToggle = container.querySelector('#agy-jarvis-mode-toggle');
+    if (jarvisModeToggle) {
+      jarvisModeToggle.addEventListener('change', (e) => {
+        const next = Boolean(e.target.checked);
+        applyTheme({ jarvisMode: next }, { crossfade: true });
+        if (showQuickToast) showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
+        renderThemePanels(container);
+      });
+    }
+
+    const jarvisBgToggle = container.querySelector('#agy-jarvis-bg-toggle');
+    if (jarvisBgToggle) {
+      jarvisBgToggle.addEventListener('change', (e) => {
+        const next = Boolean(e.target.checked);
+        applyTheme({ jarvisBackdrop: next });
+        if (showQuickToast) showQuickToast(next ? '◈ Đã bật nền động 3D J.A.R.V.I.S. Neural Core' : '◈ Đã chuyển sang phủ J.A.R.V.I.S. HUD trên Video 4K');
+      });
+    }
+
+    container.querySelectorAll('.agy-jarvis-skin-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const skin = btn.dataset.jskin || 'mark7';
+        applyTheme({ jarvisMode: true, jarvisStyle: skin }, { crossfade: true });
+        if (showQuickToast) showQuickToast(`◈ Đã kích hoạt J.A.R.V.I.S. Skin: ${skin.toUpperCase()}`);
+        renderThemePanels(container);
+      });
+    });
 
     const batThreshSel = container.querySelector('#agy-bat-thresh');
     if (batThreshSel) {

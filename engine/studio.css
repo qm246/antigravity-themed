@@ -247,7 +247,8 @@
 #agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-two-col {
   grid-template-columns: 1fr !important;
 }
-#agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-slider-grid {
+#agy-custom-theme-modal-backdrop.agy-studio-docked .agy-st-slider-grid,
+#agy-custom-theme-modal-backdrop.agy-studio-docked .agy-jarvis-skin-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
 #agy-custom-theme-modal-backdrop.agy-studio-docked #agy-studio-active-pill {

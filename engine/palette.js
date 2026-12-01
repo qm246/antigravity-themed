@@ -784,6 +784,60 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '◈',
+        title: cur.jarvisMode
+          ? 'Tắt J.A.R.V.I.S. HUD Mode (Quay về Obsidian Craft)'
+          : 'Bật J.A.R.V.I.S. HUD Mode + Nền động 3D Neural Core',
+        meta: '⌃⌥J',
+        kw: 'jarvis stark hud fui iron man mode 3d hologram bat tat',
+        run: () => {
+          const next = !cur.jarvisMode;
+          applyTheme({ jarvisMode: next }, { crossfade: true });
+          showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
+        }
+      },
+      {
+        icon: '✦',
+        title: cur.jarvisBackdrop
+          ? 'J.A.R.V.I.S. Nền động: Chuyển sang phủ HUD lên Video 4K'
+          : 'J.A.R.V.I.S. Nền động: Bật 3D Fibonacci Neural Core (0 MB)',
+        meta: cur.jarvisBackdrop ? '3D Core' : '4K Video',
+        kw: 'jarvis backdrop wallpaper nen dong 3d fibonacci core hologram',
+        run: () => {
+          const next = !cur.jarvisBackdrop;
+          applyTheme({ jarvisMode: true, jarvisBackdrop: next });
+          showQuickToast(next ? '◈ J.A.R.V.I.S. Nền động 3D Core: BẬT' : '◈ Phủ J.A.R.V.I.S. HUD lên Video 4K');
+        }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 01 Mark VII Amber-Gold (Jayse Hansen)',
+        meta: cur.jarvisStyle === 'mark7' && cur.jarvisMode ? 'Active' : 'MK-VII',
+        kw: 'jarvis skin mark7 amber gold stark avengers',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'mark7' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. MK-VII Amber-Gold'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 02 Malibu Holographic Cyan (Arwes FUI)',
+        meta: cur.jarvisStyle === 'malibu' && cur.jarvisMode ? 'Active' : 'Malibu',
+        kw: 'jarvis skin malibu cyan arwes hologram lab',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'malibu' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Malibu Holo Cyan'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 03 Mark 85 Stealth Carbon (Minimal)',
+        meta: cur.jarvisStyle === 'mark85' && cur.jarvisMode ? 'Active' : 'MK-85',
+        kw: 'jarvis skin mark85 stealth carbon minimal apple',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'mark85' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. MK-85 Stealth Carbon'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 04 Battle Mode Red Team (InfoSec SOC)',
+        meta: cur.jarvisStyle === 'crimson' && cur.jarvisMode ? 'Active' : 'Battle',
+        kw: 'jarvis skin crimson battle red team soc ctf infosec',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'crimson' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Battle Mode Red Team'); }
+      },
+      {
         icon: '⏭',
         title: 'Chuyển cảnh nền tiếp theo (Next Video / Wallpaper)',
         meta: '⌃⌥N',

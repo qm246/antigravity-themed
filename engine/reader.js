@@ -2574,11 +2574,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!hud) return;
     const st = getState();
     const ps = readPomo();
-    const hudSig = `${st.videoPaused ? 1 : 0}|${st.ambientSound}|${ps.active ? 1 : 0}|${ps.paused ? 1 : 0}|${ps.remSec}|${ps.phase}|${st.zenMode ? 1 : 0}`;
+    const hudSig = `${st.videoPaused ? 1 : 0}|${st.ambientSound}|${ps.active ? 1 : 0}|${ps.paused ? 1 : 0}|${ps.remSec}|${ps.phase}|${st.zenMode ? 1 : 0}|${st.jarvisMode ? 1 : 0}`;
     if (!force && window.__AGY_HUD_SIG__ === hudSig) return;
     window.__AGY_HUD_SIG__ = hudSig;
     const soundOn = st.ambientSound && st.ambientSound !== 'off';
-    hud.classList.toggle('agy-hud-active', Boolean(soundOn || ps.active || st.zenMode));
+    hud.classList.toggle('agy-hud-active', Boolean(soundOn || ps.active || st.zenMode || st.jarvisMode));
 
     const playBtn = hud.querySelector('[data-hud="play"]');
     if (playBtn) {
@@ -2618,6 +2618,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       zenBtn.classList.toggle('agy-hud-on', Boolean(st.zenMode));
       zenBtn.title = st.zenMode ? 'Tắt Zen Reader Mode (⌃⌥Z)' : 'Bật Zen Reader Mode (⌃⌥Z)';
     }
+    const jarvisBtn = hud.querySelector('[data-hud="jarvis"]');
+    if (jarvisBtn) {
+      jarvisBtn.classList.toggle('agy-hud-on', Boolean(st.jarvisMode));
+      jarvisBtn.title = st.jarvisMode ? 'Tắt J.A.R.V.I.S. HUD Mode (⌃⌥J)' : 'Bật J.A.R.V.I.S. HUD Mode + Nền 3D Neural Core (⌃⌥J)';
+    }
   }
 
   function syncMicroHud(shell, enabled) {
@@ -2646,6 +2651,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         <button type="button" data-hud="pomo" aria-label="Toggle Pomodoro focus timer"><span>⏱</span><span class="agy-hud-pomo-txt"></span></button>
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="zen" aria-label="Toggle Zen Reader">◎</button>
+        <button type="button" data-hud="jarvis" aria-label="Toggle J.A.R.V.I.S. HUD Mode">◈</button>
         <button type="button" data-hud="dock" title="Mở nhanh Custom Theme Studio (Dock phải)" aria-label="Open Docked Studio">◨</button>
         <i class="agy-hud-bar"></i>
       `;
@@ -2669,6 +2675,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           const next = !getState().zenMode;
           applyTheme({ zenMode: next });
           if (typeof showQuickToast === 'function') showQuickToast(next ? 'Zen Reader: BẬT (⌃⌥Z)' : 'Zen Reader: TẮT');
+          updateMicroHud();
+        } else if (act === 'jarvis' && typeof applyTheme === 'function') {
+          const next = !getState().jarvisMode;
+          applyTheme({ jarvisMode: next }, { crossfade: true });
+          if (typeof showQuickToast === 'function') showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
           updateMicroHud();
         } else if (act === 'dock' && typeof openCustomThemeModal === 'function') {
           window.__AGY_STUDIO_DOCKED__ = true;

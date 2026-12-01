@@ -506,7 +506,7 @@ body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-l
   visibility: visible !important;
   pointer-events: auto !important;
 }
-html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child, #agy-micro-hud, #agy-conv-map, #agy-sys-inspector, #agy-read-progress, #agy-aurora-bar, #agy-scroll-pill, #agy-horizon-glow, #agy-home-reticles, .agy-code-bar, .agy-tbl-bar, #agy-ambient-clock .agy-clk-op, #agy-ambient-clock .agy-clk-telem) {
+html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child, #agy-micro-hud, #agy-conv-map, #agy-sys-inspector, #agy-read-progress, #agy-aurora-bar, #agy-scroll-pill, #agy-jarvis-frame, #agy-jarvis-composer-core, #agy-jarvis-sb-telem, #agy-horizon-glow, #agy-home-reticles, .agy-code-bar, .agy-tbl-bar, #agy-ambient-clock .agy-clk-op, #agy-ambient-clock .agy-clk-telem) {
   display: none !important;
 }
 html[data-agy-clean-shot="1"] .agy-shell::before {
