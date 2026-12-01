@@ -240,10 +240,14 @@
   pointer-events: auto;
 }
 .agy-code-meta {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(6, 9, 15, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(6, 9, 15, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color: #94a3b8;
   font-family: 'SF Mono', ui-monospace, Menlo, monospace;
   font-size: 10px;
@@ -251,6 +255,12 @@
   letter-spacing: 0.03em;
   user-select: none;
   pointer-events: none;
+}
+.agy-code-lang-tag {
+  color: var(--agy-primary, #cbd5e1);
+  font-weight: 700;
+  padding-right: 4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
 }
 .agy-code-pill {
   padding: 2px 7px;
@@ -719,8 +729,9 @@ html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-s
   transform: scale(0.992) !important;
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
-  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.20) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 0 0 1px rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) !important;
+  color: #ffffff !important;
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"]::before {
   opacity: 1;
@@ -770,8 +781,14 @@ html[data-agy-craft="1"] #agy-edge-bot {
   opacity: 0;
   transition: opacity 0.2s ease;
 }
-html[data-agy-craft="1"] #agy-edge-top { top: 0; background: linear-gradient(to bottom, rgba(4, 6, 12, 0.58) 0%, transparent 100%); }
-html[data-agy-craft="1"] #agy-edge-bot { bottom: 0; background: linear-gradient(to top, rgba(4, 6, 12, 0.52) 0%, transparent 100%); }
+html[data-agy-craft="1"] #agy-edge-top {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(4, 6, 12, 0.58) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.045) 45%, transparent 100%);
+}
+html[data-agy-craft="1"] #agy-edge-bot {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(4, 6, 12, 0.52) 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.04) 45%, transparent 100%);
+}
 html[data-agy-craft="1"] #agy-edge-top.agy-edge-on,
 html[data-agy-craft="1"] #agy-edge-bot.agy-edge-on {
   opacity: 1;
@@ -2279,4 +2296,29 @@ html[data-agy-craft="1"] .agy-shell .surface-composer :is(button[aria-label="Add
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14) !important;
   border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.36) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* V28: Chat Inline Diff Highlighting & Diff Block Top Framing (0 live blur) */
+pre[data-agy-diff-block="1"] {
+  border-top: 1.5px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.36) !important;
+}
+.agy-dl-add,
+.agy-dl-del,
+.agy-dl-hunk {
+  display: inline-block;
+  min-width: 100%;
+  border-radius: 3px;
+}
+.agy-dl-add {
+  background: rgba(34, 197, 94, 0.13);
+  color: #86efac;
+}
+.agy-dl-del {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+.agy-dl-hunk {
+  background: rgba(56, 189, 248, 0.11);
+  color: #93c5fd;
+  font-weight: 600;
 }

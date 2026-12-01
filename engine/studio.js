@@ -797,10 +797,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   const bObj = getBubbleObj(cb.cfg.bubbleName);
                   const sw1 = pMeta.swatch || '#94a3b8';
                   const sw2 = bObj.primary || '#cbd5e1';
+                  const isActiveCombo = st.uiPalette === cb.cfg.uiPalette && st.bubbleName === cb.cfg.bubbleName && st.inputStyle === cb.cfg.inputStyle;
                   const bgImg = pvBgUrl ? `background: linear-gradient(180deg, rgba(6,8,14,0.36), rgba(6,8,14,0.88)), url('${sanitizeCssUrl(pvBgUrl)}') center/cover no-repeat;` : `background: linear-gradient(135deg, rgba(15,20,32,0.92), rgba(6,8,14,0.98));`;
                   return `
-                    <button type="button" class="agy-preset-card agy-combo-btn" data-combo="${cb.id}" style="padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column;">
+                    <button type="button" class="agy-preset-card agy-combo-btn${isActiveCombo ? ' is-active-combo' : ''}" data-combo="${cb.id}" style="padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column;">
                       <div style="height: 30px; width: 100%; ${bgImg} display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+                        ${isActiveCombo ? `<span class="agy-combo-active-tag" style="border-color: ${sw1}; color: ${sw1};">✓ Active</span>` : ''}
                         <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw1}; border: 1px solid rgba(255,255,255,0.45);"></span>
                         <span style="width: 8px; height: 8px; border-radius: 50%; background: ${sw2}; border: 1px solid rgba(255,255,255,0.35);"></span>
                         <span style="width: 8px; height: 8px; border-radius: 50%; background: #090c14; border: 1px solid rgba(255,255,255,0.30);"></span>
@@ -1025,6 +1027,39 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <strong id="agy-jarvis-chroma-val" style="min-width: 30px; color: #f8fafc;">${st.jarvisChroma || 108}%</strong>
                 </label>
               </div>
+            </div>
+            <div class="agy-hud-preview-grid">
+              ${[
+                [
+                  'stealth',
+                  '◎ Stealth',
+                  'Ẩn khung & header phụ',
+                  '<rect x="1" y="1" width="86" height="40" rx="5" fill="#050912" stroke="rgba(148,163,184,0.22)"/><rect x="54" y="4" width="26" height="4" rx="2" fill="rgba(56,189,248,0.45)"/><circle cx="44" cy="21" r="8" fill="none" stroke="rgba(56,189,248,0.35)" stroke-dasharray="3 2"/><rect x="26" y="32" width="36" height="5" rx="2.5" fill="rgba(56,189,248,0.36)"/>'
+                ],
+                [
+                  'tactical',
+                  '◈ Tactical',
+                  'Khung góc + chấm lưới',
+                  '<rect x="1" y="1" width="86" height="40" rx="5" fill="#050912" stroke="rgba(56,189,248,0.30)"/><path d="M5 10V5h5M78 5h5v5M5 32v5h5M78 37h5v-5" fill="none" stroke="#38bdf8" stroke-width="1.4"/><rect x="54" y="4" width="24" height="4" rx="2" fill="rgba(56,189,248,0.55)"/><circle cx="44" cy="21" r="8" fill="none" stroke="#38bdf8" stroke-opacity="0.55"/><rect x="24" y="32" width="40" height="5" rx="2.5" fill="rgba(56,189,248,0.48)"/>'
+                ],
+                [
+                  'full',
+                  '⊞ Full Telemetry',
+                  'Khung sáng + card telemetry',
+                  '<rect x="1" y="1" width="86" height="40" rx="5" fill="#050912" stroke="#38bdf8"/><path d="M5 11V5h6M77 5h6v6M5 31v6h6M77 37h6v-6" fill="none" stroke="#ffb800" stroke-width="1.5"/><rect x="12" y="4" width="34" height="3" rx="1.5" fill="rgba(56,189,248,0.42)"/><rect x="52" y="4" width="26" height="4" rx="2" fill="#38bdf8"/><rect x="12" y="12" width="64" height="4" rx="1.5" fill="rgba(255,184,0,0.42)"/><circle cx="44" cy="23" r="6" fill="none" stroke="#38bdf8"/><rect x="22" y="32" width="44" height="5" rx="2.5" fill="#38bdf8" fill-opacity="0.65"/>'
+                ]
+              ].map(([id, title, sub, svgInner]) => {
+                const isHudSel = ((st.jarvisHud === 'stealth' || st.jarvisHud === 'full') ? st.jarvisHud : 'tactical') === id;
+                return `
+                  <button type="button" class="agy-hud-card${isHudSel ? ' is-selected' : ''}" data-jhud="${id}">
+                    <svg class="agy-hud-svg" viewBox="0 0 88 42" aria-hidden="true">${svgInner}</svg>
+                    <div class="agy-hud-card-meta">
+                      <span class="agy-hud-card-title">${title}</span>
+                      <span class="agy-hud-card-sub">${sub}</span>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;">
               ${[
@@ -1838,16 +1873,27 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const jarvisHudSel = container.querySelector('#agy-jarvis-hud-select');
-    if (jarvisHudSel) {
-      jarvisHudSel.addEventListener('change', (e) => {
-        const hv = (e.target.value === 'stealth' || e.target.value === 'full') ? e.target.value : 'tactical';
-        applyTheme(getState().jarvisMode ? { jarvisHud: hv } : { jarvisMode: true, jarvisHud: hv });
-        if (showQuickToast) {
-          const m = { stealth: '◎ HUD Stealth (Ẩn khung thừa)', tactical: '◈ HUD Tactical (Cân đối)', full: '⊞ HUD Full (Telemetry tối đa)' };
-          showQuickToast(m[hv]);
-        }
+    const syncHudCards = (hv) => {
+      if (jarvisHudSel) jarvisHudSel.value = hv;
+      container.querySelectorAll('.agy-hud-card').forEach((c) => {
+        c.classList.toggle('is-selected', (c.dataset.jhud || 'tactical') === hv);
       });
+    };
+    const applyHudChoice = (raw) => {
+      const hv = (raw === 'stealth' || raw === 'full') ? raw : 'tactical';
+      applyTheme(getState().jarvisMode ? { jarvisHud: hv } : { jarvisMode: true, jarvisHud: hv });
+      syncHudCards(hv);
+      if (showQuickToast) {
+        const m = { stealth: '◎ HUD Stealth (Ẩn khung thừa)', tactical: '◈ HUD Tactical (Cân đối)', full: '⊞ HUD Full (Telemetry tối đa)' };
+        showQuickToast(m[hv]);
+      }
+    };
+    if (jarvisHudSel) {
+      jarvisHudSel.addEventListener('change', (e) => applyHudChoice(e.target.value));
     }
+    container.querySelectorAll('.agy-hud-card').forEach((card) => {
+      card.addEventListener('click', () => applyHudChoice(card.dataset.jhud));
+    });
 
     const jarvisChromaSl = container.querySelector('#agy-jarvis-chroma-slider');
     const jarvisChromaVal = container.querySelector('#agy-jarvis-chroma-val');

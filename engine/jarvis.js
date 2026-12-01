@@ -83,7 +83,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   function jarvisWorkerMain() {
     let canvas = null, gl = null;
     let W = 0, H = 0, baseDpr = 1, curDpr = 1, dpr = 1;
-    let rafId = 0, running = false;
+    let rafId = 0, running = false, blurred = false;
     let lastGlErr = '';
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
@@ -718,6 +718,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (idleMs > 12000) minInterval = 50;
         else if (idleMs > 3500) minInterval = 33;
       }
+      if (blurred && !hasLiveSignal) minInterval = Math.max(minInterval, 80);
       if (minInterval > 0 && (ts - lastDrawTs) < minInterval) {
         rafId = requestAnimationFrame(loop);
         return;
@@ -745,6 +746,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
         thinking = Boolean(m.thinking);
+        if (typeof m.blurred === 'boolean') blurred = m.blurred;
         hasMsgs = Boolean(m.hasMsgs);
         dimming = Number(m.dimming) || 69;
         running = Boolean(m.animate);
@@ -803,6 +805,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
         if (Number.isFinite(m.chroma)) chroma = m.chroma;
+        if (typeof m.blurred === 'boolean') blurred = m.blurred;
         if (m.energyMode) energyMode = m.energyMode;
         if (canvas && !hibernated && prevEnergy !== energyMode && W > 0 && H > 0) {
           const targetDpr = energyMode === 'calm' ? 1.0 : baseDpr;
@@ -1077,6 +1080,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       clockRad,
       dimming: Number(st.dimming) || 69,
       animate: isCanvasAllowed(st),
+      blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
     });
   }
 
@@ -1218,6 +1222,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           hasMsgs,
           dimming: Number(st.dimming) || 69,
           animate: isCanvasAllowed(st),
+          blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
         }, [off]);
         const mainBody = shell.querySelector('[data-main-content-body="true"]');
         if (mainBody && typeof ResizeObserver === 'function') {

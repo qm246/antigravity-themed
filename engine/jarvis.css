@@ -358,10 +358,14 @@ html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation
 html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]::before {
   background: linear-gradient(180deg, var(--agy-j-accent), var(--agy-j-sec)) !important;
 }
+html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"]::before {
+  box-shadow: 0 0 8px var(--agy-j-accent);
+}
 html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
-  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.16) 0%, rgba(var(--agy-j-sec-rgb), 0.05) 100%) !important;
-  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.10) !important;
+  background: linear-gradient(90deg, rgba(var(--agy-j-rgb), 0.18) 0%, rgba(var(--agy-j-sec-rgb), 0.06) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.12), inset 0 0 0 1px rgba(var(--agy-j-rgb), 0.24) !important;
   border-radius: 10px !important;
+  color: #f8fafc !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-pinned-conv="1"]::after {
   background: var(--agy-j-sec, #fbbf24);
@@ -1217,4 +1221,23 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="user-message-media-scrol
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="user-message-media-scroll"] img:hover {
   border-color: var(--agy-j-accent) !important;
   box-shadow: 0 0 0 1px rgba(var(--agy-j-rgb), 0.45), 0 8px 20px rgba(0, 0, 0, 0.58) !important;
+}
+
+/* V28 & V30: J.A.R.V.I.S. Code Lang Tag, Diff Hunk Tint & Edge Vignette Tint Sync (0 live blur) */
+html[data-agy-jarvis="1"] body .agy-code-lang-tag {
+  color: var(--agy-j-accent);
+  border-right-color: rgba(var(--agy-j-rgb), 0.28);
+}
+html[data-agy-jarvis="1"] body pre[data-agy-diff-block="1"] {
+  border-top: 1.5px solid var(--agy-j-accent) !important;
+}
+html[data-agy-jarvis="1"] body .agy-dl-hunk {
+  background: rgba(var(--agy-j-rgb), 0.14);
+  color: var(--agy-j-hi, #e2f6ff);
+}
+html[data-agy-jarvis="1"] body #agy-edge-top {
+  background: linear-gradient(to bottom, rgba(4, 8, 16, 0.62) 0%, rgba(var(--agy-j-rgb), 0.055) 45%, transparent 100%) !important;
+}
+html[data-agy-jarvis="1"] body #agy-edge-bot {
+  background: linear-gradient(to top, rgba(4, 8, 16, 0.56) 0%, rgba(var(--agy-j-rgb), 0.048) 45%, transparent 100%) !important;
 }

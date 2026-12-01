@@ -4008,7 +4008,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "extras.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css" | "pet.css" | "overlays.css" | "home.css") {
+                if matches!(rel, "theme_payload.js" | "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "extras.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css" | "pet.css" | "overlays.css" | "home.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {
@@ -4674,6 +4674,46 @@ mod tests {
         assert_eq!(st2, 200);
         assert!(hdr2.contains(&format!("Access-Control-Allow-Origin: {origin}")));
         assert_eq!(body2, b"{\"ok\":true}");
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn engine_theme_payload_served_from_dist_cache_with_gzip_and_etag() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_tp_gz_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        fs::create_dir_all(&paths.dist_dir).unwrap();
+        let big_js = "(()=>{console.log('agy-theme-payload');})();\n".repeat(45);
+        fs::write(paths.dist_dir.join("theme_payload.js"), big_js.as_bytes()).unwrap();
+
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), md5_cache, 0).unwrap();
+        let port = srv.port();
+
+        let (st1, hdr1, body1) = http_raw(
+            port,
+            format!("GET /engine/theme_payload.js HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st1, 200);
+        assert!(hdr1.contains("Content-Encoding: gzip"));
+        assert!(body1.len() < big_js.len() / 2);
+        let etag = hdr1
+            .lines()
+            .find_map(|l| l.strip_prefix("ETag: "))
+            .expect("theme_payload ETag")
+            .trim()
+            .to_string();
+
+        let (st304, _, _) = http_raw(
+            port,
+            format!("GET /engine/theme_payload.js HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept-Encoding: gzip\r\nIf-None-Match: {etag}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st304, 304);
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

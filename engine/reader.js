@@ -1650,6 +1650,36 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     return out.join('\n').trim();
   }
 
+  // V28: React-safe plain-text inline diff highlighting inside chat code blocks
+  function styleInlineDiffLines(pre) {
+    if (!pre || pre.dataset.agyDiffStyled === '1') return;
+    const codeEl = pre.querySelector('code');
+    if (!codeEl || codeEl.childElementCount > 0) return;
+    const raw = codeEl.textContent || '';
+    const lines = raw.split('\n');
+    if (!lines.length || lines.length > 260) return;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      let cls = '';
+      if (/^(?:@@\s|diff --git |\+\+\+\s|---\s)/.test(ln)) cls = 'agy-dl-hunk';
+      else if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-dl-add';
+      else if (/^-(?!--)/.test(ln)) cls = 'agy-dl-del';
+      if (cls) {
+        const sp = document.createElement('span');
+        sp.className = cls;
+        sp.textContent = ln;
+        frag.appendChild(sp);
+      } else {
+        frag.appendChild(document.createTextNode(ln));
+      }
+      if (i < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
+    }
+    codeEl.textContent = '';
+    codeEl.appendChild(frag);
+    pre.dataset.agyDiffStyled = '1';
+  }
+
   function copyText(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       return navigator.clipboard.writeText(text).catch(() => false);
@@ -1756,6 +1786,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
       const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
       bar.insertBefore(cpBtn, wrapBtn || null);
+    }
+
+    if (diffMode) {
+      pre.dataset.agyDiffBlock = '1';
+      if (!isRunning) styleInlineDiffLines(pre);
+    } else if (pre.dataset.agyDiffBlock) {
+      delete pre.dataset.agyDiffBlock;
     }
 
     if (diffMode && !bar.querySelector('.agy-code-diffcopy-btn')) {
