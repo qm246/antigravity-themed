@@ -843,9 +843,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 Âm thanh nền:
                 <select id="agy-amb-sound-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3.5px 9px; font-size: 11.5px; cursor: pointer;">
                   <option value="off" ${st.ambientSound === 'off' ? 'selected' : ''}>🔇 Tắt</option>
-                  <option value="rain" ${st.ambientSound === 'rain' ? 'selected' : ''}>🌧 Pine Rain (Mưa rừng thông)</option>
-                  <option value="brown" ${st.ambientSound === 'brown' ? 'selected' : ''}>〰 Obsidian Brown Noise</option>
-                  <option value="wind" ${st.ambientSound === 'wind' ? 'selected' : ''}>༄ Night Wind (Gió đêm)</option>
+                  <option value="starship" ${(st.ambientSound === 'starship' || st.ambientSound === 'brown') ? 'selected' : ''}>🛸 AMB-5 Starship Cabin (Khoang tàu sâu)</option>
+                  <option value="rain" ${st.ambientSound === 'rain' ? 'selected' : ''}>🌧 AMB-4 Midnight Rain (Mưa đêm)</option>
+                  <option value="wind" ${st.ambientSound === 'wind' ? 'selected' : ''}>༄ AMB-6 Crystal Dawn Wind (Gió &amp; pha lê)</option>
                 </select>
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">

@@ -2104,3 +2104,60 @@ html[data-agy-craft="1"] .agy-shell [data-testid="agent-response"]:not([data-agy
   border-color: #fbbf24;
   color: #ffffff;
 }
+
+/* N4: Smart Code Diff & Smooth Collapsible Long Output Pill */
+pre.agy-code-collapsed {
+  position: relative !important;
+}
+pre.agy-code-collapsed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 54px;
+  background: linear-gradient(180deg, rgba(6, 9, 15, 0) 0%, rgba(6, 9, 15, 0.94) 84%);
+  pointer-events: none;
+  z-index: 2;
+}
+.agy-code-expand-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(12, 18, 30, 0.94);
+  border: 1px solid rgba(var(--agy-accent-rgb, 56, 189, 248), 0.36);
+  color: #e2e8f0;
+  font: 500 11px/1.2 'SF Pro Text', -apple-system, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.agy-code-expand-pill:hover {
+  border-color: var(--agy-primary, #38bdf8);
+  color: #ffffff;
+  transform: translateX(-50%) translateY(-1px);
+}
+
+/* N5: Contextual Yuki Shiba Moods (thinking / celebrate / late-night) */
+#agy-composer-pet[data-agy-pet-mood="thinking"] .agy-cat-body {
+  transform: translateY(-1.5px) rotate(-2.5deg);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#agy-composer-pet[data-agy-pet-mood="thinking"] .agy-cat-ear-l {
+  transform: rotate(-8deg);
+  transform-origin: 20px 16px;
+}
+#agy-composer-pet[data-agy-pet-mood="celebrate"] .agy-cat-tail {
+  animation-duration: 0.42s !important;
+}
+#agy-composer-pet[data-agy-pet-mood="night"] .agy-cat-body {
+  opacity: 0.88;
+  transform: translateY(2px);
+}
+#agy-composer-pet[data-agy-pet-mood="night"] .agy-pet-zzz {
+  opacity: 0.72;
+}

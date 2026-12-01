@@ -360,6 +360,27 @@ html[data-agy-jarvis="1"] #agy-conv-map .agy-cm-dot.agy-cm-active {
   background: var(--agy-j-accent) !important;
   box-shadow: 0 0 10px rgba(var(--agy-j-rgb), 0.72) !important;
 }
+/* J5: Stream-Reactive Specular Rim & Discreet Telemetry Pill */
+html[data-agy-jarvis="1"] .agy-shell[data-agy-thinking="1"] .surface-composer {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(var(--agy-j-rgb), calc(0.28 + var(--agy-stream-glow, 0.35) * 0.44)), 0 10px 30px rgba(0, 0, 0, 0.56), 0 0 22px rgba(var(--agy-j-sec-rgb), calc(0.08 + var(--agy-stream-glow, 0.35) * 0.22)) !important;
+}
+.agy-j-resp-telem {
+  display: none;
+}
+html[data-agy-jarvis="1"] .agy-j-resp-telem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: rgba(var(--agy-j-rgb), 0.08);
+  border: 1px solid rgba(var(--agy-j-rgb), 0.20);
+  color: rgba(226, 232, 240, 0.72);
+  font: 500 10px/1.2 'SF Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-outer,
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-inner {
   animation-play-state: paused !important;

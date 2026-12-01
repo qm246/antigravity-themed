@@ -18,6 +18,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     isSameMediaUrl,
     canonicalMediaKey,
     extractProfileSnapshot,
+    loadLazyModule,
   } = ctx;
 
   const STYLE_ID = 'agy-reader-styles';
@@ -1011,189 +1012,25 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     document.addEventListener('mouseleave', resetParallax, { signal: ac.signal });
   }
 
-  function buildCpuSparklineSvg(hist) {
-    const pts = (Array.isArray(hist) && hist.length >= 2) ? hist : [0, 0];
-    const w = 152, h = 28;
-    const step = w / Math.max(1, pts.length - 1);
-    const coords = pts.map((v, i) => {
-      const clamped = Math.max(0, Math.min(100, Number(v) || 0));
-      const x = (i * step).toFixed(1);
-      const y = (h - 3 - (clamped / 100) * (h - 6)).toFixed(1);
-      return `${x},${y}`;
-    });
-    const linePts = coords.join(' ');
-    const areaPts = `0,${h} ${linePts} ${w},${h}`;
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block;overflow:visible;">
-      <polygon points="${areaPts}" fill="rgba(var(--agy-react-rgb, 148,163,184), 0.16)" />
-      <polyline points="${linePts}" fill="none" stroke="rgb(var(--agy-react-rgb, 148,163,184))" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-    </svg>`;
+  function withAmbient(cb) {
+    if (window.__AGY_AMBIENT_INST__) {
+      try { cb(window.__AGY_AMBIENT_INST__); } catch (e) {}
+      return;
+    }
+    if (typeof loadLazyModule !== 'function') return;
+    loadLazyModule('ambient')
+      .then((factory) => {
+        if (typeof factory !== 'function') return;
+        if (!window.__AGY_AMBIENT_INST__) {
+          window.__AGY_AMBIENT_INST__ = factory(ctx);
+        }
+        if (window.__AGY_AMBIENT_INST__) cb(window.__AGY_AMBIENT_INST__);
+      })
+      .catch(() => {});
   }
 
   function openSystemInspector(mainBody, telemEl) {
-    if (document.getElementById(INSPECTOR_ID)) {
-      closeSystemInspector();
-      return;
-    }
-    if (!mainBody || !telemEl) return;
-    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
-    const authHeaders = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
-
-    telemEl.dataset.inspOpen = '1';
-    const box = document.createElement('div');
-    box.id = INSPECTOR_ID;
-    const cr = telemEl.getBoundingClientRect();
-    const mr = mainBody.getBoundingClientRect();
-    box.style.top = `${Math.max(110, Math.round(cr.bottom - mr.top) + 10)}px`;
-
-    const thermLabels = ['NOMINAL', 'WARM', 'HIGH', 'CRIT'];
-    const thermCols = ['rgb(var(--agy-react-rgb, 148,163,184))', '#fbbf24', '#fb923c', '#fb7185'];
-
-    const renderBody = (data, loading) => {
-      const t = data || window.__AGY_LAST_TELEM__ || {};
-      const cpu = typeof t.cpuPct === 'number' ? t.cpuPct : 0;
-      const memUsed = Number(t.memUsedMb || 0);
-      const memTotal = Math.max(1, Number(t.memTotalMb || 1));
-      const memPct = Math.min(100, Math.round((memUsed / memTotal) * 100));
-      const agyMb = Number(t.agyRamMb || 0);
-      const agyCnt = Number(t.agyProcCount || 0);
-      const dKb = Number(t.daemonRamKb || 0);
-      const th = Math.max(0, Math.min(3, Number(t.thermalLevel || 0)));
-      const procs = Array.isArray(data && data.processes) ? data.processes.slice(0, 5) : [];
-      const spark = buildCpuSparklineSvg(window.__AGY_CPU_HIST__);
-
-      const procRows = loading
-        ? '<div style="padding:8px 0;color:#64748b;text-align:center;">Đang đọc libproc...</div>'
-        : (procs.length
-          ? procs.map((p) => {
-              const dot = p.isAntigravity ? 'rgb(var(--agy-react-rgb, 56,189,248))' : 'rgba(148,163,184,0.45)';
-              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3.5px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
-                <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
-                  <span style="width:5px;height:5px;border-radius:999px;background:${dot};flex-shrink:0;"></span>
-                  <span style="color:${p.isAntigravity ? '#f8fafc' : '#cbd5e1'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.name)}</span>
-                  <span style="color:#64748b;font-size:9.5px;flex-shrink:0;">#${p.pid}</span>
-                </div>
-                <span style="color:#f1f5f9;font-weight:600;flex-shrink:0;">${p.ramMb} MB</span>
-              </div>`;
-            }).join('')
-          : '<div style="padding:6px 0;color:#64748b;text-align:center;">Không có dữ liệu tiến trình</div>');
-
-      box.innerHTML = `
-        <div class="agy-insp-hdr">
-          <div style="display:flex;align-items:center;gap:7px;">
-            <span style="width:6px;height:6px;border-radius:999px;background:${thermCols[th]};box-shadow:0 0 8px ${thermCols[th]};"></span>
-            <span style="font-weight:600;letter-spacing:0.12em;color:#f8fafc;font-size:10px;">STARK SYSTEM INSPECTOR</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span style="font-size:9.5px;color:${thermCols[th]};letter-spacing:0.08em;">${thermLabels[th]}</span>
-            <button type="button" data-insp="close" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;padding:0 2px;">✕</button>
-          </div>
-        </div>
-        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:9px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-            <div style="flex:1;min-width:0;">
-              <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="color:#94a3b8;">CPU LOAD</span><b style="color:#f8fafc;">${cpu}%</b></div>
-              <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, cpu)}%;"></div></div>
-              <div style="display:flex;justify-content:space-between;margin:7px 0 3px;"><span style="color:#94a3b8;">MEMORY</span><b style="color:#f8fafc;">${(memUsed / 1024).toFixed(1)}/${Math.round(memTotal / 1024)}G (${memPct}%)</b></div>
-              <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, memPct)}%;"></div></div>
-            </div>
-            <div style="padding:5px 7px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
-              <div style="font-size:8.5px;color:#64748b;margin-bottom:2px;letter-spacing:0.08em;">CPU TREND</div>
-              ${spark}
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
-              <div style="font-size:9px;color:#64748b;letter-spacing:0.08em;">ANTIGRAVITY</div>
-              <div style="color:#f8fafc;font-weight:600;margin-top:2px;">${agyMb} MB <span style="color:#64748b;font-weight:400;">(${agyCnt}p)</span></div>
-            </div>
-            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
-              <div style="font-size:9px;color:#64748b;letter-spacing:0.08em;">RUST DAEMON</div>
-              <div style="color:rgb(var(--agy-react-rgb, 56,189,248));font-weight:600;margin-top:2px;" data-insp="daemon-kb">${(dKb / 1024).toFixed(2)} MB <span style="color:#64748b;font-weight:400;">(${dKb}K)</span></div>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:4px;">TOP PROCESSES (PHYSICAL RAM)</div>
-            ${procRows}
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px;">
-            <button type="button" class="agy-insp-btn" data-insp="trim">⚡ Trim Daemon RAM</button>
-            <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻ Refresh</button>
-          </div>
-        </div>
-      `;
-    };
-
-    const loadProcs = () => {
-      if (!base) {
-        renderBody(window.__AGY_LAST_TELEM__ || {}, false);
-        return;
-      }
-      fetch(`${base}/sys_processes`, { headers: authHeaders })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!box.isConnected) return;
-          if (data && data.ok) renderBody(data, false);
-          else renderBody(window.__AGY_LAST_TELEM__ || {}, false);
-        })
-        .catch(() => { if (box.isConnected) renderBody(window.__AGY_LAST_TELEM__ || {}, false); });
-    };
-
-    box.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const btn = e.target && e.target.closest ? e.target.closest('[data-insp]') : null;
-      if (!btn) return;
-      const act = btn.dataset.insp;
-      if (act === 'close') {
-        closeSystemInspector();
-      } else if (act === 'refresh') {
-        loadProcs();
-      } else if (act === 'trim' && base) {
-        btn.disabled = true;
-        btn.textContent = 'Trimming...';
-        fetch(`${base}/trim_ram`, { method: 'POST', headers: authHeaders })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((res) => {
-            if (!box.isConnected) return;
-            if (res && res.ok) {
-              if (typeof showQuickToast === 'function') {
-                showQuickToast(`⚡ Daemon RAM: ${(res.afterKb / 1024).toFixed(2)} MB (giải phóng ${res.freedKb} KB)`);
-              }
-              loadProcs();
-            } else {
-              btn.disabled = false;
-              btn.textContent = '⚡ Trim Daemon RAM';
-            }
-          })
-          .catch(() => {
-            if (btn.isConnected) {
-              btn.disabled = false;
-              btn.textContent = '⚡ Trim Daemon RAM';
-            }
-          });
-      }
-    });
-
-    renderBody(window.__AGY_LAST_TELEM__ || {}, true);
-    mainBody.appendChild(box);
-    loadProcs();
-
-    const ac = new AbortController();
-    window.__AGY_INSP_AC__ = ac;
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        closeSystemInspector();
-      }
-    }, { capture: true, signal: ac.signal });
-    setTimeout(() => {
-      if (!window.__AGY_INSP_AC__) return;
-      document.addEventListener('pointerdown', (e) => {
-        if (!box.isConnected) return;
-        if (box.contains(e.target) || telemEl.contains(e.target)) return;
-        closeSystemInspector();
-      }, { capture: true, signal: ac.signal });
-    }, 0);
+    withAmbient((mod) => mod.openSystemInspector(mainBody, telemEl));
   }
 
   function removeAmbientClock() {
@@ -2146,8 +1983,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const lineCount = text ? text.replace(/\n$/, '').split('\n').length : 0;
     const lang = detectCodeLang(pre);
     const shortLang = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : '');
-    const isLong = !isRunning && (lineCount >= 26 || pre.scrollHeight > 440);
-    const isUltraLong = !isRunning && lineCount >= 55;
+    const isLong = !isRunning && (lineCount >= 22 || pre.scrollHeight > 400);
+    const isUltraLong = !isRunning && lineCount >= 35;
     const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
     const isSaveWorthy = !isRunning && lineCount >= 6;
     const shellMode = isShellBlock(lang, text);
@@ -2273,6 +2110,36 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       pre.classList.add('agy-code-collapsed');
     }
 
+    // N4: Sleek bottom 1-click expand pill for collapsed long code blocks
+    const syncExpandPill = () => {
+      const collapsed = pre.classList.contains('agy-code-collapsed');
+      let expBtn = pre.querySelector(':scope > .agy-code-expand-pill');
+      if (collapsed) {
+        if (!expBtn) {
+          expBtn = document.createElement('button');
+          expBtn.type = 'button';
+          expBtn.className = 'agy-code-expand-pill';
+          expBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pre.dataset.agyUserToggled = '1';
+            pre.classList.remove('agy-code-collapsed');
+            syncExpandPill();
+            const fb = bar.querySelector('.agy-code-fold-btn');
+            if (fb) {
+              const cl = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
+              fb.textContent = `Gọn (${cl}L)`;
+              fb.classList.remove('active');
+            }
+          });
+          pre.appendChild(expBtn);
+        }
+        const curL = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
+        expBtn.textContent = `▾ Mở rộng toàn bộ (${curL} dòng${shortLang ? ` · ${shortLang}` : ''})`;
+      } else if (expBtn) {
+        expBtn.remove();
+      }
+    };
+
     let foldBtn = bar.querySelector('.agy-code-fold-btn');
     if (isLong && !foldBtn) {
       foldBtn = document.createElement('button');
@@ -2283,6 +2150,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         const curLines = Math.max(1, ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '').split('\n').length);
         foldBtn.textContent = collapsed ? `Mở (${curLines}L)` : `Gọn (${curLines}L)`;
         foldBtn.classList.toggle('active', collapsed);
+        syncExpandPill();
       };
       foldBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -2297,6 +2165,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const collapsed = pre.classList.contains('agy-code-collapsed');
       foldBtn.textContent = collapsed ? `Mở (${lineCount}L)` : `Gọn (${lineCount}L)`;
       foldBtn.classList.toggle('active', collapsed);
+      syncExpandPill();
+    } else {
+      syncExpandPill();
     }
 
     // Smart Diff & Terminal Log Enhancer (plain finalized blocks <= 400L; byte-identical textContent!)
@@ -2307,12 +2178,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         codeEl.dataset.agyRichDone = '1';
         const lines = text.split('\n');
         const frag = document.createDocumentFragment();
+        let addN = 0, delN = 0;
         for (let li = 0; li < lines.length; li++) {
           const ln = lines[li];
           let cls = '';
           if (isDiff) {
-            if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-ln agy-diff-add';
-            else if (/^-(?!--)/.test(ln)) cls = 'agy-ln agy-diff-del';
+            if (/^\+(?!\+\+)/.test(ln)) { cls = 'agy-ln agy-diff-add'; addN += 1; }
+            else if (/^-(?!--)/.test(ln)) { cls = 'agy-ln agy-diff-del'; delN += 1; }
             else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
           } else {
             if (/\b(?:ERROR|FATAL|FAIL|Traceback|Exception)\b|\[(?:ERR|ERROR|FAIL)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
@@ -2331,6 +2203,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         }
         codeEl.textContent = '';
         codeEl.appendChild(frag);
+        if (isDiff && metaEl && (addN > 0 || delN > 0)) {
+          metaEl.textContent = `DIFF +${addN}/-${delN} · ${lineCount}L`;
+        }
       }
     }
   }
@@ -2664,252 +2539,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
-  // ==================== V16: PROCEDURAL AMBIENT SOUNDSCAPE (0 MB WEB AUDIO) ====================
+  // ==================== P6: LAZY AMBIENT AUDIO (AMB-5) & POMODORO PROXY ====================
   const AMBIENT_META = {
     off: { label: 'Tắt', icon: '🔇' },
-    rain: { label: 'Pine Rain', icon: '🌧' },
-    brown: { label: 'Brown Noise', icon: '〰' },
-    wind: { label: 'Night Wind', icon: '༄' }
+    starship: { label: 'AMB-5 Starship Cabin', icon: '🛸' },
+    brown: { label: 'AMB-5 Starship Cabin', icon: '🛸' },
+    rain: { label: 'AMB-4 Midnight Rain', icon: '🌧' },
+    wind: { label: 'AMB-6 Crystal Wind', icon: '༄' }
   };
-  const AMBIENT_ORDER = ['off', 'rain', 'brown', 'wind'];
   const POMO_PRESETS = { '25/5': [25, 5], '50/10': [50, 10], '15/3': [15, 3] };
 
-  function buildSeamlessNoiseBuffer(audioCtx, mode) {
-    const sr = audioCtx.sampleRate || 44100;
-    const len = sr * 6;
-    const buf = audioCtx.createBuffer(2, len, sr);
-    const fadeN = Math.floor(sr * 0.18);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      if (mode === 'brown') {
-        let last = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          last = (last + 0.022 * w) / 1.022;
-          data[i] = Math.max(-1, Math.min(1, last * 3.2));
-        }
-      } else {
-        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-        for (let i = 0; i < len; i++) {
-          const w = Math.random() * 2 - 1;
-          b0 = 0.99886 * b0 + w * 0.0555179;
-          b1 = 0.99332 * b1 + w * 0.0750759;
-          b2 = 0.96900 * b2 + w * 0.1538520;
-          b3 = 0.86650 * b3 + w * 0.3104856;
-          b4 = 0.55000 * b4 + w * 0.5329522;
-          b5 = -0.7616 * b5 - w * 0.0168980;
-          data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11));
-          b6 = w * 0.115926;
-        }
-      }
-      for (let i = 0; i < fadeN; i++) {
-        const t = i / fadeN;
-        data[len - fadeN + i] = data[len - fadeN + i] * (1 - t) + data[i] * t;
-      }
-    }
-    return buf;
+  function fmtMMSS(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
-
-  function createAmbientEngine(mode, volPct) {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    const ac = new AudioCtx();
-    const src = ac.createBufferSource();
-    src.buffer = buildSeamlessNoiseBuffer(ac, mode);
-    src.loop = true;
-
-    const master = ac.createGain();
-    master.gain.value = 0.0001;
-    const analyser = ac.createAnalyser();
-    analyser.fftSize = 64;
-    analyser.smoothingTimeConstant = 0.82;
-    const freqBins = new Uint8Array(analyser.frequencyBinCount);
-    master.connect(analyser);
-    analyser.connect(ac.destination);
-    let lfo = null;
-
-    if (mode === 'rain') {
-      const hp = ac.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 230;
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2900;
-      const shelf = ac.createBiquadFilter();
-      shelf.type = 'lowshelf';
-      shelf.frequency.value = 180;
-      shelf.gain.value = 2.2;
-      lfo = ac.createOscillator();
-      lfo.frequency.value = 0.11;
-      const lfoGain = ac.createGain();
-      lfoGain.gain.value = 420;
-      lfo.connect(lfoGain).connect(lp.frequency);
-      src.connect(hp).connect(lp).connect(shelf).connect(master);
-      lfo.start();
-    } else if (mode === 'brown') {
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 380;
-      lp.Q.value = 0.6;
-      src.connect(lp).connect(master);
-    } else {
-      const bp = ac.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 340;
-      bp.Q.value = 2.2;
-      const lp = ac.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1050;
-      lfo = ac.createOscillator();
-      lfo.frequency.value = 0.075;
-      const lfoGain = ac.createGain();
-      lfoGain.gain.value = 145;
-      lfo.connect(lfoGain).connect(bp.frequency);
-      src.connect(bp).connect(lp).connect(master);
-      lfo.start();
-    }
-    src.start();
-
-    let stopTimer = 0;
-    const api = {
-      mode,
-      ac,
-      getBassLevel() {
-        if (ac.state !== 'running') return 0;
-        try {
-          analyser.getByteFrequencyData(freqBins);
-          let sum = 0;
-          const n = Math.min(8, freqBins.length);
-          for (let i = 0; i < n; i++) sum += freqBins[i];
-          return Math.min(1, (sum / (n * 255)) * 1.65);
-        } catch (e) {
-          return 0;
-        }
-      },
-      setTargetGain(v) {
-        if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
-        const target = Math.max(0.0001, Math.min(0.45, v));
-        try {
-          const now = ac.currentTime;
-          master.gain.cancelScheduledValues(now);
-          master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
-          master.gain.linearRampToValueAtTime(target, now + 0.4);
-        } catch (e) {}
-      },
-      ensureResumed() {
-        if (ac.state === 'suspended') ac.resume().catch(() => {});
-      },
-      fadeOutAndStop() {
-        try {
-          const now = ac.currentTime;
-          master.gain.cancelScheduledValues(now);
-          master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
-          master.gain.linearRampToValueAtTime(0.0001, now + 0.28);
-        } catch (e) {}
-        if (stopTimer) clearTimeout(stopTimer);
-        stopTimer = setTimeout(() => api.stopNow(), 320);
-      },
-      stopNow() {
-        if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
-        try { src.stop(); } catch (e) {}
-        try { if (lfo) lfo.stop(); } catch (e) {}
-        try { ac.close(); } catch (e) {}
-      }
-    };
-    const gainScale = mode === 'brown' ? 0.42 : (mode === 'wind' ? 0.38 : 0.30);
-    api.setTargetGain((Math.max(5, Math.min(80, Number(volPct) || 28)) / 100) * gainScale);
-    api.ensureResumed();
-    return api;
-  }
-
-  function bindAudioLifecycle() {
-    if (window.__AGY_AUDIO_AC__) return;
-    const ac = new AbortController();
-    window.__AGY_AUDIO_AC__ = ac;
-    const resync = () => syncAmbientAudio(getState());
-    window.addEventListener('blur', resync, { signal: ac.signal });
-    window.addEventListener('focus', resync, { signal: ac.signal });
-    document.addEventListener('visibilitychange', resync, { signal: ac.signal });
-    const unlock = () => {
-      const eng = window.__AGY_AMBIENT_AUDIO__;
-      if (eng) eng.ensureResumed();
-    };
-    window.addEventListener('pointerdown', unlock, { capture: true, passive: true, signal: ac.signal });
-    window.addEventListener('keydown', unlock, { capture: true, passive: true, signal: ac.signal });
-  }
-
-  function syncAmbientAudio(stOverride) {
-    const st = stOverride || getState();
-    const mode = AMBIENT_META[st.ambientSound] ? st.ambientSound : 'off';
-    const cur = window.__AGY_AMBIENT_AUDIO__;
-    if (mode === 'off') {
-      if (cur) {
-        cur.fadeOutAndStop();
-        window.__AGY_AMBIENT_AUDIO__ = null;
-      }
-      if (window.__AGY_AUDIO_AC__) {
-        try { window.__AGY_AUDIO_AC__.abort(); } catch (e) {}
-        window.__AGY_AUDIO_AC__ = null;
-      }
-      return;
-    }
-    bindAudioLifecycle();
-    const mutedByBlur = Boolean(st.pauseOnBlur && (document.hidden || !document.hasFocus()));
-    const gainScale = mode === 'brown' ? 0.42 : (mode === 'wind' ? 0.38 : 0.30);
-    const desiredGain = mutedByBlur ? 0.0001 : ((Math.max(5, Math.min(80, Number(st.ambientVol) || 28)) / 100) * gainScale);
-    if (!cur || cur.mode !== mode) {
-      if (cur) cur.fadeOutAndStop();
-      window.__AGY_AMBIENT_AUDIO__ = createAmbientEngine(mode, mutedByBlur ? 0 : st.ambientVol);
-      if (window.__AGY_AMBIENT_AUDIO__ && mutedByBlur) window.__AGY_AMBIENT_AUDIO__.setTargetGain(0.0001);
-    } else {
-      if (Math.abs((cur.lastGain || -1) - desiredGain) > 0.001) {
-        cur.lastGain = desiredGain;
-        cur.setTargetGain(desiredGain);
-      }
-      if (!mutedByBlur) cur.ensureResumed();
-    }
-  }
-
-  function setAmbientSound(mode, silent = false) {
-    const next = AMBIENT_META[mode] ? mode : 'off';
-    if (typeof applyTheme === 'function') applyTheme({ ambientSound: next });
-    syncAmbientAudio({ ...getState(), ambientSound: next });
-    if (!silent && typeof showQuickToast === 'function') {
-      const m = AMBIENT_META[next];
-      showQuickToast(next === 'off' ? '🔇 Đã tắt âm thanh nền' : `${m.icon} Âm thanh nền: ${m.label}`);
-    }
-    updateMicroHud();
-  }
-
-  function cycleAmbientSound() {
-    const cur = getState().ambientSound || 'off';
-    const next = AMBIENT_ORDER[(AMBIENT_ORDER.indexOf(cur) + 1) % AMBIENT_ORDER.length];
-    setAmbientSound(next, false);
-  }
-
-  // ==================== V16: MINI FOCUS TIMER (POMODORO) ====================
-  function playSoftChime() {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    try {
-      const ac = new AudioCtx();
-      const now = ac.currentTime;
-      [[528, 0], [660, 0.16]].forEach(([freq, delay]) => {
-        const osc = ac.createOscillator();
-        const g = ac.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + delay);
-        g.gain.setValueAtTime(0.0001, now + delay);
-        g.gain.linearRampToValueAtTime(0.08, now + delay + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.95);
-        osc.connect(g).connect(ac.destination);
-        osc.start(now + delay);
-        osc.stop(now + delay + 1.0);
-      });
-      setTimeout(() => { try { ac.close(); } catch (e) {} }, 1350);
-    } catch (e) {}
-  }
-
   function readPomo() {
     if (window.__AGY_POMO__) return window.__AGY_POMO__;
     try {
@@ -2927,106 +2570,40 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_POMO__ = init;
     return init;
   }
-
-  function savePomo(ps) {
-    window.__AGY_POMO__ = ps;
-    try { sessionStorage.setItem(POMO_STORE_KEY, JSON.stringify(ps)); } catch (e) {}
+  function syncAmbientAudio(stOverride) {
+    const st = stOverride || getState();
+    const on = Boolean(st && st.ambientSound && st.ambientSound !== 'off');
+    if (!on && !window.__AGY_AMBIENT_INST__ && !window.__AGY_AMBIENT_AUDIO__) return;
+    withAmbient((mod) => mod.syncAmbientAudio(st));
   }
-
-  function fmtMMSS(sec) {
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  function setAmbientSound(mode, silent = false) {
+    withAmbient((mod) => mod.setAmbientSound(mode, silent));
   }
-
+  function cycleAmbientSound() {
+    withAmbient((mod) => mod.cycleAmbientSound());
+  }
   function syncPomoInterval() {
     const ps = readPomo();
-    if (ps.active && !ps.paused) {
-      if (!window.__AGY_POMO_TIMER__) {
-        window.__AGY_POMO_TIMER__ = setInterval(tickPomo, 1000);
-      }
-    } else if (window.__AGY_POMO_TIMER__) {
-      clearInterval(window.__AGY_POMO_TIMER__);
-      window.__AGY_POMO_TIMER__ = 0;
-    }
+    if (!ps.active && !window.__AGY_POMO_TIMER__) return;
+    withAmbient((mod) => mod.syncPomoInterval());
   }
-
-  function tickPomo() {
-    const ps = readPomo();
-    if (!ps.active || ps.paused) { syncPomoInterval(); return; }
-    const rem = Math.max(0, Math.round((ps.endAt - Date.now()) / 1000));
-    ps.remSec = rem;
-    if (rem <= 0) {
-      playSoftChime();
-      const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-      if (ps.phase === 'focus') {
-        ps.doneCount = (ps.doneCount || 0) + 1;
-        ps.phase = 'break';
-        ps.totalSec = bm * 60;
-        ps.remSec = bm * 60;
-        if (typeof showQuickToast === 'function') showQuickToast(`✓ Xong phiên Focus ${fm}p! Nghỉ ${bm}p ☕ (bấm ⏱ để tiếp tục)`);
-      } else {
-        ps.phase = 'focus';
-        ps.totalSec = fm * 60;
-        ps.remSec = fm * 60;
-        if (typeof showQuickToast === 'function') showQuickToast(`⚡ Hết giờ nghỉ! Sẵn sàng phiên Focus ${fm}p mới`);
-      }
-      ps.paused = true;
-      ps.endAt = 0;
-      savePomo(ps);
-      syncPomoInterval();
-    } else {
-      savePomo(ps);
-    }
-    updateMicroHud();
-    updateClockPomoSub();
-  }
-
   function togglePomo() {
-    const ps = readPomo();
-    const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-    if (!ps.active) {
-      ps.active = true;
-      ps.paused = false;
-      ps.phase = 'focus';
-      ps.totalSec = fm * 60;
-      ps.remSec = fm * 60;
-      ps.endAt = Date.now() + ps.remSec * 1000;
-      if (typeof showQuickToast === 'function') showQuickToast(`⏱ Bắt đầu phiên Focus ${fm} phút`);
-    } else if (ps.paused) {
-      ps.paused = false;
-      ps.endAt = Date.now() + Math.max(1, ps.remSec) * 1000;
-      if (typeof showQuickToast === 'function') showQuickToast(`▶ Tiếp tục ${ps.phase === 'focus' ? 'Focus' : 'Nghỉ'} (${fmtMMSS(ps.remSec)})`);
-    } else {
-      ps.remSec = Math.max(1, Math.round((ps.endAt - Date.now()) / 1000));
-      ps.paused = true;
-      ps.endAt = 0;
-      if (typeof showQuickToast === 'function') showQuickToast(`⏸ Tạm dừng Pomodoro (${fmtMMSS(ps.remSec)})`);
-    }
-    savePomo(ps);
-    syncPomoInterval();
-    updateMicroHud();
-    updateClockPomoSub();
-    return ps;
+    withAmbient((mod) => mod.togglePomo());
+    return readPomo();
   }
-
   function resetPomo(silent = false) {
-    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-    const ps = { active: false, paused: false, phase: 'focus', totalSec: fm * 60, remSec: fm * 60, endAt: 0, doneCount: readPomo().doneCount || 0 };
-    savePomo(ps);
-    syncPomoInterval();
-    updateMicroHud();
-    updateClockPomoSub();
-    if (!silent && typeof showQuickToast === 'function') showQuickToast(`↺ Đã đặt lại Pomodoro (${fm}p)`);
-    return ps;
+    withAmbient((mod) => mod.resetPomo(silent));
+    return readPomo();
   }
-
   function updateClockPomoSub() {
+    if (window.__AGY_AMBIENT_INST__) {
+      window.__AGY_AMBIENT_INST__.updateClockPomoSub();
+      return;
+    }
     const clk = document.getElementById(CLOCK_ID);
     if (!clk) return;
-    let sub = clk.querySelector('.agy-clk-pomo');
     const ps = readPomo();
+    let sub = clk.querySelector('.agy-clk-pomo');
     if (!ps.active) {
       if (sub) sub.remove();
       return;
@@ -3036,8 +2613,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       sub.className = 'agy-clk-pomo';
       clk.appendChild(sub);
     }
-    const lbl = ps.phase === 'focus' ? 'FOCUS' : 'BREAK';
-    sub.textContent = `${lbl} · ${fmtMMSS(ps.remSec)}${ps.paused ? ' (PAUSED)' : ''}`;
+    sub.textContent = `${ps.phase === 'focus' ? 'FOCUS' : 'BREAK'} · ${fmtMMSS(ps.remSec)}${ps.paused ? ' (PAUSED)' : ''}`;
   }
 
   // ==================== V16: DISCREET EDGE MICRO-HUD ====================
@@ -3176,101 +2752,219 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     updateMicroHud(created);
   }
 
-  // ==================== UNIFIED PROCEDURAL STAGE SFX ENGINE (0 MB, AUTO-CLOSING) ====================
-  function getSharedSfxCtx() {
+  // ==================== AUDIO V2 STAGE SFX ENGINE (SN-4 KYOTO KOTO | SJ-4 SPATIAL GLASS + HALL REVERB) ====================
+  function getSharedSfxBus() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!window.__AGY_SFX_CTX__ || window.__AGY_SFX_CTX__.state === 'closed') {
-      window.__AGY_SFX_CTX__ = new AC();
+      const ctxA = new AC();
+      const dry = ctxA.createGain(); dry.gain.value = 1.0;
+      const wet = ctxA.createGain(); wet.gain.value = 0.34;
+      const sr = ctxA.sampleRate || 44100;
+      const irLen = Math.floor(sr * 0.65);
+      const ir = ctxA.createBuffer(2, irLen, sr);
+      const dec = Math.exp(-5.4 / irLen);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        let lp = 0, env = 0.50;
+        for (let i = 0; i < irLen; i++) {
+          lp = lp * 0.65 + (Math.random() * 2 - 1) * 0.35;
+          d[i] = lp * env;
+          env *= dec;
+        }
+      }
+      const conv = ctxA.createConvolver(); conv.buffer = ir;
+      const lpf = ctxA.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 7600;
+      const master = ctxA.createGain(); master.gain.value = 0.42;
+      dry.connect(lpf);
+      dry.connect(conv);
+      conv.connect(wet);
+      wet.connect(lpf);
+      lpf.connect(master).connect(ctxA.destination);
+
+      const pBuf = ctxA.createBuffer(1, 16000, 16000);
+      const pd = pBuf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+      for (let i = 0; i < pd.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048; b3 = 0.850 * b3 + w * 0.075;
+        pd[i] = (b0 + b1 + b2 + b3 + w * 0.04) * 1.3;
+      }
+      window.__AGY_SFX_CTX__ = ctxA;
+      window.__AGY_SFX_BUS__ = { ctx: ctxA, dry, pinkBuf: pBuf };
     }
-    const ctxA = window.__AGY_SFX_CTX__;
-    if (ctxA.state === 'suspended') {
-      ctxA.resume().catch(() => {});
-    }
+    const bus = window.__AGY_SFX_BUS__;
+    if (bus.ctx.state === 'suspended') bus.ctx.resume().catch(() => {});
     if (window.__AGY_SFX_IDLE_T__) clearTimeout(window.__AGY_SFX_IDLE_T__);
     window.__AGY_SFX_IDLE_T__ = setTimeout(() => {
       window.__AGY_SFX_IDLE_T__ = 0;
+      if (window.__AGY_BOOT_ACTIVE__) return;
       if (window.__AGY_SFX_CTX__) {
         try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
         window.__AGY_SFX_CTX__ = null;
+        window.__AGY_SFX_BUS__ = null;
       }
-    }, 6000);
-    return ctxA;
+    }, 10000);
+    return bus;
   }
 
   function playStageSfx(kind, opts = {}) {
     const st = getState();
     if (!opts.force && st.bootSfx === false) return false;
     try {
-      const ctxA = getSharedSfxCtx();
-      if (!ctxA) return false;
+      const bus = getSharedSfxBus();
+      if (!bus) return false;
+      const ctxA = bus.ctx;
       const isJarvis = opts.jarvis !== undefined ? Boolean(opts.jarvis) : Boolean(st.jarvisMode);
       const fire = () => {
         if (ctxA.state !== 'running') return;
-        const nowA = ctxA.currentTime;
-        const tone = (f0, f1, delay, dur, vol, type = 'sine') => {
-          const osc = ctxA.createOscillator();
-          const gain = ctxA.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(f0, nowA + delay);
-          if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, nowA + delay + dur);
-          gain.gain.setValueAtTime(0.0001, nowA + delay);
-          gain.gain.linearRampToValueAtTime(vol, nowA + delay + Math.min(0.014, dur * 0.25));
-          gain.gain.exponentialRampToValueAtTime(0.0001, nowA + delay + dur);
-          osc.connect(gain).connect(ctxA.destination);
-          osc.start(nowA + delay);
-          osc.stop(nowA + delay + dur + 0.02);
+        const tBase = ctxA.currentTime;
+        const makePan = (p) => {
+          if (typeof ctxA.createStereoPanner === 'function' && p) {
+            const sp = ctxA.createStereoPanner();
+            sp.pan.value = Math.max(-0.8, Math.min(0.8, p));
+            sp.connect(bus.dry);
+            return sp;
+          }
+          return bus.dry;
+        };
+        const pluck = (freq, dur, vol, delay = 0, pan = 0) => {
+          const sr = 16000;
+          const len = Math.max(512, Math.floor(sr * Math.min(dur, 0.85)));
+          const buf = ctxA.createBuffer(1, len, sr);
+          const out = buf.getChannelData(0);
+          const per = Math.max(6, Math.round(sr / freq));
+          const ring = new Float32Array(per);
+          for (let i = 0; i < per; i++) ring[i] = (Math.random() * 2 - 1) * Math.sin((i / per) * Math.PI);
+          let idx = 0;
+          for (let i = 0; i < len; i++) {
+            const nxt = (idx + 1) % per;
+            const s = (ring[idx] + ring[nxt]) * 0.495;
+            out[i] = s; ring[idx] = s; idx = nxt;
+          }
+          const src = ctxA.createBufferSource(); src.buffer = buf;
+          const g = ctxA.createGain();
+          g.gain.setValueAtTime(vol, tBase + delay);
+          g.gain.exponentialRampToValueAtTime(0.0004, tBase + delay + dur);
+          src.connect(g).connect(makePan(pan));
+          src.start(tBase + delay); src.stop(tBase + delay + dur + 0.02);
+        };
+        const drop = (f0, f1, dur, vol, delay = 0, pan = 0) => {
+          const o = ctxA.createOscillator(), g = ctxA.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f0, tBase + delay);
+          o.frequency.exponentialRampToValueAtTime(f1, tBase + delay + dur * 0.82);
+          g.gain.setValueAtTime(0.0002, tBase + delay);
+          g.gain.linearRampToValueAtTime(vol, tBase + delay + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur);
+          o.connect(g).connect(makePan(pan));
+          o.start(tBase + delay); o.stop(tBase + delay + dur + 0.02);
+        };
+        const whoosh = (f0, f1, dur, vol, delay = 0, q = 3.2) => {
+          const src = ctxA.createBufferSource(); src.buffer = bus.pinkBuf;
+          const bp = ctxA.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+          bp.frequency.setValueAtTime(f0, tBase + delay);
+          bp.frequency.exponentialRampToValueAtTime(f1, tBase + delay + dur * 0.85);
+          const g = ctxA.createGain();
+          g.gain.setValueAtTime(0.0002, tBase + delay);
+          g.gain.linearRampToValueAtTime(vol, tBase + delay + dur * 0.34);
+          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur);
+          src.connect(bp).connect(g).connect(bus.dry);
+          src.start(tBase + delay); src.stop(tBase + delay + dur + 0.04);
+        };
+        const glass = (freq, dur, vol, delay = 0, pan = 0) => {
+          [1, 2.756].forEach((rt, idx) => {
+            const o = ctxA.createOscillator(), g = ctxA.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq * rt, tBase + delay);
+            const v = vol * (idx === 0 ? 1 : 0.22);
+            g.gain.setValueAtTime(0.0002, tBase + delay);
+            g.gain.linearRampToValueAtTime(v, tBase + delay + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur * (idx === 0 ? 1 : 0.52));
+            o.connect(g).connect(makePan(pan));
+            o.start(tBase + delay); o.stop(tBase + delay + dur + 0.02);
+          });
+        };
+        const click = (freq = 2800, vol = 0.09, delay = 0) => {
+          const o = ctxA.createOscillator(), g = ctxA.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(freq, tBase + delay);
+          o.frequency.exponentialRampToValueAtTime(freq * 0.35, tBase + delay + 0.022);
+          g.gain.setValueAtTime(0.0002, tBase + delay);
+          g.gain.linearRampToValueAtTime(vol, tBase + delay + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + 0.028);
+          o.connect(g).connect(bus.dry);
+          o.start(tBase + delay); o.stop(tBase + delay + 0.035);
         };
 
         if (kind === 'task_start') {
           if (isJarvis) {
-            tone(880, 1320, 0, 0.055, 0.014, 'triangle');
-            tone(1760, 1540, 0.032, 0.04, 0.008, 'sine');
+            whoosh(460, 2100, 0.24, 0.14, 0, 3.6);
+            glass(880, 0.26, 0.075, 0.04, 0.12);
           } else {
-            tone(523.25, 523.25, 0, 0.065, 0.013, 'sine');
-            tone(659.25, 659.25, 0.042, 0.095, 0.014, 'triangle');
+            pluck(392.00, 0.72, 0.16, 0, -0.15);
+            drop(920, 1460, 0.11, 0.11, 0.05, 0.18);
           }
         } else if (kind === 'task_done') {
           if (isJarvis) {
-            tone(660, 990, 0, 0.11, 0.014, 'triangle');
-            tone(990, 1320, 0.075, 0.19, 0.015, 'sine');
-            tone(330, 330, 0.05, 0.28, 0.009, 'sine');
+            whoosh(340, 1720, 0.34, 0.11, 0, 2.8);
+            glass(587.33, 0.56, 0.09, 0.03, -0.2);
+            glass(880.00, 0.64, 0.09, 0.11, 0.12);
+            glass(1174.66, 0.78, 0.08, 0.20, 0.28);
           } else {
-            tone(587.33, 587.33, 0, 0.14, 0.013, 'sine');
-            tone(739.99, 739.99, 0.065, 0.16, 0.013, 'sine');
-            tone(880.0, 880.0, 0.13, 0.24, 0.014, 'sine');
-            tone(1174.66, 1174.66, 0.18, 0.30, 0.009, 'triangle');
+            pluck(523.25, 1.05, 0.15, 0, -0.24);
+            pluck(659.25, 1.05, 0.14, 0.08, 0.06);
+            pluck(783.99, 1.15, 0.14, 0.16, 0.28);
+            drop(1180, 1740, 0.13, 0.11, 0.24, 0);
           }
         } else if (kind === 'mode_on') {
-          tone(196, 620, 0, 0.16, 0.016, 'triangle');
-          tone(880, 1318.5, 0.09, 0.14, 0.013, 'sine');
-          tone(1318.5, 1318.5, 0.17, 0.19, 0.010, 'sine');
+          whoosh(220, 2200, 0.42, 0.17, 0, 3.4);
+          click(3100, 0.09, 0.06);
+          glass(783.99, 0.55, 0.09, 0.12, -0.15);
+          glass(1174.66, 0.65, 0.08, 0.20, 0.20);
         } else if (kind === 'mode_off') {
-          tone(740, 310, 0, 0.14, 0.014, 'sine');
-          tone(440, 220, 0.05, 0.12, 0.009, 'triangle');
+          whoosh(1600, 320, 0.32, 0.13, 0, 2.6);
+          pluck(523.25, 0.85, 0.14, 0.06, -0.15);
+          pluck(392.00, 0.95, 0.13, 0.15, 0.15);
         } else if (kind === 'skin') {
-          tone(980, 1480, 0, 0.032, 0.013, 'triangle');
+          if (isJarvis) {
+            click(3400, 0.09, 0);
+            glass(1046.5, 0.26, 0.07, 0.02, 0.1);
+          } else {
+            drop(820, 1340, 0.10, 0.12, 0, 0);
+          }
         } else if (kind === 'pet_happy') {
           if (isJarvis) {
-            tone(820, 1280, 0, 0.065, 0.014, 'triangle');
-            tone(1160, 960, 0.06, 0.08, 0.012, 'sine');
+            glass(987.77, 0.28, 0.08, 0, -0.14);
+            glass(1318.5, 0.36, 0.08, 0.07, 0.16);
           } else {
-            tone(640, 920, 0, 0.085, 0.014, 'sine');
-            tone(142, 126, 0.04, 0.14, 0.011, 'triangle');
+            drop(660, 1220, 0.11, 0.14, 0, -0.12);
+            pluck(587.33, 0.65, 0.14, 0.04, 0.14);
           }
         } else if (kind === 'pet_spin') {
           if (isJarvis) {
-            tone(460, 1520, 0, 0.18, 0.014, 'triangle');
-            tone(1320, 1760, 0.16, 0.09, 0.012, 'sine');
+            whoosh(520, 2400, 0.28, 0.13, 0, 4.0);
+            glass(1174.66, 0.32, 0.08, 0.10, 0);
           } else {
-            tone(783.99, 783.99, 0, 0.07, 0.012, 'sine');
-            tone(987.77, 987.77, 0.055, 0.08, 0.012, 'sine');
-            tone(1318.5, 1318.5, 0.11, 0.14, 0.013, 'sine');
+            pluck(587.33, 0.55, 0.12, 0, -0.2);
+            pluck(783.99, 0.60, 0.12, 0.06, 0);
+            pluck(1046.5, 0.72, 0.12, 0.12, 0.22);
           }
         } else if (kind === 'pet_sleep') {
-          tone(isJarvis ? 660 : 520, isJarvis ? 260 : 330, 0, 0.16, 0.012, 'sine');
+          if (isJarvis) {
+            glass(659.25, 0.45, 0.07, 0, 0);
+            whoosh(900, 240, 0.28, 0.09, 0.02, 2.2);
+          } else {
+            drop(960, 520, 0.16, 0.11, 0, 0);
+          }
         } else if (kind === 'pet_wake') {
-          tone(isJarvis ? 440 : 420, isJarvis ? 880 : 690, 0, 0.11, 0.013, 'sine');
+          if (isJarvis) {
+            click(2600, 0.08, 0);
+            glass(880.0, 0.35, 0.08, 0.04, 0);
+          } else {
+            drop(580, 1080, 0.13, 0.12, 0, 0);
+          }
         }
       };
       if (ctxA.state === 'running') fire();
@@ -3337,21 +3031,44 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     setTimeout(() => sp.remove(), 780);
   }
 
-  function notifyPetTaskDone() {
+  function notifyPetTaskDone(durMs = 1500) {
     const pet = document.getElementById(PET_ID);
     if (!pet || pet.dataset.agyPetSleep === '1') return;
     const isJ = Boolean(getState().jarvisMode);
+    const isLongTask = durMs >= 3500;
     pet.classList.remove('agy-pet-happy', 'agy-pet-done');
-    void pet.offsetWidth;
-    pet.classList.add('agy-pet-happy', 'agy-pet-done');
-    spawnPetSpark(pet, isJ ? '◈' : '✦');
-    showPetBubble(pet, isJ ? 'TASK VERIFIED · ✓' : 'Xong rồi nè! ✓', 2300);
+    pet.dataset.agyPetMood = isLongTask ? 'celebrate' : 'happy';
+    requestAnimationFrame(() => {
+      if (pet && pet.isConnected) pet.classList.add('agy-pet-happy', 'agy-pet-done');
+    });
+    spawnPetSpark(pet, isJ ? (isLongTask ? '◈✦◈' : '◈') : (isLongTask ? '✦ ★ ✦' : '✦'));
+    showPetBubble(pet, isJ ? (isLongTask ? 'MISSION COMPLETE · 100% ✓' : 'TASK VERIFIED · ✓') : (isLongTask ? 'Giỏi quá! Xong tác vụ dài rồi! ★' : 'Xong rồi nè! ✓'), 2400);
     if (window.__AGY_PET_DONE_T__) clearTimeout(window.__AGY_PET_DONE_T__);
     window.__AGY_PET_DONE_T__ = setTimeout(() => {
       window.__AGY_PET_DONE_T__ = 0;
       const el = document.getElementById(PET_ID);
-      if (el) el.classList.remove('agy-pet-happy', 'agy-pet-done');
-    }, 1800);
+      if (el) {
+        el.classList.remove('agy-pet-happy', 'agy-pet-done');
+        if (el.dataset.agyPetMood === 'celebrate' || el.dataset.agyPetMood === 'happy') delete el.dataset.agyPetMood;
+      }
+    }, isLongTask ? 2400 : 1800);
+  }
+
+  function syncPetMood(isThinking) {
+    const pet = document.getElementById(PET_ID);
+    if (!pet || pet.dataset.agyPetSleep === '1') return;
+    if (pet.dataset.agyPetMood === 'celebrate' || pet.dataset.agyPetMood === 'happy') return;
+    if (isThinking) {
+      if (pet.dataset.agyPetMood !== 'thinking') pet.dataset.agyPetMood = 'thinking';
+      return;
+    }
+    const h = new Date().getHours();
+    const isLateNight = (h >= 23 || h < 5);
+    if (isLateNight) {
+      if (pet.dataset.agyPetMood !== 'night') pet.dataset.agyPetMood = 'night';
+    } else if (pet.dataset.agyPetMood) {
+      delete pet.dataset.agyPetMood;
+    }
   }
 
   function syncComposerPet(shell, enabled) {
@@ -3666,26 +3383,31 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const thinking = shell.dataset.agyThinking === '1';
     const now = Date.now();
     const aurora = document.getElementById(AURORA_ID);
+    const comp = shell.querySelector('.surface-composer');
+    syncPetMood(thinking);
     if (thinking) {
-      // J1: Token-Reactive Soft Wave Core pulse for J.A.R.V.I.S. JW-4C silk ribbons
-      if (st.jarvisMode && typeof window.__AGY_JARVIS_STREAM_PULSE__ === 'function') {
+      // J1 + J5: Token-Reactive Soft Wave Core & Specular Composer Rim pulse
+      if (st.jarvisMode) {
         const lastPulse = window.__AGY_STREAM_PULSE_TS__ || 0;
         if ((now - lastPulse) >= 85) {
           const cards = shell.querySelectorAll('[data-testid="agent-response"]');
           const lastCard = cards.length ? cards[cards.length - 1] : null;
           const curLen = lastCard ? lastCard.textContent.length : 0;
           const prevLen = window.__AGY_STREAM_PREV_LEN__ || 0;
+          if (!window.__AGY_STREAM_START_LEN__) window.__AGY_STREAM_START_LEN__ = curLen;
           if (curLen !== prevLen) {
             window.__AGY_STREAM_PREV_LEN__ = curLen;
             window.__AGY_STREAM_PULSE_TS__ = now;
             const delta = Math.abs(curLen - prevLen);
             const amp = Math.min(1, 0.36 + Math.min(delta, 90) / 140);
-            window.__AGY_JARVIS_STREAM_PULSE__(amp);
+            if (typeof window.__AGY_JARVIS_STREAM_PULSE__ === 'function') window.__AGY_JARVIS_STREAM_PULSE__(amp);
+            if (comp) comp.style.setProperty('--agy-stream-glow', amp.toFixed(2));
           }
         }
       }
       if (!window.__AGY_THINK_START__) {
         window.__AGY_THINK_START__ = now;
+        window.__AGY_STREAM_START_LEN__ = 0;
         const lastStartSfx = window.__AGY_LAST_START_SFX_TS__ || 0;
         if ((now - lastStartSfx) >= 1800 && st.bootSfx) {
           window.__AGY_LAST_START_SFX_TS__ = now;
@@ -3704,6 +3426,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     } else if (window.__AGY_THINK_START__) {
       const dur = now - window.__AGY_THINK_START__;
       window.__AGY_THINK_START__ = 0;
+      if (comp) comp.style.removeProperty('--agy-stream-glow');
+
+      // J5: Discreet translucent J.A.R.V.I.S. processing telemetry pill at end of finished card
+      if (st.jarvisMode && dur >= 900) {
+        const cards = shell.querySelectorAll('[data-testid="agent-response"]');
+        const lastCard = cards.length ? cards[cards.length - 1] : null;
+        if (lastCard) {
+          const chars = Math.max(0, (lastCard.textContent.length || 0) - (window.__AGY_STREAM_START_LEN__ || 0));
+          const sec = (dur / 1000).toFixed(1);
+          const tokRate = chars > 24 ? Math.max(8, Math.round((chars / 4) / Math.max(0.4, dur / 1000))) : 0;
+          let tp = lastCard.querySelector(':scope > .agy-j-resp-telem');
+          if (!tp) {
+            tp = document.createElement('div');
+            tp.className = 'agy-j-resp-telem';
+            lastCard.appendChild(tp);
+          }
+          tp.textContent = tokRate > 0 ? `◈ ${sec}s · ~${tokRate} tok/s · JW-4C` : `◈ ${sec}s · JW-4C`;
+        }
+      }
+      window.__AGY_STREAM_START_LEN__ = 0;
+
       if (aurora) {
         aurora.classList.remove('agy-aurora-active');
         if (dur >= 600 && st.thinkingGlow !== false) {
@@ -3725,10 +3468,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (dur >= 1200 && (now - lastChime) >= 2500) {
         window.__AGY_LAST_CHIME_TS__ = now;
         if (st.bootSfx) playStageSfx('task_done');
-        notifyPetTaskDone();
+        notifyPetTaskDone(dur);
       }
     } else if (aurora && aurora.classList.contains('agy-aurora-active')) {
       aurora.classList.remove('agy-aurora-active');
+      if (comp) comp.style.removeProperty('--agy-stream-glow');
     }
   }
 
@@ -3834,6 +3578,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (window.__AGY_TOOLS_INST__ && typeof window.__AGY_TOOLS_INST__.closeAll === 'function') {
       try { window.__AGY_TOOLS_INST__.closeAll(); } catch (e) {}
     }
+    if (window.__AGY_AMBIENT_INST__ && typeof window.__AGY_AMBIENT_INST__.cleanupAll === 'function') {
+      try { window.__AGY_AMBIENT_INST__.cleanupAll(); } catch (e) {}
+    }
+    window.__AGY_AMBIENT_INST__ = null;
+    window.__AGY_SFX_BUS__ = null;
     teardownCraftDom();
     if (window.__AGY_SFX_IDLE_T__) {
       clearTimeout(window.__AGY_SFX_IDLE_T__);
@@ -3926,6 +3675,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const eng = window.__AGY_AMBIENT_AUDIO__;
     return (eng && typeof eng.getBassLevel === 'function') ? eng.getBassLevel() : 0;
   };
+  window.__AGY_UPDATE_MICRO_HUD__ = updateMicroHud;
   window.__AGY_SET_AMBIENT_SOUND__ = setAmbientSound;
   window.__AGY_CYCLE_AMBIENT__ = cycleAmbientSound;
   window.__AGY_POMO_TOGGLE__ = togglePomo;

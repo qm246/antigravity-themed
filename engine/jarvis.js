@@ -54,7 +54,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   };
 
   if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
-    try { window.__AGY_JARVIS_CLEANUP__(); } catch (e) {}
+    try { window.__AGY_JARVIS_CLEANUP__(false); } catch (e) {}
   }
 
   // Metal-backed WebGL2 GLSL Volumetric Neural Core & Arc Reactor Mark 85 Worker
@@ -70,6 +70,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
+    let clockRad = 0, sClockRad = 0, hibernated = false;
     let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
@@ -489,6 +490,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       smy += (my - smy) * Math.min(1, dt * 5);
       scxFrac += (cxFrac - scxFrac) * Math.min(1, dt * 8);
       scyFrac += (cyFrac - scyFrac) * Math.min(1, dt * 8);
+      sClockRad += (clockRad - sClockRad) * Math.min(1, dt * 6);
 
       if (step && thinking && ts >= nextPulseAt) {
         pulseR = 0.25; pulseAlpha = 0.65; pulseEmerald = 0;
@@ -516,11 +518,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       lastResSig = resSig;
 
       const dimFactor = Math.max(0.26, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
-      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16);
+      const clockFrameBoost = sClockRad > 24 ? 0.92 : 1.0;
+      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16) * clockFrameBoost;
       const cx = (W * scxFrac + smx * 14) * dpr;
       const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
-      const rad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr * (1 + energy * 0.07 + liveAmp * 0.06);
+      const baseRad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr;
+      const lockedRad = sClockRad > 24 ? Math.max(baseRad, Math.min(Math.min(W, H) * 0.36 * dpr, sClockRad * 1.16 * dpr)) : baseRad;
+      const rad = lockedRad * (1 + energy * 0.07 + liveAmp * 0.06);
 
       gl.disable(gl.BLEND);
       gl.useProgram(progBg);
@@ -697,6 +702,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (m.coreMode) coreMode = m.coreMode;
         if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
+        if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
         thinking = Boolean(m.thinking);
         hasMsgs = Boolean(m.hasMsgs);
         dimming = Number(m.dimming) || 69;
@@ -715,22 +721,40 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         W = m.w; H = m.h;
         if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
         if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
+        if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
         baseDpr = Math.min(Number(m.dpr) || 1, 1.25);
         curDpr = Math.min(curDpr, baseDpr);
         dpr = curDpr;
         const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
         if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
         lastActiveTs = performance.now();
-        if (!running) renderOne(performance.now(), false);
+        if (!running && !hibernated) renderOne(performance.now(), false);
+      } else if (m.type === 'hibernate') {
+        hibernated = Boolean(m.on);
+        if (hibernated) {
+          running = false;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          lastTs = 0;
+        } else {
+          lastActiveTs = performance.now();
+          if (m.animate) {
+            running = true;
+            if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+          } else {
+            renderOne(performance.now(), false);
+          }
+        }
       } else if (m.type === 'state') {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
         if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
         if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
+        if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
         if (m.thinking !== undefined) thinking = Boolean(m.thinking);
         if (m.hasMsgs !== undefined) hasMsgs = Boolean(m.hasMsgs);
         if (m.dimming !== undefined) dimming = Number(m.dimming) || 69;
         lastActiveTs = performance.now();
+        if (hibernated) return;
         if (m.animate !== undefined) {
           running = Boolean(m.animate);
           if (running) {
@@ -856,25 +880,86 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   function isCanvasAllowed(st) {
     if (!st || !st.jarvisMode || !st.jarvisBackdrop || !st.wpEnabled || st.focusMode) return false;
-    if (document.hidden || window.__AGY_WIN_BLURRED__ || st.videoPaused || isVideoBatteryBlocked(st)) return false;
+    if (document.hidden || window.__AGY_WIN_BLURRED__ || window.__AGY_BOOT_ACTIVE__ || st.videoPaused || isVideoBatteryBlocked(st)) return false;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     return true;
   }
 
   let layoutRo = null;
   function computeCenterFrac(shell, layer) {
-    if (!layer) return [0.5, 0.5];
+    if (!layer) return [0.5, 0.5, 0];
     const lr = layer.getBoundingClientRect();
-    if (lr.width < 120 || lr.height < 120) return [0.5, 0.5];
+    if (lr.width < 120 || lr.height < 120) return [0.5, 0.5, 0];
     const mainBody = shell && shell.querySelector('[data-main-content-body="true"]');
     const mr = mainBody ? mainBody.getBoundingClientRect() : lr;
     const fx = Math.max(0.25, Math.min(0.85, (mr.left - lr.left + mr.width * 0.5) / lr.width));
-    const fy = Math.max(0.32, Math.min(0.66, (mr.top - lr.top + mr.height * 0.50) / lr.height));
-    window.__AGY_JARVIS_CENTER__ = { fx: Number(fx.toFixed(4)), fy: Number(fy.toFixed(4)), px: Math.round(lr.left + lr.width * fx), py: Math.round(lr.top + lr.height * fy) };
-    return [fx, fy];
+    let fy = Math.max(0.32, Math.min(0.66, (mr.top - lr.top + mr.height * 0.50) / lr.height));
+    // J4: Clock <-> Gyroscope Orbital Lock when Home ambient clock is visible
+    let clockRad = 0;
+    const clk = document.getElementById('agy-ambient-clock');
+    if (clk && clk.offsetWidth > 40 && clk.offsetHeight > 20) {
+      const cr = clk.getBoundingClientRect();
+      clockRad = Math.round(Math.max(cr.width * 0.50, cr.height * 0.72));
+      const clkCy = cr.top - lr.top + cr.height * 0.50;
+      const bodyCy = mr.top - lr.top + mr.height * 0.50;
+      // Blend softly toward clock orbital axis when clock sits near center/upper stage
+      const targetY = (clkCy < bodyCy) ? (bodyCy * 0.78 + clkCy * 0.22) : bodyCy;
+      fy = Math.max(0.30, Math.min(0.66, targetY / lr.height));
+    }
+    window.__AGY_JARVIS_CENTER__ = {
+      fx: Number(fx.toFixed(4)),
+      fy: Number(fy.toFixed(4)),
+      px: Math.round(lr.left + lr.width * fx),
+      py: Math.round(lr.top + lr.height * fy),
+      clockRad
+    };
+    return [fx, fy, clockRad];
+  }
+
+  function reapParkedWorker() {
+    if (window.__AGY_JARVIS_REAP_T__) {
+      clearTimeout(window.__AGY_JARVIS_REAP_T__);
+      window.__AGY_JARVIS_REAP_T__ = 0;
+    }
+    const pk = window.__AGY_JARVIS_PARKED__;
+    if (!pk) return;
+    window.__AGY_JARVIS_PARKED__ = null;
+    try { pk.worker.postMessage({ type: 'stop' }); } catch (e) {}
+    try { pk.worker.terminate(); } catch (e) {}
+    try { if (pk.workerUrl) URL.revokeObjectURL(pk.workerUrl); } catch (e) {}
+    try { if (pk.canvas && pk.canvas.parentNode) pk.canvas.remove(); } catch (e) {}
+  }
+
+  function parkWorkerCanvas() {
+    if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
+    if (audioTimer) { clearInterval(audioTimer); audioTimer = 0; }
+    if (!worker || !activeCanvas) {
+      destroyWorkerCanvas();
+      return;
+    }
+    reapParkedWorker();
+    try { worker.postMessage({ type: 'hibernate', on: true }); } catch (e) {}
+    activeCanvas.classList.remove('agy-j-bg-on');
+    activeCanvas.style.display = 'none';
+    if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
+    window.__AGY_JARVIS_PARKED__ = {
+      worker,
+      workerUrl,
+      canvas: activeCanvas,
+      webgl2: Boolean(window.__AGY_JARVIS_WEBGL2__),
+      renderer: window.__AGY_JARVIS_RENDERER__ || '',
+      glErr: window.__AGY_JARVIS_GL_ERR__ || ''
+    };
+    worker = null;
+    workerUrl = '';
+    activeCanvas = null;
+    window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
+    window.__AGY_JARVIS_HIBERNATED__ = true;
+    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 45000);
   }
 
   function destroyWorkerCanvas() {
+    reapParkedWorker();
     if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
     if (audioTimer) { clearInterval(audioTimer); audioTimer = 0; }
     if (worker) {
@@ -893,6 +978,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
+    window.__AGY_JARVIS_HIBERNATED__ = false;
     window.__AGY_JARVIS_WEBGL2__ = false;
     window.__AGY_JARVIS_RENDERER__ = '';
     window.__AGY_JARVIS_GL_ERR__ = '';
@@ -903,7 +989,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const st = getState();
     const shell = findActiveShell();
     const layer = document.getElementById('agy-live-bg-layer');
-    const [cxFrac, cyFrac] = computeCenterFrac(shell, layer);
+    const [cxFrac, cyFrac, clockRad] = computeCenterFrac(shell, layer);
     const hasMsgs = Boolean(shell && shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
     worker.postMessage({
       type: 'state',
@@ -913,6 +999,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       hasMsgs,
       cxFrac,
       cyFrac,
+      clockRad,
       dimming: Number(st.dimming) || 69,
       animate: isCanvasAllowed(st),
     });
@@ -923,13 +1010,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const layer = activeCanvas.parentElement;
     const r = layer.getBoundingClientRect();
     if (r.width < 120 || r.height < 120) return;
-    const [cxFrac, cyFrac] = computeCenterFrac(findActiveShell(), layer);
+    const [cxFrac, cyFrac, clockRad] = computeCenterFrac(findActiveShell(), layer);
     worker.postMessage({
       type: 'resize',
       w: Math.floor(r.width),
       h: Math.floor(r.height),
       cxFrac,
       cyFrac,
+      clockRad,
       dpr: Math.min(window.devicePixelRatio || 1, 1.5),
     });
   }
@@ -968,8 +1056,41 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     layer.classList.remove('agy-bg-hidden');
 
     if (activeCanvas && activeCanvas.isConnected && activeCanvas.parentElement === layer && worker) {
+      activeCanvas.style.display = '';
       activeCanvas.classList.add('agy-j-bg-on');
       postWorkerState();
+      syncAudioPump();
+      return;
+    }
+
+    // P4: Instant zero-compile wake from 45s hibernated WebGL2 Worker!
+    if (window.__AGY_JARVIS_PARKED__) {
+      if (window.__AGY_JARVIS_REAP_T__) {
+        clearTimeout(window.__AGY_JARVIS_REAP_T__);
+        window.__AGY_JARVIS_REAP_T__ = 0;
+      }
+      const pk = window.__AGY_JARVIS_PARKED__;
+      window.__AGY_JARVIS_PARKED__ = null;
+      worker = pk.worker;
+      workerUrl = pk.workerUrl;
+      activeCanvas = pk.canvas;
+      if (activeCanvas.parentElement !== layer) layer.insertBefore(activeCanvas, layer.firstChild);
+      activeCanvas.style.display = '';
+      window.__AGY_JARVIS_WEBGL2__ = pk.webgl2;
+      window.__AGY_JARVIS_RENDERER__ = pk.renderer;
+      window.__AGY_JARVIS_GL_ERR__ = pk.glErr;
+      window.__AGY_JARVIS_WORKER_ACTIVE__ = true;
+      window.__AGY_JARVIS_HIBERNATED__ = false;
+      window.__AGY_JARVIS_WARM_WAKE_CNT__ = (window.__AGY_JARVIS_WARM_WAKE_CNT__ || 0) + 1;
+      const mainBody = shell.querySelector('[data-main-content-body="true"]');
+      if (mainBody && typeof ResizeObserver === 'function') {
+        layoutRo = new ResizeObserver(() => syncWorkerResize());
+        layoutRo.observe(mainBody);
+      }
+      worker.postMessage({ type: 'hibernate', on: false, animate: isCanvasAllowed(st) });
+      syncWorkerResize();
+      postWorkerState();
+      requestAnimationFrame(() => { if (activeCanvas && activeCanvas.isConnected) activeCanvas.classList.add('agy-j-bg-on'); });
       syncAudioPump();
       return;
     }
@@ -999,7 +1120,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           }
         };
         const hasMsgs = Boolean(shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
-        const [cxFrac, cyFrac] = computeCenterFrac(shell, layer);
+        const [cxFrac, cyFrac, clockRad] = computeCenterFrac(shell, layer);
         worker.postMessage({
           type: 'init',
           canvas: off,
@@ -1008,6 +1129,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           dpr,
           cxFrac,
           cyFrac,
+          clockRad,
           skin: getSkin(st),
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           thinking: shell.dataset.agyThinking === '1',
@@ -1239,13 +1361,19 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     syncAudioPump();
   }
 
-  function cleanup() {
+  function cleanup(hard = false) {
     if (telemTimer) { clearInterval(telemTimer); telemTimer = 0; }
     if (doneFlashTimer) { clearTimeout(doneFlashTimer); doneFlashTimer = 0; }
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
-    destroyWorkerCanvas();
-    [STYLE_ID, FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
+    if (hard) {
+      destroyWorkerCanvas();
+      const cssEl = document.getElementById(STYLE_ID);
+      if (cssEl) cssEl.remove();
+    } else {
+      parkWorkerCanvas();
+    }
+    [FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
@@ -1254,6 +1382,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_CLEANUP__ = null;
     window.__AGY_JARVIS_STREAM_PULSE__ = null;
     window.__AGY_JARVIS_SET_CALM__ = null;
+    window.__AGY_JARVIS_SET_PAUSED__ = null;
     window.__AGY_JARVIS_CYCLE_SKIN__ = null;
     window.__AGY_JARVIS_TOGGLE_CORE__ = null;
   }
@@ -1286,6 +1415,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   };
   window.__AGY_JARVIS_SET_CALM__ = (on) => {
     if (worker && !document.hidden) worker.postMessage({ type: 'calm', calm: Boolean(on) });
+  };
+  window.__AGY_JARVIS_SET_PAUSED__ = (paused) => {
+    if (!worker) return;
+    if (paused) worker.postMessage({ type: 'hibernate', on: true });
+    else worker.postMessage({ type: 'hibernate', on: false, animate: isCanvasAllowed(getState()) });
   };
   window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
   window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;

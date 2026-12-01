@@ -1447,9 +1447,43 @@
       clearInterval(window.__AGY_BOOT_HEX__);
       window.__AGY_BOOT_HEX__ = null;
     }
+    if (window.__AGY_BOOT_UI_RAF__) {
+      cancelAnimationFrame(window.__AGY_BOOT_UI_RAF__);
+      window.__AGY_BOOT_UI_RAF__ = 0;
+    }
+    if (window.__AGY_BOOT_WORKER__) {
+      try { window.__AGY_BOOT_WORKER__.terminate(); } catch (e) {}
+      window.__AGY_BOOT_WORKER__ = null;
+    }
+    if (window.__AGY_BOOT_WORKER_URL__) {
+      try { URL.revokeObjectURL(window.__AGY_BOOT_WORKER_URL__); } catch (e) {}
+      window.__AGY_BOOT_WORKER_URL__ = '';
+    }
+    if (window.__AGY_BOOT_VOICE_SRC__) {
+      try { window.__AGY_BOOT_VOICE_SRC__.stop(); } catch (e) {}
+      window.__AGY_BOOT_VOICE_SRC__ = null;
+    }
     if (window.__AGY_BOOT_KEYDOWN__) {
       window.removeEventListener('keydown', window.__AGY_BOOT_KEYDOWN__, true);
       window.__AGY_BOOT_KEYDOWN__ = null;
+    }
+  }
+
+  function setBootBgPaused(paused) {
+    window.__AGY_BOOT_ACTIVE__ = Boolean(paused);
+    const vid = $id('agy-live-bg-video');
+    if (vid) {
+      if (paused) {
+        try { if (!vid.paused) vid.pause(); } catch (e) {}
+      } else {
+        const st = getState();
+        if (!st.videoPaused && !document.hidden && !window.__AGY_WIN_BLURRED__ && !isVideoBatteryBlocked(st)) {
+          try { const p = vid.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+        }
+      }
+    }
+    if (typeof window.__AGY_JARVIS_SET_PAUSED__ === 'function') {
+      try { window.__AGY_JARVIS_SET_PAUSED__(Boolean(paused)); } catch (e) {}
     }
   }
 
@@ -1496,6 +1530,7 @@
     if (fl) fl.remove();
     const st = $id('agy-boot-styles');
     if (st) st.remove();
+    setBootBgPaused(false);
   }
 
   function mountBootSequence(forceReplay = false, modeOverride = '') {
@@ -2031,7 +2066,17 @@
 
   function removeCustomTheme() {
     if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
-      try { window.__AGY_JARVIS_CLEANUP__(); } catch (e) {}
+      try { window.__AGY_JARVIS_CLEANUP__(true); } catch (e) {}
+    }
+    if (window.__AGY_JARVIS_REAP_T__) {
+      clearTimeout(window.__AGY_JARVIS_REAP_T__);
+      window.__AGY_JARVIS_REAP_T__ = 0;
+    }
+    if (window.__AGY_JARVIS_PARKED__) {
+      try { window.__AGY_JARVIS_PARKED__.worker.terminate(); } catch (e) {}
+      try { URL.revokeObjectURL(window.__AGY_JARVIS_PARKED__.workerUrl); } catch (e) {}
+      try { if (window.__AGY_JARVIS_PARKED__.canvas) window.__AGY_JARVIS_PARKED__.canvas.remove(); } catch (e) {}
+      window.__AGY_JARVIS_PARKED__ = null;
     }
     if (typeof window.__AGY_READER_CLEANUP__ === 'function') {
       try { window.__AGY_READER_CLEANUP__(); } catch (e) {}
@@ -2728,7 +2773,8 @@
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
     syncEmptyGreeting, cycleNextScene, syncLiveMediaAccent,
     mountBootSequence, triggerSketchBloomReveal,
-    openCustomThemeModal, openQuickPalette
+    openCustomThemeModal, openQuickPalette,
+    loadLazyModule, setBootBgPaused
   };
 
   invalidateStateCache();
