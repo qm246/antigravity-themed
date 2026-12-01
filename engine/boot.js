@@ -14,14 +14,14 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     setBootBgPaused,
   } = ctx;
 
-  // J10: Curated 6 Tri-Color Stark Signature Palettes
+  // J10: Curated 6 Vivid Tri-Color Stark Signature Palettes
   const JARVIS_SKINS = {
-    malibu: { primary: '#22d3ee', sec: '#fbbf24', code: 'MALIBU', title: 'JP-2 · MALIBU ARC PALLADIUM' },
-    mark85: { primary: '#60a5fa', sec: '#f59e0b', code: 'MK-85', title: 'JP-3 · MK-85 NANO TITANIUM' },
-    friday: { primary: '#3b82f6', sec: '#2dd4bf', code: 'FRIDAY', title: 'JP-5 · F.R.I.D.A.Y. QUANTUM SAPPHIRE' },
-    bifrost: { primary: '#fbbf24', sec: '#38bdf8', code: 'BIFROST', title: 'JP-6 · STARK BIFROST PRISM' },
-    kimoyo: { primary: '#38bdf8', sec: '#a78bfa', code: 'KIMOYO', title: 'JP-7 · WAKANDA KIMOYO HOLO' },
-    tungsten: { primary: '#eab308', sec: '#7dd3fc', code: 'TUNGSTEN', title: 'JP-8 · ORBITAL STEALTH TUNGSTEN' },
+    malibu: { primary: '#00e5ff', sec: '#ffb800', code: 'MALIBU', title: 'JP-2 · MALIBU ARC PALLADIUM' },
+    mark85: { primary: '#3898ff', sec: '#ff9f0a', code: 'MK-85', title: 'JP-3 · MK-85 NANO TITANIUM' },
+    friday: { primary: '#2584ff', sec: '#00e8c6', code: 'FRIDAY', title: 'JP-5 · F.R.I.D.A.Y. QUANTUM SAPPHIRE' },
+    bifrost: { primary: '#ffba12', sec: '#0ec4ff', code: 'BIFROST', title: 'JP-6 · STARK BIFROST PRISM' },
+    kimoyo: { primary: '#18c6ff', sec: '#b06cff', code: 'KIMOYO', title: 'JP-7 · WAKANDA KIMOYO HOLO' },
+    tungsten: { primary: '#f5b812', sec: '#38c4ff', code: 'TUNGSTEN', title: 'JP-8 · ORBITAL STEALTH TUNGSTEN' },
   };
 
   function pickJarvisVoiceSpec() {

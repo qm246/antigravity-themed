@@ -496,7 +496,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
             ${procRows}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px;">
-            <button type="button" class="agy-insp-btn" data-insp="trim">⚡ Trim Daemon RAM</button>
+            <button type="button" class="agy-insp-btn" data-insp="trim">🧹 Giải phóng RAM (V8 + Daemon)</button>
             <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻ Refresh</button>
           </div>
         </div>
@@ -527,27 +527,21 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
         closeSystemInspector();
       } else if (act === 'refresh') {
         loadProcs();
-      } else if (act === 'trim' && base) {
+      } else if (act === 'trim') {
         btn.disabled = true;
-        btn.textContent = 'Trimming...';
-        fetch(`${base}/trim_ram`, { method: 'POST', headers: authHeaders })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((res) => {
+        btn.textContent = 'Đang giải phóng...';
+        const runPurge = typeof window.__AGY_PURGE_RAM__ === 'function'
+          ? window.__AGY_PURGE_RAM__()
+          : (base ? fetch(`${base}/trim_ram?deep=1`, { method: 'POST', headers: authHeaders }).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null));
+        runPurge
+          .then(() => {
             if (!box.isConnected) return;
-            if (res && res.ok) {
-              if (typeof showQuickToast === 'function') {
-                showQuickToast(`⚡ Daemon RAM: ${(res.afterKb / 1024).toFixed(2)} MB (giải phóng ${res.freedKb} KB)`);
-              }
-              loadProcs();
-            } else {
-              btn.disabled = false;
-              btn.textContent = '⚡ Trim Daemon RAM';
-            }
+            loadProcs();
           })
           .catch(() => {
             if (btn.isConnected) {
               btn.disabled = false;
-              btn.textContent = '⚡ Trim Daemon RAM';
+              btn.textContent = '🧹 Giải phóng RAM (V8 + Daemon)';
             }
           });
       }

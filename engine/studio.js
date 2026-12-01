@@ -907,12 +907,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;">
               ${[
-                ['malibu', 'JP-2 Malibu Arc', '#22d3ee', '#fbbf24', '#e0f7ff', 'Palladium trắng băng · Cyan · Vàng'],
-                ['mark85', 'JP-3 MK-85 Nano', '#60a5fa', '#f59e0b', '#e2e8f0', 'Titan bạch kim · Sapphire · Đồng'],
-                ['friday', 'JP-5 F.R.I.D.A.Y.', '#3b82f6', '#2dd4bf', '#f8fafc', 'Cobalt lượng tử · Ngọc băng · Bạc'],
-                ['bifrost', 'JP-6 Stark Bifrost', '#fbbf24', '#38bdf8', '#818cf8', 'Vàng nắng · Holo lam · Tím chàm'],
-                ['kimoyo', 'JP-7 Kimoyo Holo', '#38bdf8', '#a78bfa', '#f1f5f9', 'Điện lam · Vibranium · Bạc trắng'],
-                ['tungsten', 'JP-8 Tungsten Ops', '#eab308', '#7dd3fc', '#cbd5e1', 'Champagne trầm · Thép xanh · Đêm']
+                ['malibu', 'JP-2 Malibu Arc', '#00e5ff', '#ffb800', '#7df3ff', 'Palladium băng · Arc Cyan · Vàng'],
+                ['mark85', 'JP-3 MK-85 Nano', '#3898ff', '#ff9f0a', '#a5d8ff', 'Sapphire · Nano Gold · Titan băng'],
+                ['friday', 'JP-5 F.R.I.D.A.Y.', '#2584ff', '#00e8c6', '#93eaff', 'Cobalt điện · Ngọc bích · Tia bạc'],
+                ['bifrost', 'JP-6 Stark Bifrost', '#ffba12', '#0ec4ff', '#8b76ff', 'Vàng rực · Holo lam · Tím chàm'],
+                ['kimoyo', 'JP-7 Kimoyo Holo', '#18c6ff', '#b06cff', '#d8b4fe', 'Điện lam · Vibranium · Thạch anh'],
+                ['tungsten', 'JP-8 Tungsten Ops', '#f5b812', '#38c4ff', '#fde082', 'Champagne đậm · Thép lam · Đêm']
               ].map(([id, lbl, c1, c2, c3, sub]) => {
                 const active = st.jarvisStyle === id;
                 return `

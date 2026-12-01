@@ -2577,6 +2577,87 @@
     } catch (e) {}
   }
 
+  // Real 1-Click Deep RAM Purge: Renderer GC prep (lazy factories, AudioCtx, idle canvases, old code folds)
+  // + Rust Daemon /trim_ram?deep=1 (CDP HeapProfiler.collectGarbage + Memory.forciblyPurgeJavaScriptMemory + Daemon malloc pressure relief)
+  function purgeAllRam(opts = {}) {
+    if (window.__AGY_PURGE_IN_FLIGHT__) return window.__AGY_PURGE_IN_FLIGHT__;
+    const p = (async () => {
+      const st = getState();
+      // 1. Local renderer RAM cleanup before V8 major GC
+      let freedLocal = 0;
+      const idleMods = ['boot', 'reveal', 'tools'];
+      if (!$id('agy-custom-theme-modal-backdrop')) { window.__AGY_STUDIO_INST__ = null; idleMods.push('studio'); }
+      if (!$id('agy-quick-palette-backdrop')) idleMods.push('palette');
+      if (!$id('agy-wide-inspector') && !$id('agy-chat-finder') && !$id('agy-img-lightbox')) { window.__AGY_INSPECT_INST__ = null; idleMods.push('inspect'); }
+      const ambBusy = Boolean((st.ambientSound && st.ambientSound !== 'off') || (window.__AGY_POMO__ && window.__AGY_POMO__.active));
+      if (!ambBusy && !$id('agy-sys-inspector')) { window.__AGY_AMBIENT_INST__ = null; idleMods.push('ambient'); }
+      idleMods.forEach((m) => {
+        if (window.__AGY_LOADED_MODS__ && window.__AGY_LOADED_MODS__[m]) freedLocal++;
+        releaseOneShotModule(m);
+      });
+      if (window.__AGY_SFX_CTX__ && !window.__AGY_BOOT_ACTIVE__) {
+        try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
+        window.__AGY_SFX_CTX__ = null;
+        window.__AGY_SFX_BUS__ = null;
+        window.__AGY_VOICE_CUE_CACHE__ = null;
+        freedLocal++;
+      }
+      ['agy-video-xfade', 'agy-sketch-reveal-canvas', 'agy-live-bg-video-outgoing'].forEach((id) => {
+        const el = $id(id);
+        if (el) {
+          if (el.tagName === 'CANVAS') { el.width = 0; el.height = 0; }
+          el.remove();
+          freedLocal++;
+        }
+      });
+      // Fold open long code blocks (>35L) on older turns so Chromium releases layout/glyph caches
+      document.querySelectorAll('[data-agy-old-turn="1"] pre:not(.agy-code-collapsed)').forEach((pre) => {
+        const txt = (pre.textContent || '');
+        if (txt.length > 900 && txt.split('\n').length > 35) {
+          pre.classList.add('agy-code-collapsed');
+          freedLocal++;
+        }
+      });
+
+      // 2. Ask Rust Daemon to flush dist/md5 caches, run macOS malloc_zone_pressure_relief & CDP V8 Major GC
+      const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+      const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+      let res = null;
+      if (base) {
+        try {
+          const r = await fetch(`${base}/trim_ram?deep=1`, { method: 'POST', headers: hdrs });
+          if (r.ok) res = await r.json();
+        } catch (e) {}
+      }
+      if (res && res.telemetry) {
+        window.__AGY_LAST_TELEM__ = res.telemetry;
+        try { window.dispatchEvent(new CustomEvent('agy:telemetry', { detail: res.telemetry })); } catch (e) {}
+      }
+      if (typeof window.__AGY_JARVIS_PULSE_EMERALD__ === 'function') {
+        try { window.__AGY_JARVIS_PULSE_EMERALD__(); } catch (e) {}
+      }
+      if (!opts.silent && typeof showQuickToast === 'function') {
+        if (res && res.ok) {
+          const hf = Number(res.heapFreedMb || 0);
+          const ha = Number(res.heapAfterMb || 0);
+          const dMb = (Number(res.afterKb || 0) / 1024).toFixed(2);
+          const heapPart = ha > 0
+            ? (hf >= 0.05 ? `-${hf.toFixed(1)} MB V8 Heap (còn ${ha.toFixed(1)} MB)` : `V8 Heap tối ưu (${ha.toFixed(1)} MB)`)
+            : 'Cache cục bộ sạch';
+          showQuickToast(`🧹 RAM Purge: ${heapPart} · Daemon ${dMb} MB`);
+        } else {
+          showQuickToast(`🧹 Đã dọn ${freedLocal} module/cache cục bộ trong renderer`);
+        }
+      }
+      return { ok: true, freedLocal, daemon: res };
+    })().finally(() => {
+      window.__AGY_PURGE_IN_FLIGHT__ = null;
+    });
+    window.__AGY_PURGE_IN_FLIGHT__ = p;
+    return p;
+  }
+  window.__AGY_PURGE_RAM__ = purgeAllRam;
+
   function syncJarvisMode(stOverride) {
     const st = stOverride || getState();
     if (!st.jarvisMode) {
@@ -2879,7 +2960,7 @@
     syncEmptyGreeting, cycleNextScene, syncLiveMediaAccent,
     mountBootSequence, triggerSketchBloomReveal,
     openCustomThemeModal, openQuickPalette,
-    loadLazyModule, setBootBgPaused, releaseOneShotModule, normalizeJarvisStyle
+    loadLazyModule, setBootBgPaused, releaseOneShotModule, normalizeJarvisStyle, purgeAllRam
   };
 
   invalidateStateCache();

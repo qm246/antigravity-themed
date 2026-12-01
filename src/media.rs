@@ -16,7 +16,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024;
 const MAX_JSON_BODY: usize = 64 * 1024;
@@ -47,6 +47,7 @@ fn make_cached_gzip(raw: &[u8]) -> Option<Arc<Vec<u8>>> {
 struct DistCacheInner {
     entries: HashMap<String, CachedEngineAsset>,
     watcher: Option<crate::sys::DirWatcher>,
+    last_access: Instant,
 }
 
 type DistCache = Arc<Mutex<DistCacheInner>>;
@@ -183,6 +184,7 @@ impl MediaServer {
         let dist_cache: DistCache = Arc::new(Mutex::new(DistCacheInner {
             entries: init_entries,
             watcher: crate::sys::DirWatcher::new(&paths.dist_dir),
+            last_access: Instant::now(),
         }));
         let dist_cache_srv = Arc::clone(&dist_cache);
         let token_arc = Arc::new(auth_token.clone());
@@ -276,16 +278,28 @@ impl MediaServer {
         if let Ok(mut guard) = self.dist_cache.lock() {
             guard.entries.clear();
             guard.entries.shrink_to_fit();
+            guard.last_access = Instant::now();
         }
-        #[cfg(target_os = "macos")]
-        {
-            extern "C" {
-                fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+        trim_working_set();
+    }
+
+    // P18: Evict idle dist_cache entries after quiet window and return freed heap pages to macOS
+    pub fn evict_idle_dist_cache(&self, max_idle: Duration) -> bool {
+        let evicted = if let Ok(mut guard) = self.dist_cache.lock() {
+            if !guard.entries.is_empty() && guard.last_access.elapsed() >= max_idle {
+                guard.entries.clear();
+                guard.entries.shrink_to_fit();
+                true
+            } else {
+                false
             }
-            unsafe {
-                let _ = malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
-            }
+        } else {
+            false
+        };
+        if evicted {
+            trim_working_set();
         }
+        evicted
     }
 
     pub fn port(&self) -> u16 {
@@ -2924,6 +2938,7 @@ fn serve_engine_cached(
     let from_dist = file_path.starts_with(&paths.dist_dir);
     let cached_hit: Option<(Arc<Vec<u8>>, Option<Arc<Vec<u8>>>, String, &'static str)> = if from_dist {
         if let Ok(mut guard) = dist_cache.lock() {
+            guard.last_access = Instant::now();
             if guard.watcher.is_none() && paths.dist_dir.is_dir() {
                 guard.watcher = crate::sys::DirWatcher::new(&paths.dist_dir);
             }
@@ -3646,34 +3661,59 @@ fn handle_connection(
                 pos: 0,
             };
             let _ = read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY);
+            let deep = parse_query_param(query, "deep").as_deref() == Some("1");
             let before_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
             prune_glass_cache(&paths.themes_dir.join(".glass_cache"), 12);
             prune_glass_cache(&paths.themes_dir.join(".sketch_cache"), 16);
             if let Ok(mut guard) = md5_cache.lock() {
-                if guard.len() > 64 {
+                if deep || guard.len() > 64 {
                     guard.clear();
+                    guard.shrink_to_fit();
                 }
             }
             if let Ok(mut guard) = dist_cache.lock() {
                 guard.entries.clear();
+                guard.entries.shrink_to_fit();
             }
             trim_working_set();
+            let cdp_rep = if deep {
+                Some(crate::cdp::purge_open_pages_memory())
+            } else {
+                None
+            };
             let after_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
-            return send_json(
-                &mut stream,
-                "200 OK",
-                &json!({
-                    "ok": true,
-                    "beforeKb": before_kb,
-                    "afterKb": after_kb,
-                    "freedKb": before_kb.saturating_sub(after_kb)
-                }),
-                &cors_close,
-            );
+            let mut body = json!({
+                "ok": true,
+                "beforeKb": before_kb,
+                "afterKb": after_kb,
+                "freedKb": before_kb.saturating_sub(after_kb)
+            });
+            if let Some(cr) = cdp_rep {
+                let t = crate::sys::system_telemetry();
+                if let Some(obj) = body.as_object_mut() {
+                    obj.insert("pages".into(), cr["pages"].clone());
+                    obj.insert("heapBeforeMb".into(), cr["heapBeforeMb"].clone());
+                    obj.insert("heapAfterMb".into(), cr["heapAfterMb"].clone());
+                    obj.insert("heapFreedMb".into(), cr["heapFreedMb"].clone());
+                    obj.insert(
+                        "telemetry".into(),
+                        json!({
+                            "cpuPct": t.cpu_pct,
+                            "memUsedMb": t.mem_used_mb,
+                            "memTotalMb": t.mem_total_mb,
+                            "agyRamMb": t.agy_ram_mb,
+                            "agyProcCount": t.agy_proc_count,
+                            "daemonRamKb": t.daemon_ram_kb,
+                            "thermalLevel": t.thermal_level
+                        }),
+                    );
+                }
+            }
+            return send_json(&mut stream, "200 OK", &body, &cors_close);
         }
 
         if method == "GET" && pathname == "/local_ports" {

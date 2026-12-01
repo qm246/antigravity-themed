@@ -417,6 +417,103 @@ pub fn cleanup_open_pages() -> Result<usize> {
     Ok(cleared)
 }
 
+pub fn purge_open_pages_memory() -> Value {
+    let Some(info) = read_port_info() else {
+        return json!({ "pages": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
+    };
+    let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1200)) else {
+        return json!({ "pages": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
+    };
+    let pages = filter_antigravity_pages(targets);
+    let mut purged_pages = 0usize;
+    let mut before_total = 0.0f64;
+    let mut after_total = 0.0f64;
+
+    fn send_wait(ws: &mut WsClient, id: u64, method: &str, timeout: Duration) -> Option<Value> {
+        let req = json!({ "id": id, "method": method, "params": {} });
+        ws.send_text(&req.to_string()).ok()?;
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            match ws.read_event() {
+                Ok(WsEvent::Text(txt)) => {
+                    if let Ok(msg) = serde_json::from_str::<Value>(&txt) {
+                        if msg.get("id").and_then(Value::as_u64) == Some(id) {
+                            return msg.get("result").cloned();
+                        }
+                    }
+                }
+                Ok(WsEvent::Ping(data)) => {
+                    let _ = ws.send_pong(&data);
+                }
+                Ok(WsEvent::Close) => break,
+                Ok(_) => continue,
+                Err(_) => break,
+            }
+        }
+        None
+    }
+
+    fn extract_heap_bytes(metrics_res: Option<Value>) -> f64 {
+        metrics_res
+            .as_ref()
+            .and_then(|v| v.get("metrics"))
+            .and_then(Value::as_array)
+            .and_then(|arr| {
+                arr.iter().find(|m| {
+                    m.get("name").and_then(Value::as_str) == Some("JSHeapUsedSize")
+                })
+            })
+            .and_then(|m| m.get("value").and_then(Value::as_f64))
+            .unwrap_or(0.0)
+    }
+
+    for page in pages {
+        let Ok(mut ws) = connect_ws(&page.web_socket_debugger_url, Duration::from_millis(220)) else {
+            continue;
+        };
+        let _ = send_wait(&mut ws, 1, "Performance.enable", Duration::from_millis(400));
+        let b_bytes = extract_heap_bytes(send_wait(
+            &mut ws,
+            2,
+            "Performance.getMetrics",
+            Duration::from_millis(500),
+        ));
+        let _ = send_wait(&mut ws, 3, "HeapProfiler.enable", Duration::from_millis(400));
+        let _ = send_wait(
+            &mut ws,
+            4,
+            "HeapProfiler.collectGarbage",
+            Duration::from_millis(1200),
+        );
+        let _ = send_wait(
+            &mut ws,
+            5,
+            "HeapProfiler.collectGarbage",
+            Duration::from_millis(900),
+        );
+        let a_bytes = extract_heap_bytes(send_wait(
+            &mut ws,
+            6,
+            "Performance.getMetrics",
+            Duration::from_millis(500),
+        ));
+        ws.close();
+        purged_pages += 1;
+        before_total += b_bytes;
+        after_total += if a_bytes > 0.0 { a_bytes } else { b_bytes };
+    }
+
+    let b_mb = ((before_total / 1_048_576.0) * 100.0).round() / 100.0;
+    let a_mb = ((after_total / 1_048_576.0) * 100.0).round() / 100.0;
+    let f_mb = (((before_total - after_total).max(0.0) / 1_048_576.0) * 100.0).round() / 100.0;
+    json!({
+        "pages": purged_pages,
+        "heapBeforeMb": b_mb,
+        "heapAfterMb": a_mb,
+        "heapFreedMb": f_mb
+    })
+}
+
 pub fn audit_selectors() -> Result<Option<(u16, Value)>> {
     let Some(info) = read_port_info() else {
         return Ok(None);

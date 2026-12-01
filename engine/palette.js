@@ -1071,6 +1071,13 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'tungsten' } : { jarvisMode: true, jarvisStyle: 'tungsten' }); showQuickToast('◈ JP-8 · Orbital Stealth Tungsten'); }
       },
       {
+        icon: '🧹',
+        title: 'Giải phóng RAM ngay (V8 Major GC + VRAM + Daemon Cache)',
+        meta: 'RAM Purge',
+        kw: 'ram purge gc memory trim giai phong bo nho toi uu cache v8',
+        run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__(); }
+      },
+      {
         icon: '🎞',
         title: 'Mở thanh Filmstrip Scene Bar (Chọn nhanh hình nền / Video 4K)',
         meta: '⌃⌥W',

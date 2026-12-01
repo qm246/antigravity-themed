@@ -1044,15 +1044,49 @@ html[data-agy-craft="1"] .agy-shell button[aria-label="Scroll to Bottom"]:hover 
   transform: translateY(-1px) !important;
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"] {
-  transition: background 0.16s ease, box-shadow 0.16s ease !important;
+  position: relative !important;
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease !important;
   border-radius: 7px !important;
 }
-html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]:hover {
-  box-shadow: inset 2px 0 0 var(--agy-primary, #94a3b8) !important;
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 20%;
+  bottom: 20%;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--agy-primary, #38bdf8);
+  opacity: 0;
+  transform: scaleY(0.35);
+  transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"]:hover::before {
+  opacity: 0.55;
+  transform: scaleY(0.75);
 }
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"] {
-  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.18) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
-  box-shadow: inset 2.5px 0 0 var(--agy-primary, #94a3b8), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.20) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-active-conv="1"]::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+/* N13: Subtle glowing status dot distinguishing pinned conversations */
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-sidebar"][data-agy-pinned-conv="1"]::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.72);
+  pointer-events: none;
 }
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="menu"],
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="listbox"],
@@ -2408,4 +2442,57 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   width: 1px;
   height: 12px;
   background: rgba(255, 255, 255, 0.12);
+}
+
+/* N14: Circadian Home Subtitle + Editorial / Minimal Zen Clock Mode */
+#agy-ambient-clock .agy-clk-mood {
+  margin-top: 6px;
+  font: 400 11px/1.25 'SF Pro Text', -apple-system, sans-serif;
+  letter-spacing: 0.05em;
+  color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.88);
+  pointer-events: auto !important;
+  cursor: pointer;
+  padding: 2px 9px;
+  border-radius: 999px;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+#agy-ambient-clock .agy-clk-mood:hover {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14);
+  color: #ffffff;
+}
+#agy-ambient-clock[data-clk-style="minimal"] .agy-clk-scan,
+#agy-ambient-clock[data-clk-style="minimal"] .agy-clk-rail,
+#agy-ambient-clock[data-clk-style="minimal"] .agy-clk-op {
+  display: none !important;
+}
+
+/* N12: Floating Selection Mini-Toolbar (0 live blur) */
+#agy-sel-toolbar {
+  position: fixed;
+  z-index: 99975;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  border-radius: 999px;
+  background: linear-gradient(168deg, rgba(11, 16, 28, 0.96), rgba(6, 9, 17, 0.98));
+  border: 1px solid rgba(var(--agy-accent-rgb, 56, 189, 248), 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 30px rgba(0, 0, 0, 0.72);
+  font-family: 'SF Pro Text', -apple-system, sans-serif;
+}
+#agy-sel-toolbar button {
+  border: none;
+  background: transparent;
+  color: rgba(241, 245, 249, 0.92);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.13s ease, color 0.13s ease;
+}
+#agy-sel-toolbar button:hover {
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.22);
+  color: #ffffff;
 }

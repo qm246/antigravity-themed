@@ -1,20 +1,21 @@
 /* Antigravity J.A.R.V.I.S. Soft Holographic HUD Mode — Static RAM-Cached Stylesheet */
 /* Invariants: 0 live backdrop-filter blur, 0 :has(), 0 universal * rules */
 
-/* J10: Curated 6 Tri-Color Stark Signature Palettes (0 single-color skins) */
+/* J10: Curated 6 Vivid Tri-Color Stark Signature Palettes (0 single-color skins) */
 /* Default = JP-2 Malibu Arc Palladium */
 html[data-agy-jarvis="1"],
 html[data-agy-jarvis="1"][data-agy-jarvis-style="malibu"] {
-  --agy-j-accent: #22d3ee;
-  --agy-j-rgb: 34, 211, 238;
-  --agy-j-sec: #fbbf24;
-  --agy-j-sec-rgb: 251, 191, 36;
-  --agy-j-hi: #e0f7ff;
-  --agy-j-surface: linear-gradient(168deg, rgba(8, 22, 38, 0.77) 0%, rgba(4, 11, 22, 0.84) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 27, 46, 0.85) 0%, rgba(5, 14, 26, 0.90) 100%);
-  --agy-j-sb: rgba(4, 11, 22, 0.81);
+  --agy-j-accent: #00e5ff;
+  --agy-j-rgb: 0, 229, 255;
+  --agy-j-sec: #ffb800;
+  --agy-j-sec-rgb: 255, 184, 0;
+  --agy-j-hi: #7df3ff;
+  --agy-j-hi-rgb: 125, 243, 255;
+  --agy-j-surface: linear-gradient(168deg, rgba(8, 30, 54, 0.78) 0%, rgba(4, 14, 29, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 36, 64, 0.86) 0%, rgba(5, 18, 35, 0.91) 100%);
+  --agy-j-sb: rgba(4, 14, 29, 0.82);
   --agy-j-rad: 16px;
-  --agy-j-dot: rgba(34, 211, 238, 0.12);
+  --agy-j-dot: rgba(0, 229, 255, 0.17);
   --agy-primary: var(--agy-j-accent) !important;
   --agy-accent-rgb: var(--agy-j-rgb) !important;
   --agy-react-rgb: var(--agy-j-rgb) !important;
@@ -22,72 +23,77 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="malibu"] {
 
 /* JP-3: Mark LXXXV Nano Titanium */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="mark85"] {
-  --agy-j-accent: #60a5fa;
-  --agy-j-rgb: 96, 165, 250;
-  --agy-j-sec: #f59e0b;
-  --agy-j-sec-rgb: 245, 158, 11;
-  --agy-j-hi: #e2e8f0;
-  --agy-j-surface: linear-gradient(168deg, rgba(14, 20, 32, 0.77) 0%, rgba(7, 11, 18, 0.84) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(17, 25, 39, 0.85) 0%, rgba(9, 13, 22, 0.90) 100%);
-  --agy-j-sb: rgba(7, 10, 17, 0.81);
+  --agy-j-accent: #3898ff;
+  --agy-j-rgb: 56, 152, 255;
+  --agy-j-sec: #ff9f0a;
+  --agy-j-sec-rgb: 255, 159, 10;
+  --agy-j-hi: #a5d8ff;
+  --agy-j-hi-rgb: 165, 216, 255;
+  --agy-j-surface: linear-gradient(168deg, rgba(14, 27, 50, 0.79) 0%, rgba(7, 13, 26, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(18, 34, 62, 0.86) 0%, rgba(9, 17, 33, 0.91) 100%);
+  --agy-j-sb: rgba(7, 13, 25, 0.82);
   --agy-j-rad: 17px;
-  --agy-j-dot: rgba(148, 185, 238, 0.10);
+  --agy-j-dot: rgba(56, 152, 255, 0.16);
 }
 
 /* JP-5: F.R.I.D.A.Y. Quantum Sapphire */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="friday"] {
-  --agy-j-accent: #3b82f6;
-  --agy-j-rgb: 59, 130, 246;
-  --agy-j-sec: #2dd4bf;
-  --agy-j-sec-rgb: 45, 212, 191;
-  --agy-j-hi: #f8fafc;
-  --agy-j-surface: linear-gradient(168deg, rgba(8, 20, 42, 0.77) 0%, rgba(4, 10, 22, 0.84) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 25, 52, 0.85) 0%, rgba(5, 13, 27, 0.90) 100%);
-  --agy-j-sb: rgba(4, 10, 22, 0.81);
+  --agy-j-accent: #2584ff;
+  --agy-j-rgb: 37, 132, 255;
+  --agy-j-sec: #00e8c6;
+  --agy-j-sec-rgb: 0, 232, 198;
+  --agy-j-hi: #93eaff;
+  --agy-j-hi-rgb: 147, 234, 255;
+  --agy-j-surface: linear-gradient(168deg, rgba(8, 28, 58, 0.78) 0%, rgba(4, 13, 30, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(10, 35, 70, 0.86) 0%, rgba(5, 17, 38, 0.91) 100%);
+  --agy-j-sb: rgba(4, 13, 29, 0.82);
   --agy-j-rad: 16px;
-  --agy-j-dot: rgba(45, 212, 191, 0.11);
+  --agy-j-dot: rgba(0, 232, 198, 0.17);
 }
 
 /* JP-6: Stark Bifrost Prism */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="bifrost"] {
-  --agy-j-accent: #fbbf24;
-  --agy-j-rgb: 251, 191, 36;
-  --agy-j-sec: #38bdf8;
-  --agy-j-sec-rgb: 56, 189, 248;
-  --agy-j-hi: #818cf8;
-  --agy-j-surface: linear-gradient(168deg, rgba(17, 16, 36, 0.78) 0%, rgba(8, 9, 20, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(21, 20, 44, 0.86) 0%, rgba(10, 11, 25, 0.90) 100%);
-  --agy-j-sb: rgba(8, 9, 20, 0.82);
+  --agy-j-accent: #ffba12;
+  --agy-j-rgb: 255, 186, 18;
+  --agy-j-sec: #0ec4ff;
+  --agy-j-sec-rgb: 14, 196, 255;
+  --agy-j-hi: #8b76ff;
+  --agy-j-hi-rgb: 139, 118, 255;
+  --agy-j-surface: linear-gradient(168deg, rgba(24, 20, 52, 0.79) 0%, rgba(10, 10, 27, 0.86) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(30, 25, 64, 0.87) 0%, rgba(12, 13, 34, 0.91) 100%);
+  --agy-j-sb: rgba(10, 10, 27, 0.83);
   --agy-j-rad: 16px;
-  --agy-j-dot: rgba(251, 191, 36, 0.11);
+  --agy-j-dot: rgba(255, 186, 18, 0.17);
 }
 
 /* JP-7: Wakanda Kimoyo Holo */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="kimoyo"] {
-  --agy-j-accent: #38bdf8;
-  --agy-j-rgb: 56, 189, 248;
-  --agy-j-sec: #a78bfa;
-  --agy-j-sec-rgb: 167, 139, 250;
-  --agy-j-hi: #f1f5f9;
-  --agy-j-surface: linear-gradient(168deg, rgba(18, 13, 38, 0.78) 0%, rgba(8, 7, 20, 0.85) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(23, 17, 48, 0.86) 0%, rgba(10, 9, 25, 0.90) 100%);
-  --agy-j-sb: rgba(8, 7, 20, 0.82);
+  --agy-j-accent: #18c6ff;
+  --agy-j-rgb: 24, 198, 255;
+  --agy-j-sec: #b06cff;
+  --agy-j-sec-rgb: 176, 108, 255;
+  --agy-j-hi: #d8b4fe;
+  --agy-j-hi-rgb: 216, 180, 254;
+  --agy-j-surface: linear-gradient(168deg, rgba(28, 16, 56, 0.79) 0%, rgba(11, 8, 28, 0.86) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(35, 20, 68, 0.87) 0%, rgba(14, 10, 35, 0.91) 100%);
+  --agy-j-sb: rgba(11, 8, 28, 0.83);
   --agy-j-rad: 17px;
-  --agy-j-dot: rgba(167, 139, 250, 0.11);
+  --agy-j-dot: rgba(176, 108, 255, 0.18);
 }
 
 /* JP-8: Orbital Stealth Tungsten */
 html[data-agy-jarvis="1"][data-agy-jarvis-style="tungsten"] {
-  --agy-j-accent: #eab308;
-  --agy-j-rgb: 234, 179, 8;
-  --agy-j-sec: #7dd3fc;
-  --agy-j-sec-rgb: 125, 211, 252;
-  --agy-j-hi: #cbd5e1;
-  --agy-j-surface: linear-gradient(168deg, rgba(17, 20, 26, 0.79) 0%, rgba(8, 10, 14, 0.86) 100%);
-  --agy-j-surface-hi: linear-gradient(180deg, rgba(21, 25, 32, 0.87) 0%, rgba(10, 12, 17, 0.91) 100%);
-  --agy-j-sb: rgba(8, 9, 13, 0.83);
+  --agy-j-accent: #f5b812;
+  --agy-j-rgb: 245, 184, 18;
+  --agy-j-sec: #38c4ff;
+  --agy-j-sec-rgb: 56, 196, 255;
+  --agy-j-hi: #fde082;
+  --agy-j-hi-rgb: 253, 224, 130;
+  --agy-j-surface: linear-gradient(168deg, rgba(24, 27, 38, 0.80) 0%, rgba(10, 12, 18, 0.87) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(30, 34, 48, 0.88) 0%, rgba(13, 16, 24, 0.92) 100%);
+  --agy-j-sb: rgba(10, 12, 18, 0.84);
   --agy-j-rad: 15px;
-  --agy-j-dot: rgba(203, 213, 225, 0.09);
+  --agy-j-dot: rgba(245, 184, 18, 0.14);
 }
 
 /* Hide Antigravity's static gray Home watermark when 3D J.A.R.V.I.S. Antigravity hologram is live */
@@ -167,47 +173,47 @@ html[data-agy-jarvis="1"] #agy-jarvis-backdrop-canvas.agy-j-bg-on {
   user-select: none;
 }
 
-/* AI Response Cards — Soft Rounded Glass with Luminous Top Specular Hairline */
+/* AI Response Cards — Soft Rounded Glass with Vivid Tri-Color Top Ribbon (J12) */
 html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"] {
   position: relative !important;
   background: var(--agy-j-surface) !important;
-  border: 1px solid rgba(var(--agy-j-rgb), 0.18) !important;
+  border: 1px solid rgba(var(--agy-j-rgb), 0.28) !important;
   border-radius: var(--agy-j-rad) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.11),
-    0 10px 28px rgba(0, 0, 0, 0.42),
-    0 0 24px rgba(var(--agy-j-rgb), 0.04) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 10px 28px rgba(0, 0, 0, 0.44),
+    0 0 28px rgba(var(--agy-j-rgb), 0.09) !important;
   clip-path: none !important;
   transition: border-color 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]:hover {
-  border-color: rgba(var(--agy-j-rgb), 0.32) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.48) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    0 14px 34px rgba(0, 0, 0, 0.50),
-    0 0 28px rgba(var(--agy-j-rgb), 0.08) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.17),
+    0 14px 34px rgba(0, 0, 0, 0.52),
+    0 0 34px rgba(var(--agy-j-rgb), 0.15) !important;
 }
 html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]::before {
   content: "";
   position: absolute;
   top: 0;
-  left: 14%;
-  right: 14%;
-  height: 1px;
+  left: 8%;
+  right: 8%;
+  height: 1.5px;
   pointer-events: none;
   z-index: 2;
-  background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-j-rgb), 0.52) 32%, rgba(255, 255, 255, 0.65) 50%, rgba(var(--agy-j-sec-rgb), 0.45) 68%, transparent 100%);
-  opacity: 0.72;
+  background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-j-rgb), 0.85) 26%, var(--agy-j-sec) 52%, var(--agy-j-hi, #ffffff) 74%, transparent 100%);
+  opacity: 0.92;
 }
 html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"]::after {
   content: none;
 }
 
-/* User Message Bubble — Soft Iridescent Rounded Frame */
+/* User Message Bubble — J12 Vivid Tri-Color Optical Ribbon Frame */
 html[data-agy-jarvis="1"] .agy-shell .agy-user-bubble-frame {
   border-radius: calc(var(--agy-j-rad) - 1px) !important;
-  background: linear-gradient(135deg, rgba(var(--agy-j-rgb), 0.36) 0%, rgba(255, 255, 255, 0.11) 48%, rgba(var(--agy-j-sec-rgb), 0.26) 100%) !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32) !important;
+  background: linear-gradient(135deg, rgba(var(--agy-j-rgb), 0.62) 0%, rgba(var(--agy-j-sec-rgb), 0.52) 52%, rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.44) 100%) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.36), 0 0 18px rgba(var(--agy-j-rgb), 0.14) !important;
   clip-path: none !important;
 }
 html[data-agy-jarvis="1"] .agy-shell [data-testid="user-message"] {
@@ -236,22 +242,22 @@ html[data-agy-jarvis="1"] :is(.agy-shell [data-testid="agent-response"], .agy-sh
   border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.20) !important;
 }
 
-/* Composer Soft Luminous Shell & Floating Mini Core Pill */
+/* Composer J12 Vivid Tri-Color Optical Ribbon Shell & Floating Mini Core Pill */
 html[data-agy-jarvis="1"] .agy-shell .surface-composer {
   position: relative !important;
   border-radius: calc(var(--agy-j-rad) + 4px) !important;
-  background: linear-gradient(135deg, rgba(var(--agy-j-rgb), 0.34), rgba(255, 255, 255, 0.10) 50%, rgba(var(--agy-j-sec-rgb), 0.28)) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44), 0 0 28px rgba(var(--agy-j-rgb), 0.07) !important;
+  background: linear-gradient(120deg, rgba(var(--agy-j-rgb), 0.62) 0%, rgba(var(--agy-j-sec-rgb), 0.52) 50%, rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.46) 100%) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48), 0 0 32px rgba(var(--agy-j-rgb), 0.15) !important;
   transition: box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 html[data-agy-jarvis="1"] .agy-shell .surface-composer:focus-within {
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.50), 0 0 34px rgba(var(--agy-j-rgb), 0.14) !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.54), 0 0 42px rgba(var(--agy-j-rgb), 0.26), 0 0 18px rgba(var(--agy-j-sec-rgb), 0.16) !important;
 }
 html[data-agy-jarvis="1"] .agy-shell .surface-composer-card {
   border-radius: calc(var(--agy-j-rad) + 3px) !important;
   background: var(--agy-j-surface-hi) !important;
-  border: 1px solid rgba(var(--agy-j-rgb), 0.16) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(var(--agy-j-rgb), 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.22) !important;
 }
 
 @keyframes agyJarvisSpinCw {
@@ -402,6 +408,14 @@ html[data-agy-jarvis="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-
 #agy-jarvis-sb-telem .agy-jst-g-p1 .agy-jst-arc { stroke: var(--agy-j-accent); }
 #agy-jarvis-sb-telem .agy-jst-g-p2 .agy-jst-arc { stroke: var(--agy-j-sec); }
 #agy-jarvis-sb-telem .agy-jst-g-p3 .agy-jst-arc { stroke: var(--agy-j-hi, #e2e8f0); }
+#agy-jarvis-sb-telem .agy-jst-g.agy-jst-purging {
+  border-color: rgba(52, 211, 153, 0.72) !important;
+  background: rgba(16, 185, 129, 0.18) !important;
+}
+#agy-jarvis-sb-telem .agy-jst-g.agy-jst-purging .agy-jst-arc {
+  stroke: #34d399 !important;
+  stroke-dashoffset: 8 !important;
+}
 #agy-jarvis-sb-telem .agy-jst-val {
   position: absolute;
   top: 15px;
@@ -451,12 +465,68 @@ html[data-agy-jarvis="1"] .agy-j-resp-telem {
   margin-top: 8px;
   padding: 2.5px 9px;
   border-radius: 999px;
-  background: rgba(var(--agy-j-rgb), 0.08);
-  border: 1px solid rgba(var(--agy-j-rgb), 0.20);
-  color: rgba(226, 232, 240, 0.72);
+  background: rgba(var(--agy-j-rgb), 0.13);
+  border: 1px solid rgba(var(--agy-j-rgb), 0.30);
+  color: rgba(240, 248, 255, 0.84);
   font: 500 10px/1.2 'SF Mono', ui-monospace, Menlo, monospace;
   letter-spacing: 0.06em;
   user-select: none;
+}
+
+/* J13: Tactical Response Telemetry Header + 1-Click Fold */
+.agy-j-resp-hdr {
+  display: none;
+}
+html[data-agy-jarvis="1"] .agy-j-resp-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -2px 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(var(--agy-j-rgb), 0.18);
+  font: 600 9.5px/1.2 'SF Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: 0.11em;
+  color: rgba(var(--agy-j-rgb), 0.86);
+  user-select: none;
+}
+html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-sec {
+  color: var(--agy-j-sec);
+}
+html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-fold {
+  border: 1px solid rgba(var(--agy-j-rgb), 0.32);
+  background: rgba(var(--agy-j-rgb), 0.10);
+  color: rgba(241, 245, 249, 0.88);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font: 500 9.5px/1.1 'SF Pro Text', -apple-system, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+html[data-agy-jarvis="1"] .agy-j-resp-hdr .agy-j-rh-fold:hover {
+  background: rgba(var(--agy-j-rgb), 0.24);
+  border-color: var(--agy-j-accent);
+  color: #ffffff;
+}
+html[data-agy-jarvis="1"] [data-testid="agent-response"].agy-j-resp-folded {
+  max-height: 118px !important;
+  overflow: hidden !important;
+}
+html[data-agy-jarvis="1"] [data-testid="agent-response"].agy-j-resp-folded::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46px;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(5, 10, 20, 0.94));
 }
 
 /* J7: Interactive Corner Arc Command Ring */

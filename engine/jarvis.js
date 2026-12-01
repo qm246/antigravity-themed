@@ -14,62 +14,62 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
 
-  // J10: Curated 6 Tri-Color Stark Signature Palettes (zero legacy single-color skins)
+  // J10: Curated 6 Vivid Tri-Color Stark Signature Palettes (zero legacy single-color skins)
   const SKIN_ORDER = ['malibu', 'mark85', 'friday', 'bifrost', 'kimoyo', 'tungsten'];
   const SKIN_META = {
     malibu: {
       code: 'MALIBU',
       tag: 'JP-2 // MALIBU ARC PALLADIUM',
-      bg0: [4 / 255, 9 / 255, 20 / 255],
-      bg1: [10 / 255, 31 / 255, 54 / 255],
-      p1: [34 / 255, 211 / 255, 238 / 255],
-      p2: [251 / 255, 191 / 255, 36 / 255],
-      p3: [224 / 255, 247 / 255, 255 / 255],
+      bg0: [3 / 255, 10 / 255, 24 / 255],
+      bg1: [8 / 255, 48 / 255, 86 / 255],
+      p1: [0 / 255, 229 / 255, 255 / 255],
+      p2: [255 / 255, 184 / 255, 0 / 255],
+      p3: [125 / 255, 243 / 255, 255 / 255],
     },
     mark85: {
       code: 'MK-85',
       tag: 'JP-3 // MK-85 NANO TITANIUM',
-      bg0: [6 / 255, 9 / 255, 16 / 255],
-      bg1: [18 / 255, 27 / 255, 45 / 255],
-      p1: [96 / 255, 165 / 255, 250 / 255],
-      p2: [245 / 255, 158 / 255, 11 / 255],
-      p3: [226 / 255, 232 / 255, 240 / 255],
+      bg0: [5 / 255, 10 / 255, 22 / 255],
+      bg1: [18 / 255, 40 / 255, 78 / 255],
+      p1: [56 / 255, 152 / 255, 255 / 255],
+      p2: [255 / 255, 159 / 255, 10 / 255],
+      p3: [165 / 255, 216 / 255, 255 / 255],
     },
     friday: {
       code: 'FRIDAY',
       tag: 'JP-5 // F.R.I.D.A.Y. QUANTUM SAPPHIRE',
-      bg0: [4 / 255, 8 / 255, 20 / 255],
-      bg1: [10 / 255, 28 / 255, 56 / 255],
-      p1: [59 / 255, 130 / 255, 246 / 255],
-      p2: [45 / 255, 212 / 255, 191 / 255],
-      p3: [248 / 255, 250 / 255, 252 / 255],
+      bg0: [3 / 255, 9 / 255, 26 / 255],
+      bg1: [10 / 255, 46 / 255, 92 / 255],
+      p1: [37 / 255, 132 / 255, 255 / 255],
+      p2: [0 / 255, 232 / 255, 198 / 255],
+      p3: [147 / 255, 234 / 255, 255 / 255],
     },
     bifrost: {
       code: 'BIFROST',
       tag: 'JP-6 // STARK BIFROST PRISM',
-      bg0: [6 / 255, 7 / 255, 18 / 255],
-      bg1: [20 / 255, 19 / 255, 46 / 255],
-      p1: [251 / 255, 191 / 255, 36 / 255],
-      p2: [56 / 255, 189 / 255, 248 / 255],
-      p3: [129 / 255, 140 / 255, 248 / 255],
+      bg0: [7 / 255, 7 / 255, 24 / 255],
+      bg1: [30 / 255, 24 / 255, 78 / 255],
+      p1: [255 / 255, 186 / 255, 18 / 255],
+      p2: [14 / 255, 196 / 255, 255 / 255],
+      p3: [139 / 255, 118 / 255, 255 / 255],
     },
     kimoyo: {
       code: 'KIMOYO',
       tag: 'JP-7 // WAKANDA KIMOYO HOLO',
-      bg0: [7 / 255, 6 / 255, 18 / 255],
-      bg1: [25 / 255, 17 / 255, 52 / 255],
-      p1: [56 / 255, 189 / 255, 248 / 255],
-      p2: [167 / 255, 139 / 255, 250 / 255],
-      p3: [241 / 255, 245 / 255, 249 / 255],
+      bg0: [9 / 255, 6 / 255, 26 / 255],
+      bg1: [40 / 255, 20 / 255, 90 / 255],
+      p1: [24 / 255, 198 / 255, 255 / 255],
+      p2: [176 / 255, 108 / 255, 255 / 255],
+      p3: [216 / 255, 180 / 255, 254 / 255],
     },
     tungsten: {
       code: 'TUNGSTEN',
       tag: 'JP-8 // ORBITAL STEALTH TUNGSTEN',
-      bg0: [6 / 255, 7 / 255, 10 / 255],
-      bg1: [20 / 255, 23 / 255, 31 / 255],
-      p1: [234 / 255, 179 / 255, 8 / 255],
-      p2: [125 / 255, 211 / 255, 252 / 255],
-      p3: [203 / 255, 213 / 255, 225 / 255],
+      bg0: [7 / 255, 9 / 255, 15 / 255],
+      bg1: [30 / 255, 34 / 255, 50 / 255],
+      p1: [245 / 255, 184 / 255, 18 / 255],
+      p2: [56 / 255, 196 / 255, 255 / 255],
+      p3: [253 / 255, 224 / 255, 130 / 255],
     },
   };
 
@@ -308,17 +308,19 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'vec2 px=vUv*uRes;' +
           'vec2 d=(px-uCenter)/max(1.0,uRad);' +
           'float dist=length(d);' +
-          'float bgT=clamp(1.0-dist*0.34,0.0,1.0);' +
+          'float ang=atan(d.y,d.x);' +
+          'float sweep=0.5+0.5*sin(ang*2.0-uTime*0.35);' +
+          'float bgT=clamp(1.0-dist*0.29,0.0,1.0);' +
           'vec3 col=mix(uBg0,uBg1,bgT*bgT);' +
-          'float halo=exp(-dist*dist*0.50)*(0.21+uEnergy*0.16+uBass*0.15)*uVis;' +
-          'float secHalo=exp(-pow(max(0.0,dist-0.84),2.0)*1.35)*(0.11+uBass*0.11)*uVis;' +
-          'float triHalo=exp(-pow(max(0.0,dist-1.36),2.0)*1.8)*(0.065+uEnergy*0.04)*uVis;' +
-          'float nuc=exp(-dist*dist*15.0)*(0.46+uEnergy*0.34+uBass*0.18)*uVis;' +
-          'col+=uP1*halo+uP2*secHalo+uP3*triHalo+mix(uP1,uP3,0.68)*nuc;' +
+          'float halo=exp(-dist*dist*0.44)*(0.31+uEnergy*0.18+uBass*0.16)*uVis;' +
+          'float secHalo=exp(-pow(max(0.0,dist-0.82),2.0)*1.15)*(0.22+uBass*0.12)*(0.72+sweep*0.45)*uVis;' +
+          'float triHalo=exp(-pow(max(0.0,dist-1.32),2.0)*1.45)*(0.145+uEnergy*0.05)*(1.12-sweep*0.42)*uVis;' +
+          'float nuc=exp(-dist*dist*13.0)*(0.54+uEnergy*0.36+uBass*0.20)*uVis;' +
+          'col+=uP1*halo+uP2*secHalo+uP3*triHalo+mix(uP1,uP3,0.58)*nuc;' +
           'float ripple=sin(dist*11.0-uTime*(1.4+uEnergy*2.5))*0.5+0.5;' +
-          'float rippleMask=exp(-dist*1.12)*smoothstep(0.14,0.62,dist);' +
-          'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.030+uEnergy*0.034)*uVis);' +
-          'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*140.0)*uPulseA*uVis;vec3 wCol=mix(mix(uP1,uP3,0.35),vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave;}' +
+          'float rippleMask=exp(-dist*0.95)*smoothstep(0.14,0.62,dist);' +
+          'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.052+uEnergy*0.042)*uVis);' +
+          'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*115.0)*uPulseA*uVis;vec3 wCol=mix(mix(uP1,uP2,sweep),vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave*1.35;}' +
           'outColor=vec4(col,1.0);' +
         '}'
       );
@@ -410,14 +412,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'float alpha=0.0;' +
           'if(vKind>=0.95){' +
             'float across=abs(vKind-1.5)*2.0;' +
-            'float tube=exp(-across*across*3.4);' +
-            'col=mix(baseCol,uP3,0.48+tube*0.46);' +
-            'alpha=tube*(0.54+uEnergy*0.28)*vDepth*uVis;' +
+            'float tube=exp(-across*across*3.0);' +
+            'col=mix(baseCol,uP3,0.42+tube*0.42);' +
+            'alpha=tube*(0.68+uEnergy*0.30)*vDepth*uVis;' +
           '}else if(vKind>0.4){' +
-            'col=mix(uP1,uP3,0.48+sheen*0.38);' +
-            'alpha=(0.14+sheen*0.14+uEnergy*0.08)*vDepth*uVis;' +
+            'col=mix(uP1,uP3,0.45+sheen*0.36);' +
+            'alpha=(0.19+sheen*0.16+uEnergy*0.10)*vDepth*uVis;' +
           '}else{' +
-            'alpha=(0.065+sheen*0.095+uEnergy*0.055)*vDepth*uVis;' +
+            'alpha=(0.085+sheen*0.11+uEnergy*0.065)*vDepth*uVis;' +
           '}' +
           'outColor=vec4(col*alpha,alpha);' +
         '}'
@@ -539,10 +541,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       lastSkinSig = skinSig;
       lastResSig = resSig;
 
-      const dimFactor = Math.max(0.26, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
-      const clockFrameBoost = sClockRad > 24 ? 0.92 : 1.0;
-      const eVisMul = energyMode === 'calm' ? 0.72 : (energyMode === 'overdrive' ? 1.18 : 1.0);
-      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16) * clockFrameBoost * eVisMul;
+      const dimFactor = Math.max(0.50, Math.min(1.06, 1.18 - (dimming / 100) * 0.50));
+      const clockFrameBoost = sClockRad > 24 ? 0.94 : 1.0;
+      const eVisMul = energyMode === 'calm' ? 0.78 : (energyMode === 'overdrive' ? 1.24 : 1.04);
+      const visMul = (hasMsgs ? 0.78 : 1.04) * dimFactor * (1 - smoothCalm * 0.14) * clockFrameBoost * eVisMul;
       const cx = (W * scxFrac + smx * 14) * dpr;
       const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
@@ -598,7 +600,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         gl.uniform3fv(uLine.uP2, skin.p2);
         gl.uniform3fv(uLine.uP3, skin.p3);
       }
-      gl.uniform1f(uLine.uBaseAlpha, (0.24 + energy * 0.14 + smoothStream * 0.14) * visMul);
+      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.16 + smoothStream * 0.16) * visMul);
       gl.drawArrays(gl.LINES, 0, isMalibuSilk ? reactorLineVerts : sphereLineVerts);
 
       // JW-4C (Aether Gyroscope + Organic Silk Neural Waves) or JW-4A (Pure Malibu Silk Gyroscope)
@@ -623,7 +625,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
       gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
       gl.uniform1f(uLine.uUseModelRot, 0.0);
-      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.22 + liveAmp * 0.22) * visMul);
+      gl.uniform1f(uLine.uBaseAlpha, (0.48 + energy * 0.24 + liveAmp * 0.24) * visMul);
       gl.drawArrays(gl.LINES, 0, rFloats / 4);
 
       gl.useProgram(progLogo);
@@ -1516,9 +1518,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (el) el.remove();
       el = document.createElement('div');
       el.id = TELEM_ID;
-      el.title = 'Bấm MEM/PWR mở Quick Palette ⌃⌥K · Bấm CORE đổi Energy Mode';
-      const mkGauge = (key, cls, lbl, initVal) => `
-        <div class="agy-jst-g ${cls}" data-jg="${key}">
+      el.title = 'Bấm MEM để giải phóng RAM ngay · Bấm PWR mở Quick Palette · Bấm CORE đổi Energy Mode';
+      const mkGauge = (key, cls, lbl, initVal, tip) => `
+        <div class="agy-jst-g ${cls}" data-jg="${key}" title="${tip}">
           <svg class="agy-jst-svg" viewBox="0 0 34 34" aria-hidden="true">
             <circle class="agy-jst-trk" cx="17" cy="17" r="13"></circle>
             <circle class="agy-jst-arc" data-jg-arc="${key}" cx="17" cy="17" r="13" stroke-dasharray="81.68" stroke-dashoffset="42"></circle>
@@ -1529,13 +1531,29 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       el.innerHTML = `
         <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S.</span><span data-jt="ram">--/32G</span><span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2' : '4K VID'}</span></div>
         <div class="agy-jst-gauges">
-          ${mkGauge('mem', 'agy-jst-g-p1', 'MEM', '--%')}
-          ${mkGauge('pwr', 'agy-jst-g-p2', 'PWR', 'AC')}
-          ${mkGauge('core', 'agy-jst-g-p3', 'CORE', 'NORM')}
+          ${mkGauge('mem', 'agy-jst-g-p1', 'MEM · 🧹', '--%', 'Bấm để giải phóng RAM ngay (V8 GC + VRAM + Daemon Cache)')}
+          ${mkGauge('pwr', 'agy-jst-g-p2', 'PWR', 'AC', 'Bấm để mở Quick Palette (⌃⌥K)')}
+          ${mkGauge('core', 'agy-jst-g-p3', 'CORE', 'NORM', 'Bấm để đổi Energy Mode (Calm / Normal / Overdrive)')}
         </div>
       `;
       el.addEventListener('click', (e) => {
         const g = e.target && e.target.closest ? e.target.closest('[data-jg]') : null;
+        if (g && g.dataset.jg === 'mem') {
+          e.stopPropagation();
+          if (typeof window.__AGY_PURGE_RAM__ === 'function') {
+            g.classList.add('agy-jst-purging');
+            const vEl = g.querySelector('[data-jg-val="mem"]');
+            if (vEl) vEl.textContent = 'GC..';
+            playFuiSfx('skin');
+            window.__AGY_PURGE_RAM__().finally(() => {
+              setTimeout(() => {
+                if (g.isConnected) g.classList.remove('agy-jst-purging');
+                applyTelemetryDom();
+              }, 520);
+            });
+          }
+          return;
+        }
         if (g && g.dataset.jg === 'core') {
           e.stopPropagation();
           const orderE = ['calm', 'normal', 'overdrive'];
@@ -1628,6 +1646,20 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
     worker.postMessage({ type: 'ptr', mx, my });
   }, { passive: true, signal: ac.signal });
+  // J14: Interactive 3D Core Tap Ripple on empty Home backdrop (0 DOM, 0 extra RAM)
+  window.addEventListener('pointerdown', (e) => {
+    if (!worker || document.hidden || e.button !== 0) return;
+    const st = getState();
+    if (!st.jarvisMode || !st.jarvisBackdrop) return;
+    const tgt = e.target;
+    if (!tgt || !tgt.closest) return;
+    if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], #agy-j-arc-ring, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop')) return;
+    const shell = findActiveShell();
+    if (!shell || shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]')) return;
+    if (!tgt.closest('[data-main-content-body="true"]')) return;
+    worker.postMessage({ type: 'pulse', emerald: false });
+    playFuiSfx('skin');
+  }, { passive: true, signal: ac.signal });
   window.addEventListener('agy:telemetry', (e) => {
     if (document.hidden || !e || !e.detail) return;
     lastTelemData = e.detail;
@@ -1693,6 +1725,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   };
   window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
   window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;
+  window.__AGY_JARVIS_PULSE_EMERALD__ = () => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'pulse', emerald: true });
+  };
   window.__AGY_JARVIS_ARC_RING__ = () => toggleCornerArcRing(document.querySelector(`#${FRAME_ID} .agy-jf-tag`));
   syncJarvis();
 };
