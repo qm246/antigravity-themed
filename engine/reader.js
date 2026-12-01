@@ -3091,6 +3091,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const show = Boolean(shell && st && !st.jarvisMode && !st.focusMode && st.microHud !== false);
     if (!show) {
       if (existing) existing.remove();
+      if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(null);
       return;
     }
     const sb = shell.querySelector('.bg-sidebar');
@@ -3100,7 +3101,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (el) el.remove();
       el = document.createElement('div');
       el.id = NORM_TELEM_ID;
-      el.title = 'Trái MEM: giải phóng RAM Antigravity · Phải MEM: System Purge toàn máy macOS (Touch ID) · MODE: bật J.A.R.V.I.S.';
+      el.title = 'Trái MEM: giải phóng RAM Antigravity · Phải MEM: System Purge toàn máy macOS (Touch ID) · ⚙: Antigravity Settings';
       const mkG = (k, cls, lbl, initV, tip) => `
         <div class="agy-nst-g ${cls}" data-ng="${k}" title="${tip}">
           <svg class="agy-nst-svg" viewBox="0 0 34 34" aria-hidden="true">
@@ -3111,7 +3112,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           <span class="agy-nst-lbl">${lbl}</span>
         </div>`;
       el.innerHTML = `
-        <div class="agy-nst-row"><span class="agy-nst-title">OBSIDIAN</span><span data-nt="ram">--/32G</span><span>NORMAL</span></div>
+        <div class="agy-nst-row">
+          <span class="agy-nst-title">OBSIDIAN</span>
+          <span data-nt="ram">--/32G</span>
+          <span class="agy-nst-right">
+            <span>NORMAL</span>
+            <button type="button" class="agy-nst-gear" data-nset="1" title="Antigravity Settings (Chuột phải: Mở Theme Studio)" aria-label="Antigravity Settings">⚙</button>
+          </span>
+        </div>
         <div class="agy-nst-gauges">
           ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Trái: dọn RAM Antigravity (0 mật khẩu) · Phải: System RAM Purge macOS (Touch ID)')}
           ${mkG('pwr', 'agy-nst-p2', 'PWR', 'AC', 'Bấm mở Quick Palette (⌃⌥K)')}
@@ -3119,6 +3127,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         </div>
       `;
       el.addEventListener('click', (e) => {
+        const gear = e.target && e.target.closest ? e.target.closest('[data-nset]') : null;
+        if (gear) {
+          e.stopPropagation();
+          playStageSfx('skin');
+          if (typeof window.__AGY_OPEN_NATIVE_SETTINGS__ === 'function') window.__AGY_OPEN_NATIVE_SETTINGS__();
+          return;
+        }
         const g = e.target && e.target.closest ? e.target.closest('[data-ng]') : null;
         if (!g) return;
         e.stopPropagation();
@@ -3140,6 +3155,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         }
       });
       el.addEventListener('contextmenu', (e) => {
+        const gear = e.target && e.target.closest ? e.target.closest('[data-nset]') : null;
+        if (gear) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof openCustomThemeModal === 'function') openCustomThemeModal();
+          return;
+        }
         const g = e.target && e.target.closest ? e.target.closest('[data-ng="mem"]') : null;
         if (!g) return;
         e.preventDefault();
@@ -3158,6 +3180,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       });
       sb.appendChild(el);
     }
+    if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(sb);
     updateNormalSidebarTelemetryDom();
   }
 

@@ -2176,6 +2176,9 @@
       } else {
         syncJarvisMode(st);
       }
+      if (overrides.focusMode !== undefined || overrides.microHud !== undefined || overrides.jarvisMode !== undefined || overrides.masterMute !== undefined || overrides.composerPet !== undefined) {
+        syncReaderTools();
+      }
       if (overrides.sceneRotate !== undefined) {
         syncSceneRotationTimer(st);
       }
@@ -2781,6 +2784,41 @@
     return next;
   }
   window.__AGY_TOGGLE_MUTE__ = toggleMasterMute;
+
+  // V5: Fold native Antigravity Settings row into Telemetry Dock header (reclaims ~44px sidebar, React-safe)
+  function syncDockedSettings(sbOverride) {
+    const root = document.documentElement;
+    if (!root) return false;
+    const dockEl = $id('agy-jarvis-sb-telem') || $id('agy-normal-sb-telem');
+    const sb = sbOverride || (dockEl ? dockEl.closest('.bg-sidebar') : document.querySelector('.agy-shell .bg-sidebar'));
+    const hasDock = Boolean(dockEl && dockEl.isConnected && sb);
+    if (!hasDock) {
+      if (root.dataset.agyTelemDock) delete root.dataset.agyTelemDock;
+      return false;
+    }
+    const natBtn = sb.querySelector('[data-testid="settings-button"]');
+    if (!natBtn) {
+      if (root.dataset.agyTelemDock) delete root.dataset.agyTelemDock;
+      return false;
+    }
+    const wrap = (natBtn.parentElement && natBtn.parentElement !== sb && natBtn.parentElement.children.length === 1)
+      ? natBtn.parentElement
+      : natBtn;
+    if (wrap.dataset.agyDockedSettings !== '1') wrap.dataset.agyDockedSettings = '1';
+    if (root.dataset.agyTelemDock !== '1') root.dataset.agyTelemDock = '1';
+    return true;
+  }
+  function openNativeSettings() {
+    const btn = document.querySelector('.agy-shell .bg-sidebar [data-testid="settings-button"]')
+      || document.querySelector('[data-testid="settings-button"]');
+    if (btn && typeof btn.click === 'function') {
+      btn.click();
+      return true;
+    }
+    return false;
+  }
+  window.__AGY_SYNC_DOCKED_SETTINGS__ = syncDockedSettings;
+  window.__AGY_OPEN_NATIVE_SETTINGS__ = openNativeSettings;
 
   function syncJarvisMode(stOverride) {
     const st = stOverride || getState();

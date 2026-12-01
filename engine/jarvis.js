@@ -1530,6 +1530,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   // J11: Micro Arc Telemetry Gauges (3 lightweight SVG arcs: MEM / PWR / CORE · <1KB · 0 extra timers)
   function mountSidebarTelemetry(shell, st) {
+    if (st && st.focusMode) {
+      const old = document.getElementById(TELEM_ID);
+      if (old) old.remove();
+      if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(null);
+      return;
+    }
     const sb = shell.querySelector('.bg-sidebar');
     if (!sb) return;
     let el = document.getElementById(TELEM_ID);
@@ -1548,7 +1554,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           <span class="agy-jst-lbl">${lbl}</span>
         </div>`;
       el.innerHTML = `
-        <div class="agy-jst-row"><span class="agy-jst-accent">J.A.R.V.I.S.</span><span data-jt="ram">--/32G</span><span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2' : '4K VID'}</span></div>
+        <div class="agy-jst-row">
+          <span class="agy-jst-accent">J.A.R.V.I.S.</span>
+          <span data-jt="ram">--/32G</span>
+          <span class="agy-jst-right">
+            <span data-jt="mode">${st.jarvisBackdrop ? 'WEBGL2' : '4K VID'}</span>
+            <button type="button" class="agy-jst-gear" data-jset="1" title="Antigravity Settings (Chuột phải: Mở Theme Studio)" aria-label="Antigravity Settings">⚙</button>
+          </span>
+        </div>
         <div class="agy-jst-gauges">
           ${mkGauge('mem', 'agy-jst-g-p1', 'MEM · 🧹', '--%', 'Bấm trái: Giải phóng V8 + Daemon RAM ngay · Chuột phải: macOS System Purge (Touch ID)')}
           ${mkGauge('pwr', 'agy-jst-g-p2', 'PWR', 'AC', 'Bấm để mở Quick Palette (⌃⌥K)')}
@@ -1556,6 +1569,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         </div>
       `;
       el.addEventListener('contextmenu', (e) => {
+        const gear = e.target && e.target.closest ? e.target.closest('[data-jset]') : null;
+        if (gear) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof ctx.openCustomThemeModal === 'function') ctx.openCustomThemeModal();
+          return;
+        }
         const g = e.target && e.target.closest ? e.target.closest('[data-jg="mem"]') : null;
         if (!g || typeof window.__AGY_PURGE_RAM__ !== 'function') return;
         e.preventDefault();
@@ -1572,6 +1592,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         });
       });
       el.addEventListener('click', (e) => {
+        const gear = e.target && e.target.closest ? e.target.closest('[data-jset]') : null;
+        if (gear) {
+          e.stopPropagation();
+          playFuiSfx('skin');
+          if (typeof window.__AGY_OPEN_NATIVE_SETTINGS__ === 'function') window.__AGY_OPEN_NATIVE_SETTINGS__();
+          return;
+        }
         const g = e.target && e.target.closest ? e.target.closest('[data-jg]') : null;
         if (g && g.dataset.jg === 'mem') {
           e.stopPropagation();
@@ -1605,9 +1632,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (typeof openQuickPalette === 'function') openQuickPalette();
       });
       sb.appendChild(el);
+      if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(sb);
       refreshTelemetryOnce();
       applyTelemetryDom();
     } else {
+      if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(sb);
       applyTelemetryDom();
     }
   }
@@ -1716,6 +1745,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
+    if (typeof window.__AGY_SYNC_DOCKED_SETTINGS__ === 'function') window.__AGY_SYNC_DOCKED_SETTINGS__(null);
     if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     window.__AGY_JARVIS_SYNC__ = null;
     window.__AGY_JARVIS_CLEANUP__ = null;

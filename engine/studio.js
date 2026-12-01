@@ -295,6 +295,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <span id="agy-studio-active-pill" style="font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 7px; flex-shrink: 0;">
+              <input id="agy-studio-search" type="search" placeholder="🔍 Tìm cài đặt..." autocomplete="off" spellcheck="false" style="width: 158px; height: 30px; padding: 0 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 11.5px; outline: none; transition: border-color 0.15s ease, width 0.18s ease;" />
               <button id="agy-studio-dock-btn" type="button" title="Thu gọn Studio sang cạnh phải để vừa chỉnh vừa xem trực tiếp khung chat" style="background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; cursor: pointer; height: 30px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.15s ease;">◨ Dock phải</button>
               <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
             </div>
@@ -306,6 +307,79 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       document.body.appendChild(backdrop);
 
       const dockBtn = backdrop.querySelector('#agy-studio-dock-btn');
+      const searchIn = backdrop.querySelector('#agy-studio-search');
+      const STUDIO_TAB_HINTS = [
+        ['media', '🎬 Nền & Video', 'video nen backdrop dim toi vignette toc do speed upload thu vien anh poster xoay'],
+        ['style', '🎨 Màu & Khung', 'mau palette bubble khung chat composer font glass kinh opacity bo goc radius avatar table'],
+        ['ux', '✨ Trải nghiệm', 'jarvis chroma energy malibu mark85 friday bifrost kimoyo tungsten pet kuro drone am thanh amb-5 pomodoro dong ho micro-hud boot intro ram voice mute pin battery'],
+        ['adv', '⌘ Nâng cao', 'backup export import json rollback snapshot css custom greeting loi chao preset profile'],
+      ];
+      const applyStudioSearch = () => {
+        const bodyEl = backdrop.querySelector('#agy-theme-modal-body');
+        if (!bodyEl || !searchIn) return;
+        const q = String(searchIn.value || '').trim().toLowerCase();
+        let jumpBar = bodyEl.querySelector('#agy-studio-search-jumps');
+        const cards = bodyEl.querySelectorAll('.agy-st-card');
+        if (!q) {
+          cards.forEach((c) => {
+            c.style.display = '';
+            c.querySelectorAll('.agy-st-tile').forEach((t) => { t.style.display = ''; });
+          });
+          if (jumpBar) jumpBar.remove();
+          return;
+        }
+        let matchCount = 0;
+        cards.forEach((c) => {
+          const txt = (c.textContent || '').toLowerCase();
+          const hit = txt.includes(q);
+          c.style.display = hit ? '' : 'none';
+          if (hit) {
+            matchCount += 1;
+            const tiles = c.querySelectorAll('.agy-st-tile');
+            if (tiles.length > 0) {
+              let tileHit = 0;
+              tiles.forEach((t) => {
+                const th = (t.textContent || '').toLowerCase().includes(q) || (t.title || '').toLowerCase().includes(q);
+                t.style.display = th ? '' : 'none';
+                if (th) tileHit += 1;
+              });
+              if (tileHit === 0) tiles.forEach((t) => { t.style.display = ''; });
+            }
+          }
+        });
+        const curTab = window.__AGY_STUDIO_TAB__ || 'media';
+        const otherHits = STUDIO_TAB_HINTS.filter(([tid, , kw]) => tid !== curTab && kw.includes(q));
+        if (otherHits.length > 0 || matchCount === 0) {
+          if (!jumpBar) {
+            jumpBar = document.createElement('div');
+            jumpBar.id = 'agy-studio-search-jumps';
+            jumpBar.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 24px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(12,17,28,0.85);font-size:11.5px;color:#94a3b8;';
+            const tabsEl = bodyEl.querySelector('#agy-studio-tabs');
+            if (tabsEl && tabsEl.parentNode) tabsEl.parentNode.insertBefore(jumpBar, tabsEl.nextSibling);
+          }
+          if (otherHits.length > 0) {
+            jumpBar.innerHTML = `<span>${matchCount === 0 ? 'Không có trong tab này — chuyển tới:' : 'Cũng có trong:'}</span>` +
+              otherHits.map(([tid, lbl]) => `<button type="button" data-sjump="${tid}" style="padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#f8fafc;font-size:11px;cursor:pointer;">${lbl}</button>`).join('');
+            jumpBar.querySelectorAll('[data-sjump]').forEach((b) => {
+              b.addEventListener('click', () => {
+                window.__AGY_STUDIO_TAB__ = b.dataset.sjump;
+                renderThemePanels(bodyEl);
+                applyStudioSearch();
+              });
+            });
+          } else {
+            jumpBar.innerHTML = '<span>Không tìm thấy cài đặt khớp từ khóa này</span>';
+          }
+        } else if (jumpBar) {
+          jumpBar.remove();
+        }
+      };
+      window.__AGY_STUDIO_APPLY_SEARCH__ = applyStudioSearch;
+      if (searchIn) {
+        searchIn.addEventListener('input', applyStudioSearch);
+        searchIn.addEventListener('focus', () => { searchIn.style.borderColor = 'var(--agy-st-accent, #38bdf8)'; searchIn.style.width = '196px'; });
+        searchIn.addEventListener('blur', () => { searchIn.style.borderColor = 'rgba(255,255,255,0.14)'; if (!searchIn.value) searchIn.style.width = '158px'; });
+      }
       const syncDockUi = () => {
         const docked = Boolean(window.__AGY_STUDIO_DOCKED__);
         backdrop.classList.toggle('agy-studio-docked', docked);
@@ -930,12 +1004,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               ].map(([id, lbl, c1, c2, c3, sub]) => {
                 const active = st.jarvisStyle === id;
                 return `
-                  <button type="button" class="agy-jarvis-skin-btn" data-jskin="${id}" style="padding: 8px 10px; border-radius: 10px; text-align: left; cursor: pointer; background: ${active ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.34)'}; border: 1px solid ${active ? c1 : 'rgba(255,255,255,0.12)'}; display: flex; flex-direction: column; gap: 3px;">
+                  <button type="button" class="agy-jarvis-skin-btn${active ? ' is-active' : ''}" data-jskin="${id}" style="padding: 8px 10px 9px; border-radius: 11px; text-align: left; cursor: pointer; background: ${active ? 'linear-gradient(165deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))' : 'rgba(0,0,0,0.36)'}; border: 1px solid ${active ? c1 : 'rgba(255,255,255,0.11)'}; box-shadow: ${active ? `0 0 0 1px ${c1}44, 0 8px 20px rgba(0,0,0,0.45)` : 'none'}; display: flex; flex-direction: column; gap: 5px; transition: transform 0.14s ease, border-color 0.16s ease;">
+                    <span style="display: block; width: 100%; height: 4px; border-radius: 999px; background: linear-gradient(90deg, ${c1} 0%, ${c2} 52%, ${c3} 100%); box-shadow: 0 0 10px ${c1}55;"></span>
                     <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 600; color: #f8fafc;">
                       <span>${lbl}</span>
-                      <span style="display: inline-flex; gap: 3px;"><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c1}; display: inline-block;"></i><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c2}; display: inline-block;"></i><i style="width: 7px; height: 7px; border-radius: 50%; background: ${c3}; display: inline-block;"></i></span>
+                      <span style="font-size: 10px; color: ${active ? c1 : '#64748b'};">${active ? '✓' : '◈'}</span>
                     </span>
-                    <span style="font-size: 10px; color: #94a3b8;">${sub}</span>
+                    <span style="font-size: 10px; color: #94a3b8; line-height: 1.25;">${sub}</span>
                   </button>
                 `;
               }).join('')}
@@ -3143,6 +3218,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         refreshLivePreview({ inputStyle: styleKey });
       });
     });
+
+    if (typeof window.__AGY_STUDIO_APPLY_SEARCH__ === 'function') {
+      const sEl = document.getElementById('agy-studio-search');
+      if (sEl && sEl.value) window.__AGY_STUDIO_APPLY_SEARCH__();
+    }
   }
 
   return openCustomThemeModal();

@@ -254,3 +254,13 @@
 #agy-custom-theme-modal-backdrop.agy-studio-docked #agy-studio-active-pill {
   display: none !important;
 }
+#agy-custom-theme-modal-backdrop.agy-studio-docked #agy-studio-search {
+  width: 118px !important;
+}
+.agy-jarvis-skin-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+.agy-jarvis-skin-btn:active {
+  transform: scale(0.98);
+}

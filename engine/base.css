@@ -562,22 +562,31 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
   outline-offset: 2px !important;
 }
 
-/* Luminous Silk Toast (Normal + J.A.R.V.I.S. ready, 0 live blur) */
+/* V5: Fold native Antigravity Settings row when Telemetry Dock owns the gear trigger (0 :has(), React-safe) */
+html[data-agy-telem-dock="1"] .agy-shell .bg-sidebar [data-agy-docked-settings="1"] {
+  display: none !important;
+}
+
+/* Luminous Silk Toast (Normal + J.A.R.V.I.S. ready, V3 progress hairline, 0 live blur) */
 @keyframes agyToastSweep {
   0% { transform: translateX(-110%); opacity: 0; }
   35% { opacity: 0.9; }
   100% { transform: translateX(130%); opacity: 0; }
+}
+@keyframes agyToastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 #agy-quick-toast {
   position: fixed;
   right: 20px;
   bottom: 20px;
   z-index: 100001;
-  padding: 8px 15px;
+  padding: 9px 15px 10px;
   border-radius: 13px;
-  background: linear-gradient(168deg, rgba(16, 20, 30, 0.94), rgba(8, 11, 18, 0.96));
-  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
-  color: #f1f5f9;
+  background: linear-gradient(168deg, rgba(16, 20, 30, 0.95), rgba(8, 11, 18, 0.97));
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.30);
+  color: #f8fafc;
   font: 500 12px/1.35 'SF Pro Text', -apple-system, system-ui, sans-serif;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 32px rgba(0, 0, 0, 0.62);
   pointer-events: none;
@@ -600,8 +609,23 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
   background: linear-gradient(90deg, transparent, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.85), #ffffff, transparent);
   opacity: 0;
 }
+#agy-quick-toast::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.88), rgba(255, 255, 255, 0.72));
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0.78;
+}
 #agy-quick-toast.agy-toast-show::before {
   animation: agyToastSweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#agy-quick-toast.agy-toast-show::after {
+  animation: agyToastProgress 1.85s linear forwards;
 }
 #agy-quick-toast[data-agy-toast-kind="warn"] {
   border-color: rgba(245, 158, 11, 0.56);

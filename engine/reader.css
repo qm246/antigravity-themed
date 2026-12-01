@@ -2555,6 +2555,36 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   color: var(--agy-primary, #94a3b8);
   font-weight: 700;
 }
+#agy-normal-sb-telem .agy-nst-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#agy-normal-sb-telem .agy-nst-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(226, 232, 240, 0.86);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+#agy-normal-sb-telem .agy-nst-gear:hover {
+  transform: rotate(45deg);
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.68);
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.16);
+  color: #ffffff;
+}
+#agy-normal-sb-telem .agy-nst-gear:active {
+  transform: rotate(45deg) scale(0.92);
+}
 #agy-normal-sb-telem .agy-nst-gauges {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2665,4 +2695,60 @@ html[data-agy-ram-warn="1"] #agy-normal-sb-telem .agy-nst-p1 .agy-nst-arc {
 #agy-micro-hud button[data-hud="mute"].is-muted {
   color: #fb7185 !important;
   background: rgba(244, 63, 94, 0.18) !important;
+}
+
+/* V2: Editorial Markdown & Technical Writeup Typography Polish (0 live blur, 0 :has()) */
+html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) :not(pre) > code {
+  font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+  font-size: 0.87em;
+  padding: 1.5px 5.5px;
+  border-radius: 5px;
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.12);
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22);
+  color: #f1f5f9;
+}
+html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) hr {
+  border: none !important;
+  height: 1px !important;
+  margin: 18px 0 !important;
+  background: linear-gradient(90deg, transparent, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.34), transparent) !important;
+}
+html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) li::marker {
+  color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.78);
+}
+html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) a[href] {
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.45);
+  transition: color 0.14s ease, text-decoration-color 0.14s ease;
+}
+html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) a[href]:hover {
+  text-decoration-color: var(--agy-primary, #94a3b8);
+}
+
+/* V4: Tactile Pure-GPU Micro-Interactions & Split-Screen Narrow Viewport Polish */
+#agy-normal-sb-telem .agy-nst-g:active,
+#agy-micro-hud button:active,
+#agy-home-quick-pill button:active,
+#agy-pin-bar .agy-pb-chip:active,
+#agy-pin-bar .agy-pb-exp:active,
+.agy-code-bar .agy-code-pill:active {
+  transform: scale(0.95);
+}
+@media (max-width: 900px) {
+  #agy-home-quick-pill {
+    bottom: 12px;
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  #agy-home-quick-pill button {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+  #agy-pin-bar {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  #agy-conv-map {
+    right: 6px;
+  }
 }
