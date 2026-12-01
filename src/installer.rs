@@ -1,5 +1,5 @@
 use crate::builder::{build_payload, BuildOptions};
-use crate::cdp::{audit_selectors, cleanup_open_pages, fetch_targets, filter_antigravity_pages};
+use crate::cdp::{audit_selectors, cleanup_open_pages, evaluate_once, fetch_targets, filter_antigravity_pages};
 use crate::paths::{read_port_info, resolve_daemon_exe, resolve_port_file, AppPaths};
 use crate::sys::{is_pid_alive, process_memory_stats, spawn_detached, terminate_pid};
 use crate::Result;
@@ -7,7 +7,7 @@ use std::fs;
 #[cfg(unix)]
 use std::path::Path;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "macos")]
 const SERVICE_LABEL: &str = "io.antigravity.custom-theme";
@@ -270,7 +270,7 @@ pub fn print_status(paths: &AppPaths) {
     }
 }
 
-pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
+pub fn run_doctor(paths: &AppPaths, sync_icon: bool, bench: bool) -> Result<bool> {
     use std::io::{Read, Write};
     use std::net::TcpStream;
 
@@ -510,7 +510,124 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
     #[cfg(not(target_os = "macos"))]
     let _ = sync_icon;
 
+    if bench {
+        run_doctor_bench(paths, media_port);
+    }
+
     Ok(healthy)
+}
+
+pub fn summarize_latency_us(samples_us: &[u128]) -> Option<(f64, f64, f64)> {
+    if samples_us.is_empty() {
+        return None;
+    }
+    let min = *samples_us.iter().min().unwrap_or(&0) as f64 / 1000.0;
+    let max = *samples_us.iter().max().unwrap_or(&0) as f64 / 1000.0;
+    let sum: u128 = samples_us.iter().copied().sum();
+    let avg = (sum as f64 / samples_us.len() as f64) / 1000.0;
+    Some((min, avg, max))
+}
+
+fn run_doctor_bench(paths: &AppPaths, media_port: u16) {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+
+    println!("\n=== agy-theme doctor --bench ===");
+    let payload_sz = fs::metadata(&paths.payload_js).map(|m| m.len()).unwrap_or(0);
+    let lazy_mods = [
+        "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js",
+        "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js",
+    ];
+    let mut lazy_total = 0u64;
+    let mut lazy_present = 0usize;
+    for m in lazy_mods {
+        if let Ok(md) = fs::metadata(paths.dist_dir.join(m)) {
+            lazy_total += md.len();
+            lazy_present += 1;
+        }
+    }
+    println!(
+        "[BENCH] Bundle footprint: payload {:.1} KB + {} lazy modules {:.1} KB = {:.1} KB total",
+        payload_sz as f64 / 1024.0,
+        lazy_present,
+        lazy_total as f64 / 1024.0,
+        (payload_sz + lazy_total) as f64 / 1024.0
+    );
+
+    if let Some(pid) = read_running_pid(paths) {
+        if let Some(ms) = process_memory_stats(pid) {
+            println!(
+                "[BENCH] Daemon RSS: {:.2} MB ({} KB, PID {})",
+                ms.working_set_kb as f64 / 1024.0,
+                ms.working_set_kb,
+                pid
+            );
+        }
+    } else {
+        println!("[BENCH] Daemon RSS: stopped");
+    }
+
+    let addr = SocketAddr::from(([127, 0, 0, 1], media_port));
+    let mut samples_us = Vec::with_capacity(5);
+    let req = format!(
+        "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{media_port}\r\nConnection: close\r\n\r\n"
+    );
+    for _ in 0..5 {
+        let t0 = Instant::now();
+        if let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(400)) {
+            let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
+            if s.write_all(req.as_bytes()).is_ok() {
+                let mut buf = [0u8; 256];
+                if let Ok(n) = s.read(&mut buf) {
+                    if n > 0 && String::from_utf8_lossy(&buf[..n]).starts_with("HTTP/1.1 200") {
+                        samples_us.push(t0.elapsed().as_micros());
+                    }
+                }
+            }
+        }
+    }
+    if let Some((min_ms, avg_ms, max_ms)) = summarize_latency_us(&samples_us) {
+        println!(
+            "[BENCH] Media Server (/health, {}/5 OK): min={min_ms:.2}ms  avg={avg_ms:.2}ms  max={max_ms:.2}ms",
+            samples_us.len()
+        );
+    } else {
+        println!("[BENCH] Media Server (/health): unavailable (restart daemon to enable /health)");
+    }
+
+    if let Some(info) = read_port_info() {
+        if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1200)) {
+            let pages = filter_antigravity_pages(targets);
+            if let Some(page) = pages.first() {
+                let expr = r#"(() => {
+                    const m = performance && performance.memory ? performance.memory : null;
+                    const st = window.__AGY_INTERNAL__ ? window.__AGY_INTERNAL__.getState() : {};
+                    const stEl = document.getElementById('antigravity-custom-theme-style');
+                    const css = stEl ? (stEl.textContent || '') : '';
+                    return {
+                        mode: st.jarvisMode ? ('J.A.R.V.I.S. (' + (st.jarvisStyle || 'malibu') + '/' + (st.jarvisEnergy || 'normal') + ')') : 'Normal Obsidian',
+                        usedMb: m ? +(m.usedJSHeapSize / 1048576).toFixed(2) : null,
+                        totalMb: m ? +(m.totalJSHeapSize / 1048576).toFixed(2) : null,
+                        domNodes: document.getElementsByTagName('*').length,
+                        liveBlur: /backdrop-filter\s*:\s*[^;]*blur\(/i.test(css),
+                        hasSel: /:has\(/.test(css)
+                    };
+                })()"#;
+                if let Ok(val) = evaluate_once(&page.web_socket_debugger_url, expr, true, false, Duration::from_millis(1500)) {
+                    let mode = val.get("mode").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let used = val.get("usedMb").and_then(|v| v.as_f64()).map(|x| format!("{x:.2} MB")).unwrap_or_else(|| "n/a".into());
+                    let total = val.get("totalMb").and_then(|v| v.as_f64()).map(|x| format!("{x:.2} MB")).unwrap_or_else(|| "n/a".into());
+                    let nodes = val.get("domNodes").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let blur = val.get("liveBlur").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let has_s = val.get("hasSel").and_then(|v| v.as_bool()).unwrap_or(false);
+                    println!(
+                        "[BENCH] Live Renderer (CDP {}): mode={} | V8 Used={} / Committed={} | DOM={} nodes | liveBlur={} | :has={}",
+                        info.port, mode, used, total, nodes, blur, has_s
+                    );
+                }
+            }
+        }
+    }
 }
 
 pub fn install(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Result<()> {
@@ -921,5 +1038,19 @@ fn remove_autostart(paths: &AppPaths) {
                 .output();
             println!("[uninstall] Removed systemd user service: {}", unit.display());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::summarize_latency_us;
+
+    #[test]
+    fn summarize_latency_handles_empty_and_samples() {
+        assert!(summarize_latency_us(&[]).is_none());
+        let (min, avg, max) = summarize_latency_us(&[500, 1500, 1000]).unwrap();
+        assert!((min - 0.5).abs() < 1e-6);
+        assert!((avg - 1.0).abs() < 1e-6);
+        assert!((max - 1.5).abs() < 1e-6);
     }
 }

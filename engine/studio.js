@@ -2550,22 +2550,58 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importMsg = container.querySelector('#agy-import-msg');
 
     const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'jarvisChroma', 'autoRamGuard', 'masterMute', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const buildFullBackupPayload = () => {
+      const payload = {
+        _schema: 'agy-theme-profile-v2',
+        _exportedAt: new Date().toISOString(),
+        ...getState(),
+      };
+      try {
+        const pt = localStorage.getItem('agy_prompt_templates_v1');
+        if (pt) payload._promptTemplates = JSON.parse(pt);
+        const cs = localStorage.getItem('agy_clock_style_v1');
+        if (cs) payload._clockStyle = cs;
+        const pp = localStorage.getItem('agy_pet_right_v1');
+        if (pp) payload._petPos = pp;
+      } catch (e) {}
+      return payload;
+    };
     const applyImportedJson = (rawText) => {
       const parsed = JSON.parse(String(rawText || '').trim());
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error('Config must be a JSON object');
       }
       const allowed = {};
+      let appliedCount = 0;
       CONFIG_IMPORT_KEYS.forEach((k) => {
-        if (parsed[k] !== undefined) allowed[k] = parsed[k];
+        if (parsed[k] !== undefined) {
+          allowed[k] = parsed[k];
+          appliedCount += 1;
+        }
       });
+      let extrasCount = 0;
+      try {
+        if (Array.isArray(parsed._promptTemplates) && parsed._promptTemplates.length) {
+          localStorage.setItem('agy_prompt_templates_v1', JSON.stringify(parsed._promptTemplates.slice(0, 32)));
+          extrasCount += 1;
+        }
+        if (parsed._clockStyle === 'minimal' || parsed._clockStyle === 'editorial') {
+          localStorage.setItem('agy_clock_style_v1', parsed._clockStyle);
+          extrasCount += 1;
+        }
+        if (parsed._petPos !== undefined && Number.isFinite(Number(parsed._petPos))) {
+          localStorage.setItem('agy_pet_right_v1', String(Math.max(8, Math.min(720, Math.round(Number(parsed._petPos))))));
+          extrasCount += 1;
+        }
+      } catch (e) {}
       applyTheme(allowed, { crossfade: true });
       renderThemePanels(container);
+      return { appliedCount, extrasCount };
     };
 
     if (exportFileBtn) {
       exportFileBtn.addEventListener('click', () => {
-        const json = JSON.stringify(getState(), null, 2);
+        const json = JSON.stringify(buildFullBackupPayload(), null, 2);
         const dateStr = new Date().toISOString().slice(0, 10);
         const fname = `antigravity-theme-backup-${dateStr}.json`;
         const blob = new Blob([json + '\n'], { type: 'application/json;charset=utf-8' });
@@ -2577,7 +2613,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 3000);
-        if (showQuickToast) showQuickToast(`↓ Đã lưu backup → ${fname}`);
+        if (showQuickToast) showQuickToast(`↓ Đã lưu full backup (v2) → ${fname}`);
       });
     }
     if (importFileIn) {
@@ -2585,8 +2621,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
         try {
-          applyImportedJson(await f.text());
-          if (showQuickToast) showQuickToast(`✓ Đã khôi phục cấu hình từ ${f.name}`);
+          const rep = applyImportedJson(await f.text());
+          const extNote = rep.extrasCount ? ` + ${rep.extrasCount} tiện ích` : '';
+          if (showQuickToast) showQuickToast(`✓ Đã khôi phục ${rep.appliedCount} mục${extNote} từ ${f.name}`);
         } catch (err) {
           if (showQuickToast) showQuickToast('File JSON không hợp lệ: ' + err.message);
         } finally {
@@ -2596,7 +2633,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
     if (exportBtn) {
       exportBtn.addEventListener('click', () => {
-        const json = JSON.stringify(getState(), null, 2);
+        const json = JSON.stringify(buildFullBackupPayload(), null, 2);
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
           navigator.clipboard.writeText(json).then(() => {
             exportBtn.textContent = 'Copied ✓';

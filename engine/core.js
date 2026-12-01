@@ -488,6 +488,61 @@
     return true;
   }
 
+  // P24: Idle DOM & Media Texture Self-Diet (>10 min inactive/hidden — zero-lag wakeup, keeps daemon ~6-7 MB)
+  function cancelIdleSelfDiet() {
+    if (window.__AGY_IDLE_DIET_TIMER__) {
+      clearTimeout(window.__AGY_IDLE_DIET_TIMER__);
+      window.__AGY_IDLE_DIET_TIMER__ = 0;
+    }
+  }
+  function runIdleSelfDiet(opts = {}) {
+    const force = Boolean(opts && opts.force);
+    const now = Date.now();
+    if (!force && window.__AGY_LAST_DIET_TS__ && (now - window.__AGY_LAST_DIET_TS__) < 540000) {
+      return { ok: true, skipped: 'cooldown', released: [] };
+    }
+    window.__AGY_LAST_DIET_TS__ = now;
+    const released = [];
+    const safeRelease = (name, openIds) => {
+      if (openIds.some((id) => Boolean($id(id)))) return;
+      if (name === 'inspect') window.__AGY_INSPECT_INST__ = null;
+      if (name === 'tools') window.__AGY_TOOLS_INST__ = null;
+      releaseOneShotModule(name);
+      released.push(name);
+    };
+    safeRelease('boot', ['agy-boot-seq-overlay']);
+    safeRelease('reveal', ['agy-sketch-reveal']);
+    safeRelease('studio', ['agy-custom-theme-modal-backdrop']);
+    safeRelease('palette', ['agy-quick-palette-backdrop', 'agy-shortcut-sheet-backdrop']);
+    safeRelease('inspect', ['agy-wide-inspector', 'agy-chat-finder', 'agy-img-lightbox']);
+    safeRelease('tools', ['agy-scratch-drawer', 'agy-radial-menu']);
+    window.__AGY_VOICE_CUE_CACHE__ = null;
+    if (window.__AGY_SFX_CTX__ && window.__AGY_SFX_CTX__.state !== 'running') {
+      try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
+      window.__AGY_SFX_CTX__ = null;
+      window.__AGY_SFX_BUS__ = null;
+    }
+    ['agy-sel-toolbar', 'agy-rp-tip'].forEach((id) => {
+      const n = $id(id);
+      if (n) n.remove();
+    });
+    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+    if (base) {
+      const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+      fetch(`${base}/trim_ram`, { method: 'POST', headers: hdrs }).catch(() => {});
+    }
+    return { ok: true, reason: (opts && opts.reason) || 'idle', released };
+  }
+  window.__AGY_RUN_IDLE_DIET__ = runIdleSelfDiet;
+  function scheduleIdleSelfDiet() {
+    cancelIdleSelfDiet();
+    window.__AGY_IDLE_DIET_TIMER__ = setTimeout(() => {
+      window.__AGY_IDLE_DIET_TIMER__ = 0;
+      if (!document.hidden && !window.__AGY_WIN_BLURRED__) return;
+      runIdleSelfDiet({ reason: 'idle_10m' });
+    }, 600000);
+  }
+
   function showQuickToast(text) {
     if (!document.body) return;
     let el = $id('agy-quick-toast');
@@ -2182,7 +2237,7 @@
     if (window.__AGY_TICK_RAF__) { cancelAnimationFrame(window.__AGY_TICK_RAF__); window.__AGY_TICK_RAF__ = 0; }
     if (window.__AGY_XFADE_RAF__) { cancelAnimationFrame(window.__AGY_XFADE_RAF__); window.__AGY_XFADE_RAF__ = 0; }
     if (window.__AGY_JARVIS_DEFER_RAF__) { cancelAnimationFrame(window.__AGY_JARVIS_DEFER_RAF__); window.__AGY_JARVIS_DEFER_RAF__ = 0; }
-    ['__AGY_TASK_COMPLETE_TIMER__', '__AGY_SAVE_TIMER__', '__AGY_BLUR_TIMER__', '__AGY_TICK_TIMER__', '__AGY_TOAST_TIMER__', '__AGY_WIN_BLUR_TIMER__', '__AGY_HIBERNATE_TIMER__', '__AGY_XFADE_TIMER__', '__AGY_SWAP_TIMER__', '__AGY_THEME_XFADE_T__'].forEach((k) => {
+    ['__AGY_TASK_COMPLETE_TIMER__', '__AGY_SAVE_TIMER__', '__AGY_BLUR_TIMER__', '__AGY_TICK_TIMER__', '__AGY_TOAST_TIMER__', '__AGY_WIN_BLUR_TIMER__', '__AGY_HIBERNATE_TIMER__', '__AGY_IDLE_DIET_TIMER__', '__AGY_XFADE_TIMER__', '__AGY_SWAP_TIMER__', '__AGY_THEME_XFADE_T__'].forEach((k) => {
       if (window[k]) { clearTimeout(window[k]); window[k] = 0; }
     });
     if (window.__AGY_SCENE_ROT_TIMER__) { clearInterval(window.__AGY_SCENE_ROT_TIMER__); window.__AGY_SCENE_ROT_TIMER__ = 0; }
@@ -2291,10 +2346,16 @@
   }
   function openQuickPalette() {
     loadLazyModule('palette')
-      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__); })
+      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, 'palette'); })
+      .catch(() => {});
+  }
+  function openShortcutCheatSheet() {
+    loadLazyModule('palette')
+      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, 'shortcuts'); })
       .catch(() => {});
   }
   window.__ANTIGRAVITY_OPEN_PALETTE__ = openQuickPalette;
+  window.__AGY_OPEN_SHORTCUTS__ = openShortcutCheatSheet;
 
   function injectMainSidebarButton() {
     if ($id('agy-custom-theme-sidebar-btn')) return;
@@ -3105,6 +3166,9 @@
       } else if (code === 'Space') {
         e.preventDefault();
         if (typeof window.__AGY_TOGGLE_RADIAL__ === 'function') window.__AGY_TOGGLE_RADIAL__();
+      } else if (code === 'Slash') {
+        e.preventDefault();
+        openShortcutCheatSheet();
       } else if (code === 'ArrowUp' || code === 'ArrowDown') {
         e.preventDefault();
         const curDim = Number(getState().dimming) || 69;
@@ -3143,9 +3207,11 @@
         vid.pause();
       }
       scheduleVideoHibernation();
+      scheduleIdleSelfDiet();
     }, 1500);
   }, { signal: window.__AGY_SCROLL_AC__.signal });
   window.addEventListener('focus', () => {
+    cancelIdleSelfDiet();
     if (window.__AGY_WIN_BLUR_TIMER__) {
       clearTimeout(window.__AGY_WIN_BLUR_TIMER__);
       window.__AGY_WIN_BLUR_TIMER__ = 0;
@@ -3207,8 +3273,10 @@
         vid.pause();
       }
       scheduleVideoHibernation();
+      scheduleIdleSelfDiet();
       return;
     }
+    cancelIdleSelfDiet();
     syncTitleBarOverlay();
     if (wakeHibernatedVideo()) return;
     if (vid && vid.dataset.agyPausedByHidden === '1') {
@@ -3223,6 +3291,8 @@
   document.querySelectorAll('[data-agy-tbo-mounted]').forEach(el => delete el.dataset.agyTboMounted);
   const staleBackdrop = $id('agy-custom-theme-modal-backdrop');
   if (staleBackdrop) staleBackdrop.remove();
+  const staleSheet = $id('agy-shortcut-sheet-backdrop');
+  if (staleSheet) staleSheet.remove();
   const staleSidebarBtn = $id('agy-custom-theme-sidebar-btn');
   if (staleSidebarBtn) staleSidebarBtn.remove();
   const staleSettingsBtn = $id('agy-custom-theme-settings-btn');

@@ -3618,6 +3618,10 @@ fn handle_connection(
             return Ok(());
         }
 
+        if method == "GET" && pathname == "/health" {
+            return send_json(&mut stream, "200 OK", &json!({ "ok": true }), &cors_close);
+        }
+
         if method == "GET" && pathname == "/sys_telemetry" {
             let t = crate::sys::system_telemetry();
             send_json(&mut stream, "200 OK", &telemetry_to_json(t), &cors)?;

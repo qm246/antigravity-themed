@@ -29,7 +29,7 @@ COMMANDS:
                 [--no-startup] [--watch-themes]
   uninstall   Remove auto-start, stop daemon, and restore Antigravity default UI
   verify      Live CDP inspection (themeActive, zero live blur, zero :has(), sidebar trigger)
-  doctor      Audit daemon health, token/CORS lock, media weight & macOS launcher icon [--sync-icon]
+  doctor      Audit daemon health, token/CORS lock, media weight & icon [--sync-icon] [--bench]
   rollback    Restore previous theme_config.json snapshot from Time-Machine [--list | <id>]
   themes      List all configured presets in themes/themes.json
 
@@ -178,7 +178,8 @@ fn run_cli() -> Result<ExitCode, String> {
         }
         "doctor" => {
             let sync_icon = rest.iter().any(|a| a == "--sync-icon");
-            let ok = run_doctor(&paths, sync_icon).map_err(|e| e.to_string())?;
+            let bench = rest.iter().any(|a| a == "--bench");
+            let ok = run_doctor(&paths, sync_icon, bench).map_err(|e| e.to_string())?;
             Ok(if ok { ExitCode::SUCCESS } else { ExitCode::from(1) })
         }
         "rollback" => {

@@ -1,4 +1,4 @@
-window.__AGY_LAZY_PALETTE__ = function(ctx) {
+window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   const {
     THEMES,
     DEFAULT_THEME_KEY,
@@ -14,6 +14,150 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     mountBootSequence,
     openCustomThemeModal,
   } = ctx;
+
+  // U1: Keyboard Shortcut Cheat Sheet Overlay (⌃⌥/, lazy-loaded via palette.js, 0 KB when closed)
+  const SHEET_ID = 'agy-shortcut-sheet-backdrop';
+  function openShortcutCheatSheet() {
+    const prevSheet = document.getElementById(SHEET_ID);
+    if (prevSheet) {
+      if (typeof window.__AGY_SHORTCUTS_CLOSE__ === 'function') window.__AGY_SHORTCUTS_CLOSE__();
+      else prevSheet.remove();
+      return;
+    }
+    const prevPal = document.getElementById('agy-quick-palette-backdrop');
+    if (prevPal) {
+      if (typeof window.__AGY_PALETTE_CLOSE__ === 'function') window.__AGY_PALETTE_CLOSE__();
+      else prevPal.remove();
+    }
+    const stS = getState();
+    const isJ = Boolean(stS.jarvisMode);
+    const baseS = THEMES[stS.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const uiS = resolveUiTheme(baseS, stS);
+    const acc = isJ ? 'var(--agy-j-accent, #38bdf8)' : (uiS.primary || '#94a3b8');
+    const secAcc = isJ ? 'var(--agy-j-sec, #ffb800)' : acc;
+    const topBar = isJ
+      ? 'linear-gradient(90deg, var(--agy-j-accent, #00e5ff), var(--agy-j-sec, #ffb800), var(--agy-j-hi, #ffffff))'
+      : `linear-gradient(90deg, transparent, ${acc}, transparent)`;
+
+    const groups = [
+      {
+        title: 'GIAO DIỆN & CHẾ ĐỘ',
+        items: [
+          ['⌃⌥K', 'Mở Quick Command Palette'],
+          ['⌃⌥J', 'Chuyển đổi J.A.R.V.I.S. ↔ Normal Mode'],
+          ['⌃⌥Z', 'Bật / tắt Zen Reader tập trung'],
+          ['⌘⇧B', 'Focus Mode (ẩn nền tạm thời)'],
+          ['⌃⌥S', 'Clean Screenshot Mode (chụp sạch)'],
+          ['⌃⌥/', 'Mở / đóng bảng phím tắt này'],
+        ],
+      },
+      {
+        title: 'NỀN, VIDEO & ÁNH SÁNG',
+        items: [
+          ['⌃⌥P', 'Tạm dừng / phát tiếp video nền'],
+          ['⌃⌥N', 'Chuyển cảnh video / ảnh kế tiếp'],
+          ['⌃⌥W', 'Bật thanh Filmstrip chọn cảnh'],
+          ['⌃⌥↑ / ↓', 'Tăng / giảm độ tối nền (Dim ±5%)'],
+        ],
+      },
+      {
+        title: 'HỘI THOẠI & BẢO MẬT',
+        items: [
+          ['⌃⌥F', 'Tìm kiếm nhanh trong cuộc trò chuyện'],
+          ['⌃⌥G', 'Nhảy qua các lượt đã ghim ★'],
+          ['⌃⌥D', 'Mở Scratchpad ghi chú / PoC nhanh'],
+          ['⌃⌥Space', 'Mở Radial Action Menu quanh con trỏ'],
+          ['⌃⌥R', 'Che dữ liệu nhạy cảm (Redact Mode)'],
+        ],
+      },
+      {
+        title: 'THAO TÁC CHUỘT NHANH (DUAL-MODE)',
+        items: [
+          ['Trái MEM · 🧹', 'Dọn RAM Antigravity + Daemon (0 mật khẩu)'],
+          ['Phải MEM · 🧹', 'System RAM Purge toàn máy macOS (Touch ID)'],
+          ['Click lõi Core', 'Đổi bảng màu J.A.R.V.I.S. / Phải: Arc Ring'],
+          ['Click 🔊 / 🔇', 'Master Mute toàn bộ AMB-5 + SFX + Voice'],
+          ['Kéo / Phải Pet', 'Dời vị trí Pet · Chuột phải cho ngủ Zzz'],
+        ],
+      },
+    ];
+
+    const sheet = document.createElement('div');
+    sheet.id = SHEET_ID;
+    sheet.style.cssText = 'position:fixed;inset:0;z-index:2147482410;background:rgba(4,6,12,0.72);display:flex;align-items:center;justify-content:center;padding:24px;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;';
+
+    const card = document.createElement('div');
+    card.style.cssText = `position:relative;width:760px;max-width:94vw;max-height:84vh;overflow:auto;border-radius:16px;background:linear-gradient(168deg,rgba(12,16,26,0.97),rgba(7,10,17,0.98));border:1px solid ${isJ ? 'rgba(var(--agy-j-rgb,56,189,248),0.36)' : 'rgba(255,255,255,0.14)'};box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),0 28px 80px rgba(0,0,0,0.82);color:#e2e8f0;padding:18px 20px 16px;`;
+
+    card.innerHTML = `
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:${topBar};opacity:0.88;border-radius:16px 16px 0 0;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:15px;color:${acc};">${isJ ? '◈' : '⌨'}</span>
+          <div>
+            <div style="font-size:14px;font-weight:600;color:#f8fafc;letter-spacing:0.01em;">Bảng phím tắt & Thao tác nhanh</div>
+            <div style="font-size:10.5px;color:#94a3b8;font-family:'SF Mono',ui-monospace,monospace;letter-spacing:0.06em;">${isJ ? 'J.A.R.V.I.S. // TACTICAL KEYBIND MATRIX' : 'OBSIDIAN CRAFT // SHORTCUT CHEAT SHEET'}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-family:'SF Mono',ui-monospace,monospace;font-size:10px;color:#94a3b8;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);">ESC / ⌃⌥/</span>
+          <button type="button" data-sc-close="1" style="border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#cbd5e1;width:26px;height:26px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1;">×</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;">
+        ${groups.map((g) => `
+          <div style="padding:11px 13px;border-radius:12px;background:rgba(255,255,255,0.028);border:1px solid rgba(255,255,255,0.07);">
+            <div style="font-family:'SF Mono',ui-monospace,monospace;font-size:9.5px;font-weight:700;letter-spacing:0.12em;color:${secAcc};margin-bottom:8px;">${escapeHtml(g.title)}</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${g.items.map(([k, desc]) => `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.8px;line-height:1.35;">
+                  <span style="color:#cbd5e1;">${escapeHtml(desc)}</span>
+                  <kbd style="flex-shrink:0;padding:2px 7px;border-radius:6px;background:rgba(6,9,17,0.88);border:1px solid rgba(255,255,255,0.15);color:#f8fafc;font-family:'SF Mono',ui-monospace,monospace;font-size:10.5px;white-space:nowrap;">${escapeHtml(k)}</kbd>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:#64748b;">
+        <span>Tip: Nhấn <strong style="color:#cbd5e1;">⌃⌥K</strong> để tìm lệnh theo từ khóa tiếng Việt hoặc tiếng Anh</span>
+        <span>0 live blur · Lazy module</span>
+      </div>
+    `;
+
+    sheet.appendChild(card);
+    document.body.appendChild(sheet);
+
+    const scAc = new AbortController();
+    const closeSheet = () => {
+      try { scAc.abort(); } catch (e) {}
+      if (window.__AGY_SHORTCUTS_CLOSE__ === closeSheet) window.__AGY_SHORTCUTS_CLOSE__ = null;
+      sheet.remove();
+      if (window.__AGY_PALETTE_GC_T__) clearTimeout(window.__AGY_PALETTE_GC_T__);
+      window.__AGY_PALETTE_GC_T__ = setTimeout(() => {
+        window.__AGY_PALETTE_GC_T__ = 0;
+        if (!document.getElementById('agy-quick-palette-backdrop') && !document.getElementById(SHEET_ID) && typeof ctx.releaseOneShotModule === 'function') {
+          ctx.releaseOneShotModule('palette');
+        }
+      }, 8000);
+    };
+    window.__AGY_SHORTCUTS_CLOSE__ = closeSheet;
+    sheet.addEventListener('click', (e) => {
+      if (e.target === sheet || (e.target && e.target.closest && e.target.closest('[data-sc-close]'))) closeSheet();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || (e.ctrlKey && e.altKey && e.code === 'Slash')) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSheet();
+      }
+    }, { capture: true, signal: scAc.signal });
+  }
+
+  if (mode === 'shortcuts') {
+    openShortcutCheatSheet();
+    return;
+  }
 
   const EXISTING_ID = 'agy-quick-palette-backdrop';
   const existing = document.getElementById(EXISTING_ID);
@@ -1299,6 +1443,39 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         }
       },
       {
+        icon: '⌨',
+        title: 'Mở bảng tra cứu phím tắt (Shortcut Cheat Sheet)',
+        meta: '⌃⌥/',
+        kw: 'shortcut cheat sheet phim tat huong dan keybind help ?',
+        run: () => openShortcutCheatSheet()
+      },
+      {
+        icon: '💾',
+        title: 'Xuất Backup cấu hình đầy đủ (.json + Prompt Templates)',
+        meta: 'Profile v2',
+        kw: 'export backup profile json sao luu cai dat prompt templates',
+        run: () => {
+          const payload = { _schema: 'agy-theme-profile-v2', _exportedAt: new Date().toISOString(), ...getState() };
+          try {
+            const pt = localStorage.getItem('agy_prompt_templates_v1');
+            if (pt) payload._promptTemplates = JSON.parse(pt);
+            const cs = localStorage.getItem('agy_clock_style_v1');
+            if (cs) payload._clockStyle = cs;
+            const pp = localStorage.getItem('agy_pet_right_v1');
+            if (pp) payload._petPos = pp;
+          } catch (e) {}
+          const dateStr = new Date().toISOString().slice(0, 10);
+          const fname = `antigravity-theme-backup-${dateStr}.json`;
+          const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = fname;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+          showQuickToast(`💾 Đã xuất Profile Backup → ${fname}`);
+        }
+      },
+      {
         icon: '⚙',
         title: 'Mở Custom Theme Studio đầy đủ',
         meta: 'Studio',
@@ -1500,7 +1677,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     if (window.__AGY_PALETTE_GC_T__) clearTimeout(window.__AGY_PALETTE_GC_T__);
     window.__AGY_PALETTE_GC_T__ = setTimeout(() => {
       window.__AGY_PALETTE_GC_T__ = 0;
-      if (!document.getElementById('agy-quick-palette-backdrop') && typeof ctx.releaseOneShotModule === 'function') {
+      if (!document.getElementById('agy-quick-palette-backdrop') && !document.getElementById(SHEET_ID) && typeof ctx.releaseOneShotModule === 'function') {
         ctx.releaseOneShotModule('palette');
       }
     }, 8000);
