@@ -186,7 +186,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
   function maybeDropHomeStyles() {
-    if (document.getElementById(CLOCK_ID) || document.getElementById(RETICLES_ID) || document.getElementById('agy-home-quick-pill')) return;
+    if (document.getElementById(CLOCK_ID) || document.getElementById(RETICLES_ID)) return;
     const el = document.getElementById(HOME_STYLE_ID);
     if (el) el.remove();
   }
@@ -391,19 +391,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       shell.querySelectorAll('.agy-tbl-bar').forEach((b) => b.remove());
       shell.querySelectorAll('[data-agy-tbl-host="1"]').forEach((h) => delete h.dataset.agyTblHost);
       shell.querySelectorAll('[data-agy-tbl-tools]').forEach((t) => delete t.dataset.agyTblTools);
+      shell.querySelectorAll('[data-agy-tbl-done]').forEach((t) => delete t.dataset.agyTblDone);
       return;
     }
-    const tables = shell.querySelectorAll('[data-testid="agent-response"] table:not([data-agy-tbl-tools]), [data-side-panel-body="true"] table:not([data-agy-tbl-tools])');
+    const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+    const latestResp = isRunning ? shell.querySelector('[data-testid="agent-response"][data-agy-latest="1"]') : null;
+    const tables = shell.querySelectorAll('[data-testid="agent-response"] table:not([data-agy-tbl-done]), [data-side-panel-body="true"] table:not([data-agy-tbl-done])');
     tables.forEach((tbl) => {
       const host = tbl.closest('.md-table-host, .agy-table-scroll-wrap') || tbl.parentElement;
       if (!host) return;
+      const inAgent = Boolean(tbl.closest && tbl.closest('[data-testid="agent-response"]'));
+      const finalized = !isRunning || (inAgent && latestResp && !latestResp.contains(tbl));
       tbl.dataset.agyTblTools = '1';
       host.dataset.agyTblHost = '1';
       let bar = host.querySelector(':scope > .agy-tbl-bar');
       const rows = tbl.querySelectorAll('tr').length;
       const firstRow = tbl.querySelector('tr');
       const cols = firstRow ? firstRow.children.length : 0;
-      if (rows < 2 || cols < 2) return;
+      if (rows < 2 || cols < 2) {
+        if (finalized) tbl.dataset.agyTblDone = '1';
+        return;
+      }
       if (!bar) {
         bar = document.createElement('div');
         bar.className = 'agy-tbl-bar';
@@ -439,7 +447,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         host.appendChild(bar);
       }
       const metaEl = bar.querySelector('.agy-code-meta');
-      if (metaEl) metaEl.textContent = `${cols}×${rows}`;
+      if (metaEl) metaEl.innerHTML = `<b class="agy-code-lang-tag">TBL</b><span>${rows}×${cols}</span>`;
+      if (finalized) tbl.dataset.agyTblDone = '1';
     });
   }
 
@@ -3140,63 +3149,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (curInp && curInp.value.trim()) applySidebarFilter(sb, curInp.value);
   }
 
-  // N10: Home Ambient Quick Pill (Normal Mode empty Home only — 1-click Scene / AMB-5 / Focus 25m)
-  const HOME_PILL_ID = 'agy-home-quick-pill';
-  function syncHomeQuickPill(shell, onHome, st) {
-    const existing = document.getElementById(HOME_PILL_ID);
-    const shouldShow = Boolean(shell && onHome && st && !st.focusMode && !st.jarvisMode && st.wpEnabled);
-    if (!shouldShow) {
-      if (existing) existing.remove();
-      maybeDropHomeStyles();
-      return;
-    }
-    ensureHomeStyles();
-    const mainBody = shell.querySelector('[data-main-content-body="true"]');
-    if (!mainBody) return;
-    if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
-    let pill = existing;
-    if (!pill || pill.parentElement !== mainBody) {
-      if (pill) pill.remove();
-      pill = document.createElement('div');
-      pill.id = HOME_PILL_ID;
-      pill.innerHTML = `
-        <button type="button" data-hq="scene" title="Đổi sang cảnh video / ảnh nền tiếp theo (⌃⌥N)">🎬 Đổi cảnh</button>
-        <span class="agy-hqp-sep"></span>
-        <button type="button" data-hq="amb" title="Bật/tắt âm thanh nền AMB-5 Starship Cabin">🛸 AMB-5</button>
-        <span class="agy-hqp-sep"></span>
-        <button type="button" data-hq="pomo" title="Bắt đầu / tạm dừng phiên Focus Pomodoro">⏱ Focus 25m</button>
-      `;
-      pill.addEventListener('click', (e) => {
-        const b = e.target && e.target.closest ? e.target.closest('[data-hq]') : null;
-        if (!b) return;
-        e.stopPropagation();
-        const act = b.dataset.hq;
-        if (act === 'scene') {
-          if (typeof cycleNextScene === 'function') cycleNextScene(1, true);
-        } else if (act === 'amb') {
-          const curA = getState().ambientSound || 'off';
-          const nextA = (curA === 'starship' || curA === 'brown') ? 'off' : 'starship';
-          applyTheme({ ambientSound: nextA });
-          if (typeof showQuickToast === 'function') showQuickToast(nextA === 'off' ? '🔇 Đã tắt AMB-5 Starship Cabin' : '🛸 Đã bật AMB-5 Starship Cabin');
-        } else if (act === 'pomo') {
-          togglePomo();
-          setTimeout(() => syncHomeQuickPill(findActiveShell(), true, getState()), 60);
-        }
-      });
-      mainBody.appendChild(pill);
-    }
-    const ambOn = st.ambientSound === 'starship' || st.ambientSound === 'brown';
-    const ambBtn = pill.querySelector('[data-hq="amb"]');
-    if (ambBtn) ambBtn.classList.toggle('is-on', ambOn);
-    const ps = readPomo();
-    const pomoBtn = pill.querySelector('[data-hq="pomo"]');
-    if (pomoBtn) {
-      const runningP = Boolean(ps && ps.active && !ps.paused);
-      pomoBtn.classList.toggle('is-on', runningP);
-      pomoBtn.textContent = (ps && ps.active) ? `⏱ ${fmtMMSS(ps.remSec)}` : '⏱ Focus 25m';
-    }
-  }
-
   function syncPromptPill(shell, enabled) {
     const old = document.getElementById(PROMPT_PILL_ID);
     if (!enabled || !shell) {
@@ -3220,8 +3172,79 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     comp.appendChild(btn);
   }
 
-  // ==================== UX-3: TURN BOOKMARKS (★) & PINNED FILTER BAR ====================
+  // ==================== UX-3 & V38: TURN BOOKMARKS (★) & QUICK-FILTER BAR ====================
   const PIN_BAR_ID = 'agy-pin-bar';
+  let turnFilterKind = '';
+  function cardMatchesFilter(card, kind) {
+    if (!kind || !card) return true;
+    if (kind === 'err') return Boolean(card.querySelector('pre[data-agy-log-status="err"]'));
+    if (kind === 'diff') return Boolean(card.querySelector('pre[data-agy-diff-block="1"]'));
+    if (kind === 'cve') return Boolean(card.querySelector('.agy-hl-cve, .agy-code-cve-cnt'));
+    return true;
+  }
+  function applyTurnFilterDOM(shell) {
+    if (!shell) return { err: 0, diff: 0, cve: 0, shown: 0, total: 0 };
+    const seq = Array.from(shell.querySelectorAll('[data-testid="user-message"], [data-testid="agent-response"]'));
+    let err = 0, diff = 0, cve = 0, shown = 0, total = 0;
+    const groups = [];
+    let cur = null;
+    for (let i = 0; i < seq.length; i++) {
+      const el = seq[i];
+      if (el.getAttribute('data-testid') === 'user-message') {
+        cur = { userEl: el, agentEls: [] };
+        groups.push(cur);
+      } else {
+        if (!cur) { cur = { userEl: null, agentEls: [] }; groups.push(cur); }
+        cur.agentEls.push(el);
+      }
+    }
+    for (let g = 0; g < groups.length; g++) {
+      const grp = groups[g];
+      let gHit = !turnFilterKind;
+      for (let a = 0; a < grp.agentEls.length; a++) {
+        const card = grp.agentEls[a];
+        total += 1;
+        if (card.querySelector('pre[data-agy-log-status="err"]')) err += 1;
+        if (card.querySelector('pre[data-agy-diff-block="1"]')) diff += 1;
+        if (card.querySelector('.agy-hl-cve, .agy-code-cve-cnt')) cve += 1;
+        if (cardMatchesFilter(card, turnFilterKind)) gHit = true;
+      }
+      const hide = Boolean(turnFilterKind && !gHit);
+      if (!hide && grp.agentEls.length) shown += grp.agentEls.length;
+      if (grp.userEl) {
+        if (hide) { if (grp.userEl.dataset.agyFilteredOut !== '1') grp.userEl.dataset.agyFilteredOut = '1'; }
+        else if (grp.userEl.dataset.agyFilteredOut) delete grp.userEl.dataset.agyFilteredOut;
+      }
+      for (let a = 0; a < grp.agentEls.length; a++) {
+        const card = grp.agentEls[a];
+        if (hide) { if (card.dataset.agyFilteredOut !== '1') card.dataset.agyFilteredOut = '1'; }
+        else if (card.dataset.agyFilteredOut) delete card.dataset.agyFilteredOut;
+      }
+    }
+    return { err, diff, cve, shown, total };
+  }
+  function clearTurnFilterDom() {
+    turnFilterKind = '';
+    window.__AGY_TURN_FILTER__ = '';
+    document.querySelectorAll('[data-agy-filtered-out]').forEach((el) => delete el.dataset.agyFilteredOut);
+  }
+  function setTurnFilter(kind) {
+    const next = (kind === 'err' || kind === 'diff' || kind === 'cve')
+      ? (turnFilterKind === kind ? '' : kind)
+      : '';
+    turnFilterKind = next;
+    window.__AGY_TURN_FILTER__ = next;
+    const sh = findActiveShell();
+    if (sh) {
+      syncTurnBookmarks(sh);
+      syncConvMap(sh, Boolean(getState().convMap), Boolean(getState().focusMode));
+    }
+    if (typeof showQuickToast === 'function') {
+      const names = { err: 'Lọc: Chỉ hiện Turn có ERR', diff: 'Lọc: Chỉ hiện Turn có Diff', cve: 'Lọc: Chỉ hiện Turn có CVE' };
+      showQuickToast(next ? names[next] : 'Đã hiện lại toàn bộ Turn');
+    }
+    return next;
+  }
   function removePinBar() {
     const b = document.getElementById(PIN_BAR_ID);
     if (b) b.remove();
@@ -3255,14 +3278,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         });
         card.appendChild(star);
       }
-      star.dataset.turnIdx = String(i);
+      const idxStr = String(i);
       const isPin = pinSet.has(i);
-      star.textContent = isPin ? '★' : '☆';
-      star.classList.toggle('pinned', isPin);
+      const pinStr = isPin ? '1' : '0';
+      if (star.dataset.turnIdx !== idxStr) star.dataset.turnIdx = idxStr;
+      if (star.dataset.pinState !== pinStr) {
+        star.dataset.pinState = pinStr;
+        star.textContent = isPin ? '★' : '☆';
+        star.classList.toggle('pinned', isPin);
+      }
     }
 
+    const counts = applyTurnFilterDOM(shell);
     const mainBody = getMainBody(shell);
-    if (!mainBody || pins.length === 0) {
+    if (!mainBody || (pins.length === 0 && !turnFilterKind)) {
       removePinBar();
       return;
     }
@@ -3273,14 +3302,39 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       bar.id = PIN_BAR_ID;
       mainBody.appendChild(bar);
     }
-    const sig = `${convKey}|${pins.join(',')}`;
+    const sig = `${convKey}|${pins.join(',')}|${turnFilterKind}|${counts.err}:${counts.diff}:${counts.cve}:${counts.shown}`;
     if (bar.dataset.pinSig === sig) return;
     bar.dataset.pinSig = sig;
-    bar.innerHTML = `<span class="agy-pb-lbl">★ ${pins.length} ghim</span>` + pins.slice(0, 8).map((idx) => {
-      const preview = userMsgs[idx] ? extractUserPreview(userMsgs[idx], idx + 1).slice(0, 22) : `Turn #${idx + 1}`;
-      return `<button type="button" class="agy-pb-chip" data-pin-idx="${idx}" title="${escapeHtml(preview)}">#${idx + 1} ${escapeHtml(preview)}</button>`;
-    }).join('') + '<button type="button" class="agy-pb-exp" data-pin-export="1" title="Xuất chỉ các lượt đã ghim ★ ra Markdown (.md)">⬇ Export ★</button>';
+    let html = '';
+    if (pins.length > 0) {
+      html += `<span class="agy-pb-lbl">★ ${pins.length} ghim</span>` + pins.slice(0, 8).map((idx) => {
+        const preview = userMsgs[idx] ? extractUserPreview(userMsgs[idx], idx + 1).slice(0, 22) : `Turn #${idx + 1}`;
+        return `<button type="button" class="agy-pb-chip" data-pin-idx="${idx}" title="${escapeHtml(preview)}">#${idx + 1} ${escapeHtml(preview)}</button>`;
+      }).join('');
+    }
+    if (counts.err > 0 || turnFilterKind === 'err') {
+      html += `<button type="button" class="agy-pb-flt agy-pb-flt-err${turnFilterKind === 'err' ? ' is-on' : ''}" data-pin-flt="err" title="Lọc Turn có Error Log">ERR ${counts.err}</button>`;
+    }
+    if (counts.diff > 0 || turnFilterKind === 'diff') {
+      html += `<button type="button" class="agy-pb-flt agy-pb-flt-diff${turnFilterKind === 'diff' ? ' is-on' : ''}" data-pin-flt="diff" title="Lọc Turn có Diff Patch">DIFF ${counts.diff}</button>`;
+    }
+    if (counts.cve > 0 || turnFilterKind === 'cve') {
+      html += `<button type="button" class="agy-pb-flt agy-pb-flt-cve${turnFilterKind === 'cve' ? ' is-on' : ''}" data-pin-flt="cve" title="Lọc Turn có CVE">CVE ${counts.cve}</button>`;
+    }
+    if (turnFilterKind) {
+      html += `<button type="button" class="agy-pb-flt agy-pb-flt-clr" data-pin-flt="" title="Bỏ lọc, hiện toàn bộ lượt trò chuyện">✕ Hiện tất cả (${counts.shown}/${counts.total})</button>`;
+    }
+    if (pins.length > 0) {
+      html += '<button type="button" class="agy-pb-exp" data-pin-export="1" title="Xuất chỉ các lượt đã ghim ★ ra Markdown (.md)">⬇ Export ★</button>';
+    }
+    bar.innerHTML = html;
     bar.onclick = (e) => {
+      const flt = e.target.closest('button[data-pin-flt]');
+      if (flt) {
+        e.stopPropagation();
+        setTurnFilter(flt.dataset.pinFlt || '');
+        return;
+      }
       const exp = e.target.closest('button[data-pin-export]');
       if (exp) {
         e.stopPropagation();
@@ -3417,6 +3471,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (staleTip) staleTip.remove();
       window.__AGY_STREAM_START_LEN__ = 0;
       window.__AGY_STREAM_PREV_LEN__ = 0;
+      clearTurnFilterDom();
       if (window.__AGY_INSPECT_INST__ && !document.getElementById(WIDE_ID) && !document.getElementById(FINDER_ID) && !document.getElementById(LB_ID)) {
         window.__AGY_INSPECT_INST__ = null;
         if (typeof releaseOneShotModule === 'function') releaseOneShotModule('inspect');
@@ -3477,7 +3532,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     const onHomeNow = !hasChat && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
     syncHomeParallax(onHomeNow, st);
-    syncHomeQuickPill(shell, onHomeNow, st);
+    const staleHomePill = document.getElementById('agy-home-quick-pill');
+    if (staleHomePill) staleHomePill.remove();
     if (document.documentElement && document.documentElement.dataset.agyRedact === '1') {
       applyRedactions(shell);
     }
@@ -3541,18 +3597,23 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           } else if (card.dataset.agyDeepOld) {
             delete card.dataset.agyDeepOld;
           }
-          // J13 + P37: Tactical Response Telemetry Header mounted once (skip word-split & layout reads on cached cards!)
+          // J13 + P37 + P44: Minimal quiet Response Header mounted once
           if (st.jarvisMode && (!isRunningNow || ri < resCards.length - 1)) {
             let rh = card.querySelector(':scope > .agy-j-resp-hdr');
-            if (!rh) {
+            if (!rh || rh.dataset.agyCalmHdr !== '1') {
+              if (rh) rh.textContent = '';
               const rawTxt = (card.textContent || '').trim();
               const words = Math.max(1, rawTxt.split(/\s+/).filter(Boolean).length);
               const showFold = words >= 42 || rawTxt.length > 340;
-              rh = document.createElement('div');
-              rh.className = 'agy-j-resp-hdr';
+              if (!rh) {
+                rh = document.createElement('div');
+                rh.className = 'agy-j-resp-hdr';
+                card.insertBefore(rh, card.firstChild);
+              }
+              rh.dataset.agyCalmHdr = '1';
               const turnPad = turnNum.padStart(2, '0');
-              rh.innerHTML = `<span class="agy-j-rh-meta"><span>◈ J.A.R.V.I.S.</span><span class="agy-j-rh-sec">// ${escapeHtml(sCode)} · T${turnPad}</span><span>· ${words}w</span></span>${showFold ? '<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">Thu gọn</button>' : ''}`;
-              card.insertBefore(rh, card.firstChild);
+              const foldLbl = card.dataset.agyJfold === '1' ? 'Mở rộng' : 'Thu gọn';
+              rh.innerHTML = `<span class="agy-j-rh-meta"><i class="agy-j-rh-dot" aria-hidden="true"></i><span>T${turnPad}</span><span class="agy-j-rh-sec">· ${words}w</span></span>${showFold ? `<button type="button" class="agy-j-rh-fold" data-agy-act="jfold">${foldLbl}</button>` : ''}`;
             }
           }
         }
@@ -3580,6 +3641,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     window.__AGY_DOM_SCAN_TS__ = 0;
     window.__AGY_DOM_SCAN_CNT__ = -1;
+    clearTurnFilterDom();
     removePinBar();
     unwrapRedactions();
     if (document.documentElement) delete document.documentElement.dataset.agyRedact;
@@ -3590,7 +3652,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     removeMicroHud();
     removeComposerPet();
     syncPromptPill(null, false);
-    syncHomeQuickPill(null, false, null);
+    const staleHomePill = document.getElementById('agy-home-quick-pill');
+    if (staleHomePill) staleHomePill.remove();
     syncNormalSidebarTelemetry(null, null);
     const rpTip = document.getElementById('agy-rp-tip');
     if (rpTip) rpTip.remove();
@@ -3710,6 +3773,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_READER_CLEANUP__ = cleanup;
   window.__AGY_STEP_TURN__ = stepTurn;
   window.__AGY_JUMP_PIN__ = jumpNextPin;
+  window.__AGY_SET_TURN_FILTER__ = setTurnFilter;
   window.__AGY_OPEN_FINDER__ = openChatFinder;
   window.__AGY_FOCUS_SB_FILTER__ = () => {
     const sh = findActiveShell();

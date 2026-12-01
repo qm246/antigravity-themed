@@ -227,54 +227,6 @@ html[data-agy-stage-hold="1"] :is(#agy-ambient-clock, #agy-home-reticles, #agy-a
   #agy-ambient-clock .agy-clk-telem { margin-top: 5px; font-size: 9px; }
 }
 
-/* N10: Home Ambient Quick Pill (Normal Mode Home only, 0 live blur) */
-#agy-home-quick-pill {
-  contain: layout style;
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 14;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 999px;
-  background: rgba(9, 13, 22, 0.80);
-  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 10px 28px rgba(0, 0, 0, 0.48);
-  opacity: 0.62;
-  transition: opacity 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
-}
-#agy-home-quick-pill:hover {
-  opacity: 0.98;
-  border-color: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.56);
-  transform: translateX(-50%) translateY(-1px);
-}
-#agy-home-quick-pill button {
-  border: none;
-  background: transparent;
-  color: rgba(226, 232, 240, 0.88);
-  font: 500 11px/1.2 'SF Pro Text', -apple-system, sans-serif;
-  padding: 4px 8px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-#agy-home-quick-pill button:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-}
-#agy-home-quick-pill button.is-on {
-  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.18);
-  color: var(--agy-primary, #38bdf8);
-}
-#agy-home-quick-pill .agy-hqp-sep {
-  width: 1px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
 /* N14: Circadian Home Subtitle + Editorial / Minimal Zen Clock Mode */
 #agy-ambient-clock .agy-clk-mood {
   margin-top: 6px;
@@ -295,20 +247,5 @@ html[data-agy-stage-hold="1"] :is(#agy-ambient-clock, #agy-home-reticles, #agy-a
 #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-rail,
 #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-op {
   display: none !important;
-}
-
-#agy-home-quick-pill button:active {
-  transform: scale(0.95);
-}
-@media (max-width: 900px) {
-#agy-home-quick-pill {
-    bottom: 12px;
-    padding: 3px 5px;
-    gap: 2px;
-  }
-  #agy-home-quick-pill button {
-    font-size: 10px;
-    padding: 3px 6px;
-  }
 }
 

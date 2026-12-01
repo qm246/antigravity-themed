@@ -20,57 +20,57 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   const SKIN_META = {
     malibu: {
       code: 'MALIBU',
-      tag: 'JP-2 // MALIBU ARC PALLADIUM',
-      bg0: [3 / 255, 10 / 255, 24 / 255],
-      bg1: [8 / 255, 48 / 255, 86 / 255],
-      p1: [0 / 255, 229 / 255, 255 / 255],
-      p2: [255 / 255, 184 / 255, 0 / 255],
-      p3: [125 / 255, 243 / 255, 255 / 255],
+      tag: 'JP-2 // MALIBU ARC',
+      bg0: [4 / 255, 10 / 255, 20 / 255],
+      bg1: [10 / 255, 38 / 255, 68 / 255],
+      p1: [56 / 255, 210 / 255, 232 / 255],
+      p2: [229 / 255, 185 / 255, 92 / 255],
+      p3: [157 / 255, 231 / 255, 244 / 255],
     },
     mark85: {
       code: 'MK-85',
-      tag: 'JP-3 // MK-85 NANO TITANIUM',
-      bg0: [5 / 255, 10 / 255, 22 / 255],
-      bg1: [18 / 255, 40 / 255, 78 / 255],
-      p1: [56 / 255, 152 / 255, 255 / 255],
-      p2: [255 / 255, 159 / 255, 10 / 255],
-      p3: [165 / 255, 216 / 255, 255 / 255],
+      tag: 'JP-3 // MK-85 NANO',
+      bg0: [6 / 255, 10 / 255, 20 / 255],
+      bg1: [16 / 255, 34 / 255, 64 / 255],
+      p1: [92 / 255, 160 / 255, 235 / 255],
+      p2: [227 / 255, 163 / 255, 82 / 255],
+      p3: [184 / 255, 216 / 255, 248 / 255],
     },
     friday: {
       code: 'FRIDAY',
-      tag: 'JP-5 // F.R.I.D.A.Y. QUANTUM SAPPHIRE',
-      bg0: [3 / 255, 9 / 255, 26 / 255],
-      bg1: [10 / 255, 46 / 255, 92 / 255],
-      p1: [37 / 255, 132 / 255, 255 / 255],
-      p2: [0 / 255, 232 / 255, 198 / 255],
-      p3: [147 / 255, 234 / 255, 255 / 255],
+      tag: 'JP-5 // F.R.I.D.A.Y.',
+      bg0: [4 / 255, 9 / 255, 22 / 255],
+      bg1: [12 / 255, 38 / 255, 74 / 255],
+      p1: [84 / 255, 150 / 255, 232 / 255],
+      p2: [56 / 255, 203 / 255, 184 / 255],
+      p3: [165 / 255, 228 / 255, 245 / 255],
     },
     bifrost: {
       code: 'BIFROST',
-      tag: 'JP-6 // STARK BIFROST PRISM',
-      bg0: [7 / 255, 7 / 255, 24 / 255],
-      bg1: [30 / 255, 24 / 255, 78 / 255],
-      p1: [255 / 255, 186 / 255, 18 / 255],
-      p2: [14 / 255, 196 / 255, 255 / 255],
-      p3: [139 / 255, 118 / 255, 255 / 255],
+      tag: 'JP-6 // BIFROST PRISM',
+      bg0: [8 / 255, 8 / 255, 20 / 255],
+      bg1: [24 / 255, 20 / 255, 62 / 255],
+      p1: [229 / 255, 184 / 255, 85 / 255],
+      p2: [75 / 255, 184 / 255, 229 / 255],
+      p3: [162 / 255, 148 / 255, 237 / 255],
     },
     kimoyo: {
       code: 'KIMOYO',
-      tag: 'JP-7 // WAKANDA KIMOYO HOLO',
-      bg0: [9 / 255, 6 / 255, 26 / 255],
-      bg1: [40 / 255, 20 / 255, 90 / 255],
-      p1: [24 / 255, 198 / 255, 255 / 255],
-      p2: [176 / 255, 108 / 255, 255 / 255],
-      p3: [216 / 255, 180 / 255, 254 / 255],
+      tag: 'JP-7 // KIMOYO HOLO',
+      bg0: [9 / 255, 7 / 255, 22 / 255],
+      bg1: [32 / 255, 18 / 255, 72 / 255],
+      p1: [78 / 255, 189 / 255, 232 / 255],
+      p2: [168 / 255, 132 / 255, 232 / 255],
+      p3: [216 / 255, 194 / 255, 248 / 255],
     },
     tungsten: {
       code: 'TUNGSTEN',
-      tag: 'JP-8 // ORBITAL STEALTH TUNGSTEN',
-      bg0: [7 / 255, 9 / 255, 15 / 255],
-      bg1: [30 / 255, 34 / 255, 50 / 255],
-      p1: [245 / 255, 184 / 255, 18 / 255],
-      p2: [56 / 255, 196 / 255, 255 / 255],
-      p3: [253 / 255, 224 / 255, 130 / 255],
+      tag: 'JP-8 // STEALTH OPS',
+      bg0: [8 / 255, 10 / 255, 15 / 255],
+      bg1: [24 / 255, 28 / 255, 42 / 255],
+      p1: [223 / 255, 181 / 255, 88 / 255],
+      p2: [96 / 255, 180 / 255, 221 / 255],
+      p3: [241 / 255, 220 / 255, 155 / 255],
     },
   };
 
@@ -87,7 +87,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let lastGlErr = '';
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
-    let coreMode = 'sphere', energyMode = 'normal', chroma = 1.08;
+    let coreMode = 'sphere', energyMode = 'normal', chroma = 0.94;
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
@@ -1072,7 +1072,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       skin: getSkin(st),
       coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
       energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
-      chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100)),
+      chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
       cxFrac,
@@ -1217,7 +1217,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           skin: getSkin(st),
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
-          chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100)),
+          chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
           dimming: Number(st.dimming) || 69,
@@ -1439,13 +1439,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const skin = getSkin(st);
     const lbl = core.querySelector('.agy-j-core-lbl');
     if (thinking) {
-      if (lbl) lbl.textContent = `${skin.code} · PROCESSING`;
+      if (lbl) lbl.textContent = `${skin.code} · RUN`;
       core.classList.remove('agy-j-core-done');
     } else {
       if (wasThinking) {
         if (worker) worker.postMessage({ type: 'pulse', emerald: true });
         core.classList.add('agy-j-core-done');
-        if (lbl) lbl.textContent = `${skin.code} · VERIFIED`;
+        if (lbl) lbl.textContent = `${skin.code} · OK`;
         if (doneFlashTimer) clearTimeout(doneFlashTimer);
         doneFlashTimer = setTimeout(() => {
           doneFlashTimer = 0;
@@ -1453,11 +1453,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           if (el) {
             el.classList.remove('agy-j-core-done');
             const l = el.querySelector('.agy-j-core-lbl');
-            if (l) l.textContent = `${getSkin(getState()).code} · ONLINE`;
+            if (l) l.textContent = `${getSkin(getState()).code}`;
           }
         }, 1200);
       } else if (!doneFlashTimer && lbl) {
-        lbl.textContent = `${skin.code} · ONLINE`;
+        lbl.textContent = `${skin.code}`;
       }
     }
     wasThinking = thinking;
@@ -1512,7 +1512,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (modeEl) modeEl.textContent = stNow.jarvisBackdrop ? 'WEBGL2' : '4K VID';
     }
 
-    // V20: Header Telemetry Micro-Ticker synced via existing agy:telemetry (0 extra polling)
+    // V20: Header Telemetry Micro-Ticker (zero-overlap spacing via jarvis.css)
     const htEl = document.getElementById(HDR_TICKER_ID);
     if (htEl) {
       const now = new Date();
@@ -1711,7 +1711,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       el = document.createElement('button');
       el.id = HDR_TICKER_ID;
       el.type = 'button';
-      el.title = 'J.A.R.V.I.S. Telemetry · Click: Quick Palette (⌃⌥K) · Chuột phải: Đổi màu Tri-Color';
+      el.title = 'J.A.R.V.I.S. Telemetry · Click: Quick Palette (⌃⌥K) · Chuột phải: Đổi màu';
       el.innerHTML = '<i class="agy-jht-dot" aria-hidden="true"></i><span data-jht="clk">--:--</span><span class="agy-jht-sep">·</span><span data-jht="cpu">CPU --%</span><span class="agy-jht-sep">·</span><span data-jht="ram">RAM --%</span>';
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1850,7 +1850,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const skin = getSkin(st);
     const coreMode = st.jarvisCore === 'reactor' ? 'reactor' : 'sphere';
     const energyMode = (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal';
-    const chroma = Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 108) / 100));
+    const chroma = Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100));
     if (worker) {
       worker.postMessage({ type: 'state', skin, coreMode, energyMode, chroma });
     }

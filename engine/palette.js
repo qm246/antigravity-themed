@@ -393,6 +393,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   let hashCache = { input: '', sha1: '', sha256: '', sha512: '' };
   let hashGen = 0;
   let previewHtml = '';
+  const normVi = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
   function buildCodecActions(rawQuery) {
     previewHtml = '';
@@ -673,7 +674,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     // ── Offline HTTP Status & OWASP Security Header Reference (`http 403` / `http csp`) ──
     const httpM = trimmed.match(/^http(?:\s+([\s\S]*))?$/i);
     if (httpM) {
-      const qh = (httpM[1] || '').trim().toLowerCase();
+      const qh = normVi(httpM[1] || '').trim();
       const HTTP_REF = [
         ['200', 'OK — Request succeeded', '200 OK'],
         ['204', 'No Content — Success, empty body (CORS preflight/DELETE)', '204 No Content'],
@@ -698,7 +699,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         ['xcto', 'X-Content-Type-Options — Chặn MIME sniffing', 'X-Content-Type-Options: nosniff'],
         ['xfo', 'X-Frame-Options — Chống Clickjacking iframe', 'X-Frame-Options: DENY'],
       ];
-      const matched = qh ? HTTP_REF.filter(([k, d]) => k.includes(qh) || d.toLowerCase().includes(qh)) : HTTP_REF.slice(0, 8);
+      const matched = qh ? HTTP_REF.filter(([k, d]) => normVi(k).includes(qh) || normVi(d).includes(qh)) : HTTP_REF.slice(0, 8);
       if (!matched.length) return [{ icon: '⚠', title: `Không thấy mục HTTP/Header khớp "${qh}" (thử: 403, 304, csp, cors, cookie)`, meta: 'HTTP Ref', run: () => {} }];
       return matched.slice(0, 8).map(([k, desc, val]) => ({
         icon: '⚡',
@@ -747,9 +748,9 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       }
       const delM = vArg.match(/^del\s+([\s\S]+)$/i);
       if (delM) {
-        const qd = delM[1].trim().toLowerCase();
+        const qd = normVi(delM[1]).trim();
         const list = readVault();
-        const found = list.filter((it) => it.name.toLowerCase().includes(qd));
+        const found = list.filter((it) => normVi(it.name).includes(qd));
         if (!found.length) return [{ icon: '⚠', title: `Không tìm thấy snippet "${qd}" để xóa`, meta: 'Vault', run: () => {} }];
         return found.slice(0, 6).map((it) => ({
           icon: '🗑',
@@ -762,8 +763,8 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         }));
       }
       const list = readVault();
-      const ql = vArg.toLowerCase();
-      const hits = ql ? list.filter((it) => `${it.name} ${it.tag} ${it.body}`.toLowerCase().includes(ql)) : list;
+      const ql = normVi(vArg).trim();
+      const hits = ql ? list.filter((it) => normVi(`${it.name} ${it.tag} ${it.body}`).includes(ql)) : list;
       if (!hits.length) {
         return [{ icon: '🗄', title: 'Chưa có snippet khớp — thêm mới: vault add Tên :: Nội dung', meta: 'Vault', run: () => {} }];
       }
@@ -880,7 +881,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     const codecItems = buildCodecActions(query);
     if (codecItems) return codecItems;
     const cur = getState();
-    const q = String(query || '').trim().toLowerCase();
+    const q = normVi(query).trim();
     const items = [];
 
     const dimMatch = q.match(/^(?:dim\s*)?(\d{2})$/);
@@ -1222,46 +1223,83 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-2 Malibu Arc Palladium',
+        dot: '#38d2e8',
+        title: 'J.A.R.V.I.S. Skin: JP-2 Malibu Arc',
         meta: cur.jarvisStyle === 'malibu' && cur.jarvisMode ? 'Active' : 'JP-2',
-        kw: 'jarvis skin jp2 malibu arc palladium cyan gold stark lab',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'malibu' } : { jarvisMode: true, jarvisStyle: 'malibu' }); showQuickToast('◈ JP-2 · Malibu Arc Palladium'); }
+        kw: 'jarvis skin jp2 malibu arc palladium cyan gold stark lab calm',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'malibu' } : { jarvisMode: true, jarvisStyle: 'malibu' }); showQuickToast('◈ JP-2 · Malibu Arc'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-3 Mark LXXXV Nano Titanium',
+        dot: '#5ca0eb',
+        title: 'J.A.R.V.I.S. Skin: JP-3 MK-85 Nano',
         meta: cur.jarvisStyle === 'mark85' && cur.jarvisMode ? 'Active' : 'JP-3',
         kw: 'jarvis skin jp3 mark85 nano titanium endgame stealth sapphire gold',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'mark85' } : { jarvisMode: true, jarvisStyle: 'mark85' }); showQuickToast('◈ JP-3 · Mark LXXXV Nano Titanium'); }
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'mark85' } : { jarvisMode: true, jarvisStyle: 'mark85' }); showQuickToast('◈ JP-3 · MK-85 Nano'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-5 F.R.I.D.A.Y. Quantum Sapphire',
+        dot: '#5496e8',
+        title: 'J.A.R.V.I.S. Skin: JP-5 F.R.I.D.A.Y.',
         meta: cur.jarvisStyle === 'friday' && cur.jarvisMode ? 'Active' : 'JP-5',
         kw: 'jarvis skin jp5 friday quantum sapphire cobalt jade silver ai',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'friday' } : { jarvisMode: true, jarvisStyle: 'friday' }); showQuickToast('◈ JP-5 · F.R.I.D.A.Y. Quantum Sapphire'); }
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'friday' } : { jarvisMode: true, jarvisStyle: 'friday' }); showQuickToast('◈ JP-5 · F.R.I.D.A.Y.'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-6 Stark Bifrost Prism',
+        dot: '#e5b855',
+        title: 'J.A.R.V.I.S. Skin: JP-6 Stark Bifrost',
         meta: cur.jarvisStyle === 'bifrost' && cur.jarvisMode ? 'Active' : 'JP-6',
-        kw: 'jarvis skin jp6 stark bifrost prism gold azure indigo tri spectral',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'bifrost' } : { jarvisMode: true, jarvisStyle: 'bifrost' }); showQuickToast('◈ JP-6 · Stark Bifrost Prism'); }
+        kw: 'jarvis skin jp6 stark bifrost prism gold azure indigo',
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'bifrost' } : { jarvisMode: true, jarvisStyle: 'bifrost' }); showQuickToast('◈ JP-6 · Stark Bifrost'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-7 Wakanda Kimoyo Holo',
+        dot: '#4ebde8',
+        title: 'J.A.R.V.I.S. Skin: JP-7 Kimoyo Holo',
         meta: cur.jarvisStyle === 'kimoyo' && cur.jarvisMode ? 'Active' : 'JP-7',
         kw: 'jarvis skin jp7 wakanda kimoyo holo vibranium azure violet',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'kimoyo' } : { jarvisMode: true, jarvisStyle: 'kimoyo' }); showQuickToast('◈ JP-7 · Wakanda Kimoyo Holo'); }
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'kimoyo' } : { jarvisMode: true, jarvisStyle: 'kimoyo' }); showQuickToast('◈ JP-7 · Kimoyo Holo'); }
       },
       {
         icon: '◆',
-        title: 'J.A.R.V.I.S. Tri-Color: JP-8 Orbital Stealth Tungsten',
+        dot: '#dfb558',
+        title: 'J.A.R.V.I.S. Skin: JP-8 Stealth Tungsten',
         meta: cur.jarvisStyle === 'tungsten' && cur.jarvisMode ? 'Active' : 'JP-8',
         kw: 'jarvis skin jp8 orbital stealth tungsten night ops calm champagne',
-        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'tungsten' } : { jarvisMode: true, jarvisStyle: 'tungsten' }); showQuickToast('◈ JP-8 · Orbital Stealth Tungsten'); }
+        run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'tungsten' } : { jarvisMode: true, jarvisStyle: 'tungsten' }); showQuickToast('◈ JP-8 · Stealth Tungsten'); }
       },
+      {
+        icon: '✕',
+        dot: '#fb7185',
+        title: window.__AGY_TURN_FILTER__ === 'err' ? 'Bỏ lọc Turn Lỗi (ERR)' : 'Lọc Turn có Lỗi (ERR)',
+        meta: window.__AGY_TURN_FILTER__ === 'err' ? 'Active' : 'Filter',
+        kw: 'loc turn loi error log debug terminal stderr fail',
+        run: () => { if (typeof window.__AGY_SET_TURN_FILTER__ === 'function') window.__AGY_SET_TURN_FILTER__('err'); }
+      },
+      {
+        icon: '±',
+        dot: '#38bdf8',
+        title: window.__AGY_TURN_FILTER__ === 'diff' ? 'Bỏ lọc Turn Diff' : 'Lọc Turn có Diff Patch',
+        meta: window.__AGY_TURN_FILTER__ === 'diff' ? 'Active' : 'Filter',
+        kw: 'loc turn diff patch thay doi code git',
+        run: () => { if (typeof window.__AGY_SET_TURN_FILTER__ === 'function') window.__AGY_SET_TURN_FILTER__('diff'); }
+      },
+      {
+        icon: '🛡',
+        dot: '#fbbf24',
+        title: window.__AGY_TURN_FILTER__ === 'cve' ? 'Bỏ lọc Turn CVE' : 'Lọc Turn có CVE',
+        meta: window.__AGY_TURN_FILTER__ === 'cve' ? 'Active' : 'Filter',
+        kw: 'loc turn cve lo hong bao mat pentest security',
+        run: () => { if (typeof window.__AGY_SET_TURN_FILTER__ === 'function') window.__AGY_SET_TURN_FILTER__('cve'); }
+      },
+      ...(window.__AGY_TURN_FILTER__ ? [{
+        icon: '↺',
+        title: 'Bỏ lọc Turn (Hiện tất cả lượt chat)',
+        meta: 'Clear',
+        kw: 'bo loc turn hien tat ca reset clear filter',
+        run: () => { if (typeof window.__AGY_SET_TURN_FILTER__ === 'function') window.__AGY_SET_TURN_FILTER__(''); }
+      }] : []),
       {
         icon: '🧹',
         title: 'Giải phóng RAM Antigravity (V8 Major GC + VRAM + Daemon)',
@@ -1613,7 +1651,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     if (!q) return items.slice(0, 14);
     const toks = q.split(/\s+/).filter(Boolean);
     return items.filter((it) => {
-      const hay = `${it.title} ${it.meta || ''} ${it.kw || ''}`.toLowerCase();
+      const hay = normVi(`${it.title} ${it.meta || ''} ${it.kw || ''}`);
       return toks.every((t) => hay.includes(t));
     }).slice(0, 14);
   }
@@ -1624,7 +1662,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
 
   const opName = escapeHtml(String(st.bootOperator || 'MINH').trim().toUpperCase());
   const box = document.createElement('div');
-  box.style.cssText = `position:relative;width:min(540px,92vw);background:rgba(7,10,17,0.97);border:1px solid rgba(255,255,255,0.14);border-radius:14px;box-shadow:0 26px 76px rgba(0,0,0,0.88),0 0 0 1px rgba(255,255,255,0.04),0 0 28px ${uiTh.glow || 'rgba(56,189,248,0.16)'};overflow:hidden;color:#f1f5f9;`;
+  box.style.cssText = 'position:relative;width:min(540px,92vw);background:rgba(7,10,17,0.97);border:1px solid rgba(255,255,255,0.12);border-radius:14px;box-shadow:0 22px 64px rgba(0,0,0,0.84),0 0 0 1px rgba(255,255,255,0.04);overflow:hidden;color:#f1f5f9;';
 
   box.innerHTML = `
     <div style="height:1.5px;background:linear-gradient(90deg,transparent 0%,${accent} 50%,transparent 100%);opacity:0.85;"></div>
@@ -1761,6 +1799,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         <button type="button" data-idx="${idx}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;border-radius:8px;border:none;cursor:pointer;text-align:left;background:${active ? 'rgba(255,255,255,0.11)' : 'transparent'};color:${active ? '#ffffff' : '#d4d4d8'};">
           <span style="display:flex;align-items:center;gap:9px;min-width:0;">
             <span style="width:18px;text-align:center;color:${active ? accent : '#94a3b8'};font-size:12.5px;flex-shrink:0;">${it.icon}</span>
+            ${it.dot ? `<span class="agy-pal-swatch" style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(it.dot)};flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,0.20);"></span>` : ''}
             <span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</span>
           </span>
           <span style="font-size:11px;color:#71717a;flex-shrink:0;font-family:ui-monospace,monospace;">${escapeHtml(it.meta || '')}</span>

@@ -100,7 +100,7 @@
     const [f, k, d] = s.split(':');
     return [f, k, d === '1'];
   });
-  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80,optMaxDim:opt_max_dim:3840:1920:3840,jarvisChroma:jarvis_chroma:108:70:140'.split(',').map((s) => {
+  const INT_SPECS = 'dimming:dimming:69:15:92,glassBlur:glass_blur:3:0:16,avatarSize:avatar_size:32:22:52,avatarRadius:avatar_radius:50:0:50,aiCardOpacity:ai_card_opacity:74:30:95,glowIntensity:glow_intensity:100:0:100,vignette:vignette:0:0:85,uiRadius:ui_radius:12:6:18,bgZoom:bg_zoom:100:100:130,batteryThreshold:battery_threshold:30:10:60,fontScale:font_scale:100:85:125,videoContrast:video_contrast:100:80:130,videoSaturate:video_saturate:100:50:130,lineHeight:line_height:160:145:180,ambientVol:ambient_vol:28:5:80,optMaxDim:opt_max_dim:3840:1920:3840,jarvisChroma:jarvis_chroma:94:70:140'.split(',').map((s) => {
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
@@ -176,11 +176,11 @@
     'auto': null,
     'obsidian_ash': ['#cbd5e1', '#64748b', '6, 8, 12', '8, 10, 15'],
     'gothic_mist': ['#94a3b8', '#60a5fa', '7, 10, 16', '9, 13, 21'],
-    'storm_indigo': ['#818cf8', '#38bdf8', '5, 7, 15', '8, 11, 22'],
-    'amber_dusk': ['#d4a373', '#b45309', '11, 8, 6', '15, 11, 9'],
-    'crimson_noir': ['#dc2626', '#991b1b', '10, 5, 7', '13, 7, 10'],
+    'storm_indigo': ['#8b96ec', '#5cb8e6', '6, 8, 15', '9, 12, 22'],
+    'amber_dusk': ['#cfa37a', '#b0723b', '11, 9, 7', '15, 12, 10'],
+    'crimson_noir': ['#c85a68', '#963b47', '10, 6, 8', '14, 8, 11'],
     'abyssal_pitch': ['#a1a1aa', '#52525b', '3, 4, 6', '5, 6, 9'],
-    'emerald_term': ['#34d399', '#059669', '5, 10, 9', '7, 13, 12'],
+    'emerald_term': ['#4ec79b', '#268a68', '6, 11, 10', '8, 14, 13'],
     'adaptive': null,
     'custom': null
   };

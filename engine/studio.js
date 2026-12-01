@@ -61,11 +61,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     'auto': { label: 'Theo Preset gốc', desc: 'Giữ màu của preset nền', swatch: '#64748b', sec: '#94a3b8', bg: '#0c1018' },
     'obsidian_ash': { label: 'Obsidian Ash', desc: 'Đen than & viền bạc mảnh', swatch: '#cbd5e1', sec: '#64748b', bg: '#080a0f' },
     'gothic_mist': { label: 'Gothic Mist', desc: 'Sương lạnh & ánh trăng thép', swatch: '#94a3b8', sec: '#60a5fa', bg: '#090d15' },
-    'storm_indigo': { label: 'Storm Indigo', desc: 'Bão đêm chàm lạnh Night Sky', swatch: '#818cf8', sec: '#38bdf8', bg: '#080b16' },
-    'amber_dusk': { label: 'Amber Dusk', desc: 'Hoàng hôn trầm dịu mắt khuya', swatch: '#d4a373', sec: '#b45309', bg: '#0f0b09' },
-    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền nhấn đỏ ruby Gothic', swatch: '#dc2626', sec: '#991b1b', bg: '#0d070a' },
+    'storm_indigo': { label: 'Storm Indigo', desc: 'Bão đêm chàm dịu Night Sky', swatch: '#8b96ec', sec: '#5cb8e6', bg: '#090c16' },
+    'amber_dusk': { label: 'Amber Dusk', desc: 'Hoàng hôn trầm dịu mắt khuya', swatch: '#cfa37a', sec: '#b0723b', bg: '#0f0c0a' },
+    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền nhấn đỏ trầm', swatch: '#c85a68', sec: '#963b47', bg: '#0e080b' },
     'abyssal_pitch': { label: 'Abyssal Pitch', desc: 'OLED đen sâu giảm chói tối đa', swatch: '#a1a1aa', sec: '#3f3f46', bg: '#050609' },
-    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối nhấn xanh terminal dịu', swatch: '#34d399', sec: '#059669', bg: '#070d0c' },
+    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối nhấn xanh ngọc dịu', swatch: '#4ec79b', sec: '#268a68', bg: '#080e0d' },
     'adaptive': { label: 'Auto-Video Accent', desc: 'Trích màu hài hòa từ video', swatch: '#94a3b8', sec: '#64748b', bg: '#0a0e16' },
     'custom': { label: 'Màu tự chọn', desc: 'Phối màu từ Color Picker', swatch: '#cbd5e1', sec: '#94a3b8', bg: '#0a0d14' }
   };
@@ -1013,48 +1013,50 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
           </div>
 
-          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 11px; border-color: ${st.jarvisMode ? 'rgba(245, 158, 11, 0.42)' : 'rgba(255, 255, 255, 0.10)'};">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+          <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 11px; border-color: ${st.jarvisMode ? 'rgba(var(--agy-accent-rgb, 84, 150, 232), 0.32)' : 'rgba(255, 255, 255, 0.10)'};">
+            <div style="display: flex; flex-direction: column; gap: 9px;">
               <div>
                 <div class="agy-st-sec-title">◈ J.A.R.V.I.S. HUD Mode (Bật/Tắt độc lập · ⌃⌥J)</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Giao diện Soft Holographic + Nền 3D JW-4C Silk Neural Aura (Logo Antigravity xoay 3D căn tâm theo đồng hồ · 0 MB ổ cứng · 0 tải khi OFF).</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Giao diện Calm Stark Glass + Nền 3D JW-4C Silk Neural Aura (Logo Antigravity xoay 3D căn tâm theo đồng hồ · 0 MB ổ cứng · 0 tải khi OFF).</div>
               </div>
-              <div style="display: flex; align-items: center; gap: 12px;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #f8fafc; font-weight: 500; cursor: pointer;">
+              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #f8fafc; font-weight: 500; cursor: pointer; white-space: nowrap; flex-shrink: 0;">
                   <input id="agy-jarvis-mode-toggle" type="checkbox" ${st.jarvisMode ? 'checked' : ''} />
                   J.A.R.V.I.S. Mode
                 </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="Bật hình nền động WebGL2 3D Core (giải phóng video 4K) — hoặc tắt để phủ J.A.R.V.I.S. HUD lên video 4K">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer; white-space: nowrap; flex-shrink: 0;" title="Bật hình nền động WebGL2 3D Core (giải phóng video 4K) — hoặc tắt để phủ J.A.R.V.I.S. HUD lên video 4K">
                   <input id="agy-jarvis-bg-toggle" type="checkbox" ${st.jarvisBackdrop ? 'checked' : ''} />
                   Nền 3D WebGL2
                 </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="J.A.R.V.I.S. báo ngắn bằng giọng Anh khi bật Mode, xong tác vụ dài hoặc hết phiên Pomodoro">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer; white-space: nowrap; flex-shrink: 0;" title="J.A.R.V.I.S. báo ngắn bằng giọng Anh khi bật Mode, xong tác vụ dài hoặc hết phiên Pomodoro">
                   <input id="agy-jarvis-voice-toggle" type="checkbox" ${st.jarvisVoiceCues !== false ? 'checked' : ''} />
                   Voice Cues
                 </label>
-                <select id="agy-jarvis-core-select" title="Chọn hình thái lõi 3D WebGL2" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+              </div>
+              <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 7px 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+                <select id="agy-jarvis-core-select" title="Chọn hình thái lõi 3D WebGL2" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
                   <option value="sphere" ${st.jarvisCore !== 'reactor' ? 'selected' : ''}>JW-4C Silk Neural</option>
                   <option value="reactor" ${st.jarvisCore === 'reactor' ? 'selected' : ''}>JW-4A Malibu Silk</option>
                 </select>
-                <select id="agy-jarvis-energy-select" title="Cường độ xoay & ánh sáng lõi JW-4C (Calm / Normal / Overdrive)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                <select id="agy-jarvis-energy-select" title="Cường độ xoay & ánh sáng lõi JW-4C (Calm / Normal / Overdrive)" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
                   <option value="calm" ${st.jarvisEnergy === 'calm' ? 'selected' : ''}>🌙 Calm</option>
                   <option value="normal" ${(st.jarvisEnergy !== 'calm' && st.jarvisEnergy !== 'overdrive') ? 'selected' : ''}>◈ Normal</option>
                   <option value="overdrive" ${st.jarvisEnergy === 'overdrive' ? 'selected' : ''}>⚡ Overdrive</option>
                 </select>
-                <select id="agy-jarvis-glow-select" title="Cường độ ánh sáng viền & khung J.A.R.V.I.S. (Dịu / Chuẩn / Rực)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                <select id="agy-jarvis-glow-select" title="Cường độ ánh sáng viền & khung J.A.R.V.I.S. (Dịu / Chuẩn / Rực)" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
                   <option value="subtle" ${st.jarvisGlow === 'subtle' ? 'selected' : ''}>◐ Viền Dịu</option>
                   <option value="normal" ${(st.jarvisGlow !== 'subtle' && st.jarvisGlow !== 'vivid') ? 'selected' : ''}>◈ Viền Chuẩn</option>
                   <option value="vivid" ${st.jarvisGlow === 'vivid' ? 'selected' : ''}>✦ Viền Rực</option>
                 </select>
-                <select id="agy-jarvis-hud-select" title="Mật độ khung HUD J.A.R.V.I.S. (Stealth / Tactical / Full)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                <select id="agy-jarvis-hud-select" title="Mật độ khung HUD J.A.R.V.I.S. (Stealth / Tactical / Full)" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
                   <option value="stealth" ${st.jarvisHud === 'stealth' ? 'selected' : ''}>◎ HUD Stealth</option>
                   <option value="tactical" ${(st.jarvisHud !== 'stealth' && st.jarvisHud !== 'full') ? 'selected' : ''}>◈ HUD Tactical</option>
                   <option value="full" ${st.jarvisHud === 'full' ? 'selected' : ''}>⊞ HUD Full</option>
                 </select>
-                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1;" title="Độ rực & ánh sáng 3D WebGL2 J.A.R.V.I.S. (70%–140%, 0-recalc)">
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1; white-space: nowrap; flex-shrink: 0;" title="Độ rực & ánh sáng 3D WebGL2 J.A.R.V.I.S. (70%–140%, 0-recalc)">
                   Rực
-                  <input id="agy-jarvis-chroma-slider" type="range" min="70" max="140" step="2" value="${st.jarvisChroma || 108}" style="width: 66px;" />
-                  <strong id="agy-jarvis-chroma-val" style="min-width: 30px; color: #f8fafc;">${st.jarvisChroma || 108}%</strong>
+                  <input id="agy-jarvis-chroma-slider" type="range" min="70" max="140" step="2" value="${st.jarvisChroma || 94}" style="width: 66px;" />
+                  <strong id="agy-jarvis-chroma-val" style="min-width: 30px; color: #f8fafc;">${st.jarvisChroma || 94}%</strong>
                 </label>
               </div>
             </div>
@@ -1093,12 +1095,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;">
               ${[
-                ['malibu', 'JP-2 Malibu Arc', '#00e5ff', '#ffb800', '#7df3ff', 'Palladium băng · Arc Cyan · Vàng'],
-                ['mark85', 'JP-3 MK-85 Nano', '#3898ff', '#ff9f0a', '#a5d8ff', 'Sapphire · Nano Gold · Titan băng'],
-                ['friday', 'JP-5 F.R.I.D.A.Y.', '#2584ff', '#00e8c6', '#93eaff', 'Cobalt điện · Ngọc bích · Tia bạc'],
-                ['bifrost', 'JP-6 Stark Bifrost', '#ffba12', '#0ec4ff', '#8b76ff', 'Vàng rực · Holo lam · Tím chàm'],
-                ['kimoyo', 'JP-7 Kimoyo Holo', '#18c6ff', '#b06cff', '#d8b4fe', 'Điện lam · Vibranium · Thạch anh'],
-                ['tungsten', 'JP-8 Tungsten Ops', '#f5b812', '#38c4ff', '#fde082', 'Champagne đậm · Thép lam · Đêm']
+                ['malibu', 'JP-2 Malibu Arc', '#38d2e8', '#e5b95c', '#9de7f4', 'Arc băng dịu · Vàng cát · Tối giản'],
+                ['mark85', 'JP-3 MK-85 Nano', '#5ca0eb', '#e3a352', '#b8d8f8', 'Sapphire nhẹ · Vàng hổ phách · Titan'],
+                ['friday', 'JP-5 F.R.I.D.A.Y.', '#5496e8', '#38cbb8', '#a5e4f5', 'Cobalt dịu · Ngọc nhạt · Sáng trong'],
+                ['bifrost', 'JP-6 Stark Bifrost', '#e5b855', '#4bb8e5', '#a294ed', 'Vàng dịu · Lam băng · Chàm nhạt'],
+                ['kimoyo', 'JP-7 Kimoyo Holo', '#4ebde8', '#a884e8', '#d8c2f8', 'Lam dịu · Tím oải hương · Thạch anh'],
+                ['tungsten', 'JP-8 Tungsten Ops', '#dfb558', '#60b4dd', '#f1dc9b', 'Champagne trầm · Thép lam · Đêm']
               ].map(([id, lbl, c1, c2, c3, sub]) => {
                 const active = st.jarvisStyle === id;
                 return `
@@ -1932,7 +1934,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const jarvisChromaVal = container.querySelector('#agy-jarvis-chroma-val');
     if (jarvisChromaSl) {
       jarvisChromaSl.addEventListener('input', (e) => {
-        const v = Math.max(70, Math.min(140, parseInt(e.target.value, 10) || 108));
+        const v = Math.max(70, Math.min(140, parseInt(e.target.value, 10) || 94));
         if (jarvisChromaVal) jarvisChromaVal.textContent = `${v}%`;
         applyTheme(getState().jarvisMode ? { jarvisChroma: v } : { jarvisMode: true, jarvisChroma: v }, { debounceSave: true });
       });
