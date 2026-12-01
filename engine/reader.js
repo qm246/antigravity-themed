@@ -28,6 +28,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const SCROLL_PILL_ID = 'agy-scroll-pill';
   const FILMSTRIP_ID = 'agy-filmstrip-bar';
   const PET_ID = 'agy-composer-pet';
+  const SCRATCH_ID = 'agy-scratch-drawer';
+  const RADIAL_ID = 'agy-radial-menu';
   const HORIZON_ID = 'agy-horizon-glow';
   const EDGE_TOP_ID = 'agy-edge-top';
   const EDGE_BOT_ID = 'agy-edge-bot';
@@ -42,8 +44,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const POMO_STORE_KEY = 'agy_pomo_v1';
   const PET_POS_KEY = 'agy_pet_right_v1';
   const PET_SLEEP_KEY = 'agy_pet_sleep_v1';
+  const SCRATCH_STORE_KEY = 'agy_scratch_v1';
 
-  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__', '__AGY_INSP_AC__', '__AGY_PARALLAX_AC__', '__AGY_SPEC_AC__', '__AGY_FILMSTRIP_AC__', '__AGY_PET_AC__'].forEach((k) => {
+  ['__AGY_READER_AC__', '__AGY_CRAFT_AC__', '__AGY_V10_AC__', '__AGY_AUDIO_AC__', '__AGY_CLOCK_VIS_AC__', '__AGY_INSP_AC__', '__AGY_PARALLAX_AC__', '__AGY_SPEC_AC__', '__AGY_FILMSTRIP_AC__', '__AGY_PET_AC__', '__AGY_SCRATCH_AC__', '__AGY_RADIAL_AC__'].forEach((k) => {
     if (window[k]) {
       try { window[k].abort(); } catch (e) {}
       window[k] = null;
@@ -89,7 +92,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -3273,24 +3276,24 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
-  // ==================== INTERACTIVE DUAL-MODE COMPOSER PET (KURO CAT <-> STARK DRONE) ====================
+  // ==================== INTERACTIVE DUAL-MODE COMPOSER PET (P4 YUKI SHIBA <-> J2-B SOLARIS SENTIENT) ====================
   const PET_LINES_NORMAL = [
-    'Meow~ ✦',
-    'Purr... đang canh khung chat!',
-    'Cố lên Minh! ✦',
-    'Sẵn sàng săn flag CTF!',
+    'Gâu~ Yuki canh khung chat nè! ✦',
+    'Vẫy đuôi cổ vũ Minh nè!',
+    'Cố lên Minh! Săn flag thôi ★',
     'M1 Pro đang mát rượi ~',
-    'Click đúp để tớ nhào lộn!',
-    'Chuột phải để tớ đi ngủ Zzz',
+    'Click đúp để Yuki xoay 360°!',
+    'Chuột phải để Yuki đi ngủ Zzz',
+    'Gâu gâu~ Nghỉ uống nước nha!',
   ];
   const PET_LINES_JARVIS = [
-    'ALL SYSTEMS NOMINAL, SIR.',
-    'ARC CORE AT 100% OUTPUT.',
-    'STANDING BY FOR COMMANDS.',
-    'METAL WEBGL2: LOCKED 120HZ.',
-    'READY FOR DEPLOYMENT, SIR.',
-    'DBL-CLICK: BARREL ROLL.',
-    'RIGHT-CLICK: STANDBY MODE.',
+    'SOLARIS NEURAL CORE NOMINAL, SIR.',
+    'SYNAPTIC MATRICES AT 100% OUTPUT.',
+    'STANDING BY FOR COMMANDS, SIR.',
+    'METAL WEBGL2 · JW-4C LOCKED.',
+    'AETHER TELEMETRY CALIBRATED.',
+    'DBL-CLICK: GYRO OVERDRIVE.',
+    'RIGHT-CLICK: LOW-POWER STANDBY.',
   ];
 
   function removeComposerPet() {
@@ -3383,63 +3386,81 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     pet.innerHTML = `
       <span class="agy-pet-bubble"></span>
       <span class="agy-pet-zzz">zZ</span>
-      <svg class="agy-pet-svg agy-pet-cat" viewBox="0 0 52 40" fill="none" aria-hidden="true">
+      <svg class="agy-pet-svg agy-pet-cat" viewBox="0 0 64 52" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="agyShibaHead" cx="38%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#f5b469"/>
+            <stop offset="68%" stop-color="#d9873a"/>
+            <stop offset="100%" stop-color="#a85c1d"/>
+          </radialGradient>
+        </defs>
         <g class="agy-cat-tail">
-          <path d="M36 33 C45 33 48 25 44 19 C42 16 40 18 41.5 21 C43 24.5 41 29.5 35.5 30" stroke="#0b0f18" stroke-width="4.2" stroke-linecap="round"/>
-          <path d="M36 33 C45 33 48 25 44 19" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-linecap="round"/>
+          <path d="M46 37 C55 37 58 27 51 22 C47 19.5 44.5 23 47 26" stroke="#df9447" stroke-width="5.2" stroke-linecap="round"/>
+          <path d="M48 35 C54 34 55.5 27.5 51 23.5" stroke="#fff5e6" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
         </g>
         <g class="agy-cat-body">
-          <path d="M13 36 C12 27 14.5 22 18 20 L34 20 C37.5 22 39 27 38 36 Z" fill="#0c111b" stroke="rgba(255,255,255,0.22)" stroke-width="1.1"/>
+          <path d="M10 27 A22 22 0 0 1 54 27" stroke="rgba(125,211,252,0.52)" stroke-width="1.35" stroke-linecap="round"/>
+          <ellipse cx="32" cy="40" rx="16" ry="10.5" fill="#d9873a"/>
+          <ellipse cx="32" cy="41.5" rx="9.5" ry="7.5" fill="#fff5e6"/>
           <g class="agy-cat-ear-l">
-            <path d="M15.5 16 L13.5 6.5 L21.5 11.5 Z" fill="#0c111b" stroke="rgba(255,255,255,0.25)" stroke-width="1.1" stroke-linejoin="round"/>
-            <path d="M15.8 14.2 L14.8 9.2 L19.2 12 Z" fill="var(--agy-primary, #94a3b8)" opacity="0.52"/>
+            <path d="M17 19 L14 7.5 L24.5 13.5 Z" fill="#cf7f32" stroke="rgba(255,237,213,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
+            <path d="M17.8 17 L16 10.6 L21.8 14 Z" fill="#ffedd5"/>
           </g>
-          <path d="M36.5 16 L38.5 6.5 L30.5 11.5 Z" fill="#0c111b" stroke="rgba(255,255,255,0.25)" stroke-width="1.1" stroke-linejoin="round"/>
-          <path d="M36.2 14.2 L37.2 9.2 L32.8 12 Z" fill="var(--agy-primary, #94a3b8)" opacity="0.52"/>
-          <ellipse cx="26" cy="19.5" rx="11.5" ry="9.5" fill="#0d1320" stroke="rgba(255,255,255,0.26)" stroke-width="1.15"/>
-          <path d="M18.5 27.6 Q26 29.6 33.5 27.6" stroke="var(--agy-primary, #94a3b8)" stroke-width="1.2" opacity="0.72" stroke-linecap="round"/>
-          <circle class="agy-cat-gem" cx="26" cy="29.4" r="1.8" fill="var(--agy-primary, #94a3b8)"/>
+          <path d="M47 19 L50 7.5 L39.5 13.5 Z" fill="#cf7f32" stroke="rgba(255,237,213,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
+          <path d="M46.2 17 L48 10.6 L42.2 14 Z" fill="#ffedd5"/>
+          <ellipse cx="32" cy="24.5" rx="17.5" ry="14.8" fill="url(#agyShibaHead)"/>
+          <ellipse cx="25" cy="30.2" rx="8.8" ry="7.2" fill="#fff7eb"/>
+          <ellipse cx="39" cy="30.2" rx="8.8" ry="7.2" fill="#fff7eb"/>
+          <ellipse cx="32" cy="32.5" rx="8.6" ry="5.6" fill="#fff7eb"/>
+          <ellipse cx="26.2" cy="18.2" rx="2.3" ry="1.3" transform="rotate(-10 26.2 18.2)" fill="#fff7eb"/>
+          <ellipse cx="37.8" cy="18.2" rx="2.3" ry="1.3" transform="rotate(10 37.8 18.2)" fill="#fff7eb"/>
           <g class="agy-cat-eyes">
-            <ellipse cx="21.5" cy="19.5" rx="2.5" ry="2.7" fill="var(--agy-primary, #94a3b8)"/>
-            <ellipse cx="30.5" cy="19.5" rx="2.5" ry="2.7" fill="var(--agy-primary, #94a3b8)"/>
+            <ellipse cx="25.2" cy="24" rx="2.9" ry="3.2" fill="#2d190b"/>
+            <ellipse cx="38.8" cy="24" rx="2.9" ry="3.2" fill="#2d190b"/>
             <g class="agy-cat-pupils">
-              <circle cx="21.5" cy="19.5" r="1.1" fill="#04060c"/>
-              <circle cx="30.5" cy="19.5" r="1.1" fill="#04060c"/>
-              <circle cx="22.1" cy="18.7" r="0.65" fill="#ffffff"/>
-              <circle cx="31.1" cy="18.7" r="0.65" fill="#ffffff"/>
+              <circle cx="24.4" cy="22.8" r="1.15" fill="#ffffff"/>
+              <circle cx="38.0" cy="22.8" r="1.15" fill="#ffffff"/>
+              <circle cx="26.2" cy="25.2" r="0.55" fill="#fde68a"/>
+              <circle cx="39.8" cy="25.2" r="0.55" fill="#fde68a"/>
             </g>
           </g>
-          <g class="agy-cat-eyes-happy" stroke="var(--agy-primary, #94a3b8)" stroke-width="1.65" stroke-linecap="round">
-            <path d="M19.2 20.2 Q21.5 17.2 23.8 20.2"/>
-            <path d="M28.2 20.2 Q30.5 17.2 32.8 20.2"/>
+          <g class="agy-cat-eyes-happy" stroke="#3f2410" stroke-width="1.8" stroke-linecap="round">
+            <path d="M22.2 24.8 Q25.2 21.2 28.2 24.8"/>
+            <path d="M35.8 24.8 Q38.8 21.2 41.8 24.8"/>
+            <ellipse cx="32" cy="33.8" rx="2.5" ry="2.9" fill="#fb7185" stroke="none"/>
           </g>
-          <g class="agy-cat-eyes-sleep" stroke="rgba(203,213,225,0.68)" stroke-width="1.4" stroke-linecap="round">
-            <path d="M19.2 20 Q21.5 21.5 23.8 20"/>
-            <path d="M28.2 20 Q30.5 21.5 32.8 20"/>
+          <g class="agy-cat-eyes-sleep" stroke="#5c3a1e" stroke-width="1.5" stroke-linecap="round">
+            <path d="M22.4 24.5 Q25.2 26.5 28 24.5"/>
+            <path d="M36 24.5 Q38.8 26.5 41.6 24.5"/>
           </g>
-          <path d="M25.2 22.4 L26.8 22.4 L26 23.4 Z" fill="rgba(255,255,255,0.65)"/>
-          <path d="M11 20.5 L15.5 21 M11.5 23 L15.5 22.6 M36.5 21 L41 20.5 M36.5 22.6 L40.5 23" stroke="rgba(255,255,255,0.22)" stroke-width="0.85" stroke-linecap="round"/>
-          <ellipse cx="20.5" cy="36.2" rx="3.4" ry="2.2" fill="#101726" stroke="rgba(255,255,255,0.26)" stroke-width="1"/>
-          <ellipse cx="31.5" cy="36.2" rx="3.4" ry="2.2" fill="#101726" stroke="rgba(255,255,255,0.26)" stroke-width="1"/>
+          <ellipse cx="32" cy="29.4" rx="2.4" ry="1.7" fill="#1e1b18"/>
+          <path d="M29.4 31.6 Q30.7 33.4 32 31.8 Q33.3 33.4 34.6 31.6" stroke="#442b16" stroke-width="1.25" stroke-linecap="round"/>
+          <circle class="agy-cat-gem" cx="32" cy="39.5" r="2.2" fill="var(--agy-primary, #38bdf8)"/>
+          <ellipse cx="22.5" cy="48.2" rx="4.8" ry="3.2" fill="#fff7eb" stroke="rgba(168,92,29,0.28)" stroke-width="0.9"/>
+          <ellipse cx="41.5" cy="48.2" rx="4.8" ry="3.2" fill="#fff7eb" stroke="rgba(168,92,29,0.28)" stroke-width="0.9"/>
         </g>
       </svg>
-      <svg class="agy-pet-svg agy-pet-drone" viewBox="0 0 52 40" fill="none" aria-hidden="true">
+      <svg class="agy-pet-svg agy-pet-drone" viewBox="0 0 64 52" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="agySolarisCore" cx="44%" cy="42%" r="58%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="38%" stop-color="#fde68a"/>
+            <stop offset="76%" stop-color="var(--agy-j-accent, #f5b041)"/>
+            <stop offset="100%" stop-color="var(--agy-j-accent, #f5b041)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
         <g class="agy-drone-frame">
-          <path d="M26 5 L26 9.5" stroke="var(--agy-j-accent, #f59e0b)" stroke-width="1.3" stroke-linecap="round"/>
-          <circle cx="26" cy="4.2" r="1.6" fill="var(--agy-j-accent, #f59e0b)"/>
-          <path d="M13 17 L6.5 14.5 L8.5 21.5 L13.5 22 Z" fill="rgba(8,12,20,0.92)" stroke="var(--agy-j-sec, #38bdf8)" stroke-width="1.05" stroke-linejoin="round"/>
-          <path d="M39 17 L45.5 14.5 L43.5 21.5 L38.5 22 Z" fill="rgba(8,12,20,0.92)" stroke="var(--agy-j-sec, #38bdf8)" stroke-width="1.05" stroke-linejoin="round"/>
-          <polygon points="18,9.5 34,9.5 40,19 34,28.5 18,28.5 12,19" fill="#090d16" stroke="var(--agy-j-accent, #f59e0b)" stroke-width="1.35" stroke-linejoin="round"/>
-          <polygon points="20,11.8 32,11.8 37,19 32,26.2 20,26.2 15,19" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="0.8"/>
-          <circle class="agy-drone-ring" cx="26" cy="19" r="6.6" stroke="var(--agy-j-accent, #f59e0b)" stroke-width="1.3" stroke-dasharray="9 4 3 4" opacity="0.9"/>
+          <ellipse class="agy-drone-gimbal" cx="32" cy="25" rx="24.5" ry="11.5" transform="rotate(-16 32 25)" stroke="rgba(226,232,240,0.68)" stroke-width="1.35" stroke-dasharray="28 10 18 10"/>
+          <ellipse class="agy-drone-ring" cx="32" cy="25" rx="19.5" ry="11.5" transform="rotate(28 32 25)" stroke="var(--agy-j-accent, #f5b041)" stroke-width="1.3" stroke-dasharray="18 7 8 7" opacity="0.92"/>
+          <ellipse class="agy-drone-ring-b" cx="32" cy="25" rx="17.5" ry="9.5" transform="rotate(-48 32 25)" stroke="var(--agy-j-sec, #5cc8f5)" stroke-width="1.15" stroke-dasharray="15 6" opacity="0.82"/>
+          <ellipse class="agy-drone-ring-c" cx="32" cy="25" rx="14.5" ry="14.5" stroke="rgba(254,240,138,0.52)" stroke-width="0.95" stroke-dasharray="6 5"/>
+          <circle class="agy-drone-pip" cx="55.5" cy="18.2" r="2.1" fill="#ffffff"/>
+          <circle class="agy-drone-pip" cx="9.2" cy="31.5" r="1.8" fill="var(--agy-j-accent, #f5b041)"/>
           <g class="agy-drone-core">
-            <circle class="agy-drone-optic" cx="26" cy="19" r="3.4" fill="var(--agy-j-accent, #f59e0b)" opacity="0.88"/>
-            <circle cx="26" cy="19" r="1.5" fill="#ffffff"/>
+            <circle class="agy-drone-optic" cx="32" cy="25" r="11.2" fill="url(#agySolarisCore)"/>
+            <circle cx="32" cy="25" r="4.2" fill="#ffffff" opacity="0.92"/>
           </g>
-          <g class="agy-drone-thrust">
-            <path d="M21 29.5 L22.2 35 L23.4 29.5 Z" fill="var(--agy-j-sec, #38bdf8)" opacity="0.8"/>
-            <path d="M28.6 29.5 L29.8 35 L31 29.5 Z" fill="var(--agy-j-sec, #38bdf8)" opacity="0.8"/>
-          </g>
+          <ellipse class="agy-drone-thrust" cx="32" cy="46.5" rx="12" ry="2.2" fill="var(--agy-j-accent, #f5b041)" opacity="0.28"/>
         </g>
       </svg>
     `;
@@ -3567,11 +3588,245 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     comp.appendChild(pet);
   }
 
+  // ==================== N3: QUICK SCRATCH & PAYLOAD DRAWER (⌃⌥D) ====================
+  const DEFAULT_SCRATCH = [
+    { id: 'sqli', title: 'SQLi Union / Auth Probe', tag: 'CTF', body: "' UNION SELECT NULL,version(),current_database()--" },
+    { id: 'curl', title: 'Curl Full Headers + Redirects', tag: 'NET', body: 'curl -sSk -i -L -H "User-Agent: Mozilla/5.0" "$TARGET"' },
+    { id: 'nvd', title: 'NVD CVE 2.0 Quick Query', tag: 'NCKH', body: 'https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=' },
+    { id: 'walk', title: 'CTF Mode 2 · Guided Walkthrough', tag: 'PROMPT', body: 'Chế độ Mode 2 (Walkthrough): chỉ gợi ý từng bước tư duy, chưa đưa flag/payload ngay.' },
+    { id: 'diff', title: 'Review Git Diff (Ngắn gọn)', tag: 'DEV', body: 'Review git diff hiện tại: tìm bug logic, edge-case hiệu năng và kiểm tra invariant bảo mật.' },
+  ];
+
+  function loadScratchItems() {
+    try {
+      const raw = localStorage.getItem(SCRATCH_STORE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) return arr.slice(0, 32);
+      }
+    } catch (e) {}
+    return DEFAULT_SCRATCH.slice();
+  }
+  function saveScratchItems(list) {
+    try { localStorage.setItem(SCRATCH_STORE_KEY, JSON.stringify(list.slice(0, 32))); } catch (e) {}
+  }
+
+  function insertIntoComposer(text) {
+    const shell = findActiveShell();
+    const box = shell && shell.querySelector('.surface-composer [contenteditable="true"], .surface-composer textarea');
+    if (box) {
+      box.focus();
+      if (box.tagName === 'TEXTAREA') {
+        const s = box.selectionStart || box.value.length;
+        box.value = box.value.slice(0, s) + text + box.value.slice(box.selectionEnd || s);
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        try { document.execCommand('insertText', false, text); } catch (e) { box.textContent += text; }
+      }
+      if (typeof showQuickToast === 'function') showQuickToast('⌘ Đã chèn vào khung chat ✓');
+      return true;
+    }
+    copyText(text);
+    if (typeof showQuickToast === 'function') showQuickToast('⌘ Đã sao chép snippet ✓');
+    return false;
+  }
+
+  function closeScratchDrawer() {
+    if (window.__AGY_SCRATCH_AC__) {
+      try { window.__AGY_SCRATCH_AC__.abort(); } catch (e) {}
+      window.__AGY_SCRATCH_AC__ = null;
+    }
+    const el = document.getElementById(SCRATCH_ID);
+    if (el) el.remove();
+  }
+
+  function toggleScratchDrawer() {
+    if (document.getElementById(SCRATCH_ID)) {
+      closeScratchDrawer();
+      return;
+    }
+    closeRadialMenu();
+    const drawer = document.createElement('aside');
+    drawer.id = SCRATCH_ID;
+    drawer.innerHTML = `
+      <div class="agy-sd-hdr">
+        <div><strong>Quick Scratch &amp; Payloads</strong><span>⌃⌥D · 1-click chèn vào khung chat</span></div>
+        <button type="button" class="agy-sd-close" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="agy-sd-list"></div>
+      <form class="agy-sd-add">
+        <input class="agy-sd-in-title" type="text" placeholder="Tên snippet mới (vd: XSS Polyglot)" maxlength="44" required />
+        <textarea class="agy-sd-in-body" rows="2" placeholder="Nội dung lệnh / payload / prompt..." required></textarea>
+        <button type="submit" class="agy-sd-save">+ Lưu snippet</button>
+      </form>
+    `;
+    const listEl = drawer.querySelector('.agy-sd-list');
+    const renderList = () => {
+      const items = loadScratchItems();
+      listEl.innerHTML = items.map((it, idx) => `
+        <div class="agy-sd-item" data-idx="${idx}">
+          <div class="agy-sd-it-top">
+            <span class="agy-sd-it-title">${escapeHtml(it.title)}</span>
+            <span class="agy-sd-it-tag">${escapeHtml(it.tag || 'NOTE')}</span>
+          </div>
+          <pre class="agy-sd-it-code">${escapeHtml(it.body)}</pre>
+          <div class="agy-sd-it-act">
+            <button type="button" data-act="ins">Chèn vào chat</button>
+            <button type="button" data-act="cp">Copy</button>
+            <button type="button" data-act="del" title="Xóa">✕</button>
+          </div>
+        </div>
+      `).join('');
+    };
+    renderList();
+
+    const ac = new AbortController();
+    window.__AGY_SCRATCH_AC__ = ac;
+    drawer.querySelector('.agy-sd-close').addEventListener('click', closeScratchDrawer, { signal: ac.signal });
+    listEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const row = btn.closest('.agy-sd-item');
+      const idx = Number(row && row.dataset.idx);
+      const items = loadScratchItems();
+      const it = items[idx];
+      if (!it) return;
+      const act = btn.dataset.act;
+      if (act === 'ins') {
+        insertIntoComposer(it.body);
+        closeScratchDrawer();
+      } else if (act === 'cp') {
+        copyText(it.body);
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => { btn.textContent = 'Copy'; }, 950);
+      } else if (act === 'del') {
+        items.splice(idx, 1);
+        saveScratchItems(items);
+        renderList();
+      }
+    }, { signal: ac.signal });
+    drawer.querySelector('.agy-sd-add').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const tIn = drawer.querySelector('.agy-sd-in-title');
+      const bIn = drawer.querySelector('.agy-sd-in-body');
+      const title = (tIn.value || '').trim();
+      const body = (bIn.value || '').trim();
+      if (!title || !body) return;
+      const items = loadScratchItems();
+      items.unshift({ id: 'u_' + Date.now().toString(36), title, tag: 'USER', body });
+      saveScratchItems(items);
+      tIn.value = ''; bIn.value = '';
+      renderList();
+      if (typeof showQuickToast === 'function') showQuickToast('⌘ Đã lưu snippet mới ✓');
+    }, { signal: ac.signal });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeScratchDrawer(); }
+    }, { capture: true, signal: ac.signal });
+
+    document.body.appendChild(drawer);
+    playStageSfx('skin');
+  }
+
+  // ==================== J2: SOFT GLASS RADIAL MENU (⌃⌥Space) ====================
+  function closeRadialMenu() {
+    if (window.__AGY_RADIAL_AC__) {
+      try { window.__AGY_RADIAL_AC__.abort(); } catch (e) {}
+      window.__AGY_RADIAL_AC__ = null;
+    }
+    const el = document.getElementById(RADIAL_ID);
+    if (el) el.remove();
+  }
+
+  function toggleRadialMenu() {
+    if (document.getElementById(RADIAL_ID)) {
+      closeRadialMenu();
+      return;
+    }
+    closeScratchDrawer();
+    const st = getState();
+    const isJ = Boolean(st.jarvisMode);
+    const ptr = window.__AGY_LAST_PTR__ || { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+    const cx = Math.max(150, Math.min(window.innerWidth - 150, ptr.x || window.innerWidth * 0.5));
+    const cy = Math.max(150, Math.min(window.innerHeight - 150, ptr.y || window.innerHeight * 0.5));
+
+    const actions = [
+      { id: 'jarvis', icon: '◈', lbl: isJ ? 'Tắt J.A.R.V.I.S.' : 'Bật J.A.R.V.I.S.' },
+      { id: 'skin', icon: '✦', lbl: isJ ? 'Đổi Skin HUD' : 'Đổi cảnh nền' },
+      { id: 'core', icon: '◎', lbl: isJ ? 'Core JW-4C/4A' : (st.videoPaused ? 'Phát video' : 'Tạm dừng nền') },
+      { id: 'scratch', icon: '⌘', lbl: 'Scratch ⌃⌥D' },
+      { id: 'pomo', icon: '⏱', lbl: 'Pomodoro' },
+      { id: 'sfx', icon: '♪', lbl: st.bootSfx !== false ? 'Tắt SFX' : 'Bật SFX' },
+    ];
+
+    const root = document.createElement('div');
+    root.id = RADIAL_ID;
+    root.innerHTML = `<div class="agy-rad-hub" style="left:${Math.round(cx)}px;top:${Math.round(cy)}px;">
+      <div class="agy-rad-center"><span>${isJ ? 'J.A.R.V.I.S.' : 'STUDIO'}</span><b>⌃⌥Space</b></div>
+      ${actions.map((a, i) => {
+        const ang = (-Math.PI / 2) + (i / actions.length) * Math.PI * 2;
+        const x = Math.round(Math.cos(ang) * 96);
+        const y = Math.round(Math.sin(ang) * 96);
+        return `<button type="button" class="agy-rad-item" data-rad="${a.id}" style="--rx:${x}px;--ry:${y}px;"><i>${a.icon}</i><span>${a.lbl}</span></button>`;
+      }).join('')}
+    </div>`;
+
+    const ac = new AbortController();
+    window.__AGY_RADIAL_AC__ = ac;
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-rad]');
+      closeRadialMenu();
+      if (!btn) return;
+      const act = btn.dataset.rad;
+      if (act === 'jarvis') {
+        const next = !getState().jarvisMode;
+        applyTheme({ jarvisMode: next }, { crossfade: true });
+        if (typeof showQuickToast === 'function') showQuickToast(next ? '◈ J.A.R.V.I.S. Mode: BẬT' : '◈ J.A.R.V.I.S. Mode: TẮT');
+      } else if (act === 'skin') {
+        if (getState().jarvisMode && typeof window.__AGY_JARVIS_CYCLE_SKIN__ === 'function') window.__AGY_JARVIS_CYCLE_SKIN__();
+        else if (typeof cycleNextScene === 'function') cycleNextScene(1, true);
+      } else if (act === 'core') {
+        if (getState().jarvisMode && typeof window.__AGY_JARVIS_TOGGLE_CORE__ === 'function') window.__AGY_JARVIS_TOGGLE_CORE__();
+        else applyTheme({ videoPaused: !getState().videoPaused });
+      } else if (act === 'scratch') {
+        toggleScratchDrawer();
+      } else if (act === 'pomo') {
+        togglePomo();
+      } else if (act === 'sfx') {
+        const nextSfx = getState().bootSfx === false;
+        applyTheme({ bootSfx: nextSfx });
+        if (typeof showQuickToast === 'function') showQuickToast(nextSfx ? '♪ Âm thanh tương tác: BẬT' : '♪ Âm thanh tương tác: TẮT');
+      }
+    }, { signal: ac.signal });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeRadialMenu(); }
+    }, { capture: true, signal: ac.signal });
+
+    document.body.appendChild(root);
+    playStageSfx('skin');
+  }
+
   function syncThinkingFeedback(shell, st) {
     const thinking = shell.dataset.agyThinking === '1';
     const now = Date.now();
     const aurora = document.getElementById(AURORA_ID);
     if (thinking) {
+      // J1: Token-Reactive Soft Wave Core pulse for J.A.R.V.I.S. JW-4C silk ribbons
+      if (st.jarvisMode && typeof window.__AGY_JARVIS_STREAM_PULSE__ === 'function') {
+        const lastPulse = window.__AGY_STREAM_PULSE_TS__ || 0;
+        if ((now - lastPulse) >= 85) {
+          const cards = shell.querySelectorAll('[data-testid="agent-response"]');
+          const lastCard = cards.length ? cards[cards.length - 1] : null;
+          const curLen = lastCard ? lastCard.textContent.length : 0;
+          const prevLen = window.__AGY_STREAM_PREV_LEN__ || 0;
+          if (curLen !== prevLen) {
+            window.__AGY_STREAM_PREV_LEN__ = curLen;
+            window.__AGY_STREAM_PULSE_TS__ = now;
+            const delta = Math.abs(curLen - prevLen);
+            const amp = Math.min(1, 0.36 + Math.min(delta, 90) / 140);
+            window.__AGY_JARVIS_STREAM_PULSE__(amp);
+          }
+        }
+      }
       if (!window.__AGY_THINK_START__) {
         window.__AGY_THINK_START__ = now;
         const lastStartSfx = window.__AGY_LAST_START_SFX_TS__ || 0;
@@ -3684,6 +3939,16 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         syncZoomableImages(shell);
         syncResponseTocs(shell, isRunningNow);
         syncSemanticCallouts(shell, isRunningNow);
+        // N1: Mark latest response for Reading Spotlight (zero :has() needed)
+        const resCards = shell.querySelectorAll('[data-testid="agent-response"]');
+        for (let ri = 0; ri < resCards.length; ri++) {
+          const isLast = ri === resCards.length - 1;
+          if (isLast) {
+            if (resCards[ri].dataset.agyLatest !== '1') resCards[ri].dataset.agyLatest = '1';
+          } else if (resCards[ri].dataset.agyLatest) {
+            delete resCards[ri].dataset.agyLatest;
+          }
+        }
       }
       syncCodeBlocks(shell, Boolean(st.codeTools));
       if (contentChanged) syncTableTools(shell, Boolean(st.codeTools));
@@ -3704,6 +3969,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     removeAmbientClock();
     removeMicroHud();
     removeComposerPet();
+    closeScratchDrawer();
+    closeRadialMenu();
     teardownCraftDom();
     if (window.__AGY_SFX_IDLE_T__) {
       clearTimeout(window.__AGY_SFX_IDLE_T__);
@@ -3809,6 +4076,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
   window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
   window.__AGY_TOGGLE_FILMSTRIP__ = toggleFilmstripBar;
+  window.__AGY_TOGGLE_SCRATCH__ = toggleScratchDrawer;
+  window.__AGY_TOGGLE_RADIAL__ = toggleRadialMenu;
   window.__AGY_SFX__ = playStageSfx;
   syncAll();
+  if (window.__AGY_V10_AC__) {
+    window.addEventListener('pointermove', (e) => {
+      window.__AGY_LAST_PTR__ = { x: e.clientX, y: e.clientY };
+    }, { passive: true, signal: window.__AGY_V10_AC__.signal });
+  }
 };

@@ -68,11 +68,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
     let coreMode = 'sphere';
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
+    let streamAmp = 0, smoothStream = 0;
     let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
     let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
     let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
+    let lastSkinSig = '', lastResSig = '';
 
     let progBg = null, progPts = null, progLine = null, progLogo = null;
     let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null;
@@ -80,8 +82,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let spherePtCount = 0, sphereLineVerts = 0, reactorPtCount = 0, reactorLineVerts = 0;
     let logoFillVerts = 0, logoEdgeVerts = 0;
     let uBg = {}, uPts = {}, uLine = {}, uLogo = {};
-    const RING_MAX_VERTS = 900;
-    const ringBuf = new Float32Array(RING_MAX_VERTS * 6);
+    const RING_MAX_VERTS = 3200;
+    const ringBuf = new Float32Array(RING_MAX_VERTS * 4);
 
     function compile(type, src) {
       const s = gl.createShader(type);
@@ -118,18 +120,17 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 
-      const N = 420;
+      const N = 136;
       const phi = (1 + Math.sqrt(5)) / 2;
       const pts = new Float32Array(N * 5);
-      const raw = new Float32Array(N * 3);
       for (let i = 0; i < N; i++) {
         const th = (2 * Math.PI * i) / phi;
-        const y = 1 - (i / (N - 1)) * 2;
-        const r = Math.sqrt(Math.max(0, 1 - y * y));
-        const x = Math.cos(th) * r, z = Math.sin(th) * r;
-        raw[i * 3] = x; raw[i * 3 + 1] = y; raw[i * 3 + 2] = z;
+        const band = 0.62 + ((i * 29) % 100) / 100 * 1.15;
+        const y = ((((i * 47) % 100) / 100) - 0.5) * 1.15;
+        const x = Math.cos(th) * band;
+        const z = Math.sin(th) * band;
         pts[i * 5] = x; pts[i * 5 + 1] = y; pts[i * 5 + 2] = z;
-        pts[i * 5 + 3] = (i % 7 === 0) ? 2.0 : ((i % 4 === 0) ? 1.0 : 0.0);
+        pts[i * 5 + 3] = (i % 5 === 0) ? 2.0 : ((i % 3 === 0) ? 1.0 : 0.0);
         pts[i * 5 + 4] = (i * 0.6180339) % 1;
       }
       spherePtCount = N;
@@ -138,17 +139,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
 
       const segs = [];
-      for (let i = 0; i < N; i += 2) {
-        let bestJ = -1, bestD = 9;
-        const ix = raw[i * 3], iy = raw[i * 3 + 1], iz = raw[i * 3 + 2];
-        for (let j = i + 1; j < N; j++) {
-          const dx = ix - raw[j * 3], dy = iy - raw[j * 3 + 1], dz = iz - raw[j * 3 + 2];
-          const d = dx * dx + dy * dy + dz * dz;
-          if (d > 0.018 && d < 0.095 && d < bestD) { bestD = d; bestJ = j; }
-        }
-        if (bestJ >= 0) {
-          segs.push(ix, iy, iz, 0, raw[bestJ * 3], raw[bestJ * 3 + 1], raw[bestJ * 3 + 2], 0);
-        }
+      for (let i = 0; i < 64; i++) {
+        const a0 = (i / 64) * Math.PI * 2;
+        const a1 = ((i + 0.72) / 64) * Math.PI * 2;
+        const r0 = 0.68;
+        segs.push(Math.cos(a0) * r0, Math.sin(a0) * r0, 0, 2, Math.cos(a1) * r0, Math.sin(a1) * r0, 0, 2);
       }
       sphereLineVerts = segs.length / 4;
       sphereLineVbo = gl.createBuffer();
@@ -157,39 +152,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       const rPts = [];
       const rLines = [];
-      const coils = 10;
-      for (let k = 0; k < coils; k++) {
-        const a0 = (k / coils) * Math.PI * 2 + 0.06;
-        const a1 = ((k + 1) / coils) * Math.PI * 2 - 0.06;
-        const rIn = 0.56, rOut = 0.94, zH = 0.10;
-        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-        for (const z of [-zH, zH]) {
-          rLines.push(c0*rIn, s0*rIn, z, 0, c0*rOut, s0*rOut, z, 0);
-          rLines.push(c1*rIn, s1*rIn, z, 0, c1*rOut, s1*rOut, z, 0);
-          rLines.push(c0*rOut, s0*rOut, z, 0, c1*rOut, s1*rOut, z, 0);
-          rLines.push(c0*rIn, s0*rIn, z, 1, c1*rIn, s1*rIn, z, 1);
-        }
-        rLines.push(c0*rOut, s0*rOut, -zH, 0, c0*rOut, s0*rOut, zH, 0);
-        rLines.push(c1*rOut, s1*rOut, -zH, 0, c1*rOut, s1*rOut, zH, 0);
-        for (let t = 0; t < 10; t++) {
-          const u = a0 + (a1 - a0) * (t / 9);
-          const rr = rIn + (rOut - rIn) * ((t % 3) / 2);
-          rPts.push(Math.cos(u) * rr, Math.sin(u) * rr, ((t % 2) ? zH : -zH) * 0.7, t % 3 === 0 ? 2 : 0, (k * 0.1 + t * 0.07) % 1);
-        }
+      for (let i = 0; i < 88; i++) {
+        const a = (i / 88) * Math.PI * 2;
+        const rr = 0.68 + ((i * 37) % 100) / 100 * 0.96;
+        const zz = (((i * 53) % 100) / 100 - 0.5) * 0.65;
+        rPts.push(Math.cos(a) * rr, Math.sin(a) * rr * 0.78, zz, i % 4 === 0 ? 2 : (i % 2 === 0 ? 1 : 0), (i * 0.17) % 1);
       }
       for (let i = 0; i < 48; i++) {
         const a0 = (i / 48) * Math.PI * 2;
         const a1 = ((i + 0.78) / 48) * Math.PI * 2;
-        rLines.push(Math.cos(a0) * 0.56, Math.sin(a0) * 0.56, 0.03, 2, Math.cos(a1) * 0.56, Math.sin(a1) * 0.56, 0.03, 2);
-        if (i % 2 === 0) {
-          rPts.push(Math.cos(a0) * 0.56, Math.sin(a0) * 0.56, 0.03, 2, (i / 48) % 1);
-        }
-      }
-      for (let i = 0; i < 160; i++) {
-        const a = (i / 160) * Math.PI * 2;
-        const rr = 0.52 + ((i * 37) % 100) / 100 * 0.62;
-        const zz = (((i * 53) % 100) / 100 - 0.5) * 0.36;
-        rPts.push(Math.cos(a) * rr, Math.sin(a) * rr, zz, i % 4 === 0 ? 1 : 0, (i * 0.13) % 1);
+        rLines.push(Math.cos(a0) * 0.68, Math.sin(a0) * 0.68, 0.0, 2, Math.cos(a1) * 0.68, Math.sin(a1) * 0.68, 0.0, 2);
       }
       reactorPtCount = rPts.length / 5;
       reactorPtVbo = gl.createBuffer();
@@ -472,12 +444,42 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       return idx;
     }
 
+    function pushSilkWave(offset, radBase, tiltX, tiltZ, spin, harm, waveAmp, colIdx, segs) {
+      const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
+      const cosZ = Math.cos(tiltZ), sinZ = Math.sin(tiltZ);
+      let idx = offset;
+      const to3D = (a) => {
+        const w = Math.sin(a * harm + spin) * waveAmp;
+        const r = radBase + w;
+        const x0 = Math.cos(a) * r;
+        const y0 = Math.sin(a) * r * 0.72;
+        const z0 = Math.cos(a * (harm - 1) - spin * 0.7) * waveAmp * 0.9;
+        const y1 = y0 * cosX - z0 * sinX;
+        const z1 = y0 * sinX + z0 * cosX;
+        const x2 = x0 * cosZ - y1 * sinZ;
+        const y2 = x0 * sinZ + y1 * cosZ;
+        return [x2, y2, z1];
+      };
+      let prev = to3D(0);
+      for (let i = 1; i <= segs; i++) {
+        if (idx + 8 > RING_MAX_VERTS * 4) break;
+        const a = (i / segs) * Math.PI * 2;
+        const cur = to3D(a);
+        ringBuf[idx++] = prev[0]; ringBuf[idx++] = prev[1]; ringBuf[idx++] = prev[2]; ringBuf[idx++] = colIdx;
+        ringBuf[idx++] = cur[0]; ringBuf[idx++] = cur[1]; ringBuf[idx++] = cur[2]; ringBuf[idx++] = colIdx;
+        prev = cur;
+      }
+      return idx;
+    }
+
     function renderOne(ts, step) {
       if (!gl || W < 120 || H < 120) return;
       const dt = (step && lastTs) ? Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000)) : 0.016;
       if (step) lastTs = ts;
       energy += ((thinking ? 1 : 0) - energy) * Math.min(1, dt * 4.5);
       smoothBass += (audioBass - smoothBass) * Math.min(1, dt * 10);
+      smoothStream += (streamAmp - smoothStream) * Math.min(1, dt * 9);
+      streamAmp = Math.max(0, streamAmp - dt * 2.4);
       smx += (mx - smx) * Math.min(1, dt * 5);
       smy += (my - smy) * Math.min(1, dt * 5);
 
@@ -490,20 +492,28 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         pulseAlpha = Math.max(0, pulseAlpha - dt * (pulseEmerald > 0.5 ? 0.92 : 0.46));
       }
       if (step) {
-        const sp = 1 + energy * 2.4 + smoothBass * 0.9;
-        rotY += dt * (coreMode === 'reactor' ? 0.34 : 0.25) * sp;
-        rotX = (coreMode === 'reactor' ? 0.62 : 0.24) + smy * 0.18 + Math.sin(ts * 0.00045) * 0.07;
-        ringA += dt * 0.15 * sp;
-        ringB -= dt * 0.26 * sp;
+        const sp = 1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1;
+        rotY += dt * 0.28 * sp;
+        rotX = 0.22 + smy * 0.16 + Math.sin(ts * 0.00042) * 0.06;
+        ringA += dt * 0.16 * sp;
+        ringB -= dt * 0.24 * sp;
       }
 
       const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
       gl.viewport(0, 0, pw, ph);
+      const skinSig = skin.p1[0].toFixed(3) + ',' + skin.p2[0].toFixed(3) + ',' + skin.bg1[0].toFixed(3);
+      const resSig = pw + 'x' + ph;
+      const skinDirty = skinSig !== lastSkinSig;
+      const resDirty = resSig !== lastResSig;
+      lastSkinSig = skinSig;
+      lastResSig = resSig;
+
       const dimFactor = Math.max(0.28, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
       const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor;
       const cx = (W * (hasMsgs ? 0.62 : 0.56) + smx * 16) * dpr;
       const cy = (H * (hasMsgs ? 0.44 : 0.45) + smy * 12) * dpr;
-      const rad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr * (1 + energy * 0.08 + smoothBass * 0.07);
+      const liveAmp = smoothBass + smoothStream * 0.85;
+      const rad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr * (1 + energy * 0.07 + liveAmp * 0.06);
 
       gl.disable(gl.BLEND);
       gl.useProgram(progBg);
@@ -511,16 +521,18 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const bgLoc = gl.getAttribLocation(progBg, 'aPos');
       gl.enableVertexAttribArray(bgLoc);
       gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
-      gl.uniform2f(uBg.uRes, pw, ph);
+      if (resDirty) gl.uniform2f(uBg.uRes, pw, ph);
       gl.uniform2f(uBg.uCenter, cx, ph - cy);
-      gl.uniform3fv(uBg.uBg0, skin.bg0);
-      gl.uniform3fv(uBg.uBg1, skin.bg1);
-      gl.uniform3fv(uBg.uP1, skin.p1);
-      gl.uniform3fv(uBg.uP2, skin.p2);
+      if (skinDirty) {
+        gl.uniform3fv(uBg.uBg0, skin.bg0);
+        gl.uniform3fv(uBg.uBg1, skin.bg1);
+        gl.uniform3fv(uBg.uP1, skin.p1);
+        gl.uniform3fv(uBg.uP2, skin.p2);
+      }
       gl.uniform1f(uBg.uTime, ts * 0.001);
       gl.uniform1f(uBg.uRad, rad);
       gl.uniform1f(uBg.uEnergy, energy);
-      gl.uniform1f(uBg.uBass, smoothBass);
+      gl.uniform1f(uBg.uBass, liveAmp);
       gl.uniform1f(uBg.uVis, visMul);
       gl.uniform1f(uBg.uPulseR, pulseR);
       gl.uniform1f(uBg.uPulseA, pulseAlpha);
@@ -531,36 +543,50 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.blendFunc(gl.ONE, gl.ONE);
 
       gl.useProgram(progLine);
-      const isReactor = coreMode === 'reactor';
-      gl.bindBuffer(gl.ARRAY_BUFFER, isReactor ? reactorLineVbo : sphereLineVbo);
+      const isMalibuSilk = coreMode === 'reactor';
+      gl.bindBuffer(gl.ARRAY_BUFFER, isMalibuSilk ? reactorLineVbo : sphereLineVbo);
       const lPos = gl.getAttribLocation(progLine, 'aPos');
       const lCol = gl.getAttribLocation(progLine, 'aCol');
       gl.enableVertexAttribArray(lPos);
       gl.enableVertexAttribArray(lCol);
       gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
       gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
-      gl.uniform2f(uLine.uRes, pw, ph);
+      if (resDirty) gl.uniform2f(uLine.uRes, pw, ph);
       gl.uniform2f(uLine.uCenter, cx, cy);
       gl.uniform1f(uLine.uRad, rad * 0.96);
       gl.uniform1f(uLine.uRotY, rotY);
       gl.uniform1f(uLine.uRotX, rotX);
       gl.uniform1f(uLine.uUseModelRot, 1.0);
-      gl.uniform3fv(uLine.uP1, skin.p1);
-      gl.uniform3fv(uLine.uP2, skin.p2);
-      gl.uniform3fv(uLine.uP3, skin.p3);
-      gl.uniform1f(uLine.uBaseAlpha, (isReactor ? 0.36 : 0.22 + energy * 0.16) * visMul);
-      gl.drawArrays(gl.LINES, 0, isReactor ? reactorLineVerts : sphereLineVerts);
+      if (skinDirty) {
+        gl.uniform3fv(uLine.uP1, skin.p1);
+        gl.uniform3fv(uLine.uP2, skin.p2);
+        gl.uniform3fv(uLine.uP3, skin.p3);
+      }
+      gl.uniform1f(uLine.uBaseAlpha, (0.24 + energy * 0.14 + smoothStream * 0.14) * visMul);
+      gl.drawArrays(gl.LINES, 0, isMalibuSilk ? reactorLineVerts : sphereLineVerts);
 
+      // JW-4C (Aether Gyroscope + Organic Silk Neural Waves) or JW-4A (Pure Malibu Silk Gyroscope)
       let rFloats = 0;
-      rFloats = pushRingSegments(rFloats, 1.44 + smoothBass * 0.08, 1.12 + smy * 0.14, 0.22 + smx * 0.12, ringA, ramPct, 0.0, 64, true);
-      rFloats = pushRingSegments(rFloats, 1.22 + smoothBass * 0.11, 0.78 - smy * 0.12, -0.46 + smx * 0.1, ringB, Math.max(0.12, cpuPct), 1.0, 48, false);
-      rFloats = pushRingSegments(rFloats, 0.88 + smoothBass * 0.05, 1.28, 0.65, ringA * 1.65, pomoPct > 0.01 ? pomoPct : 0.35, 2.0, 36, false);
+      rFloats = pushRingSegments(rFloats, 1.38 + liveAmp * 0.06, 1.15 + smy * 0.14, 0.22 + smx * 0.12, ringA, ramPct, 0.0, 64, true);
+      rFloats = pushRingSegments(rFloats, 1.12 + liveAmp * 0.08, -0.92 - smy * 0.12, -0.44 + smx * 0.11, ringB, Math.max(0.24, cpuPct), 1.0, 52, false);
+      rFloats = pushRingSegments(rFloats, 0.88 + liveAmp * 0.05, 0.74 - smy * 0.08, 0.64 + smx * 0.08, ringA * 1.45, pomoPct > 0.01 ? pomoPct : 0.62, 2.0, 44, false);
+      if (isMalibuSilk) {
+        rFloats = pushRingSegments(rFloats, 1.52, 0.42 + smy * 0.08, -0.24, ringA * 0.55, 0.48, 1.0, 40, false);
+        rFloats = pushRingSegments(rFloats, 0.70, -1.22, 0.14, ringB * 1.35, 0.78, 2.0, 36, false);
+      } else {
+        const tSec = ts * 0.001;
+        const wAmp = 0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06;
+        rFloats = pushSilkWave(rFloats, 0.82, 0.58 + smy * 0.12, 0.28 + smx * 0.1, tSec * 1.15, 3, wAmp, 0.0, 72);
+        rFloats = pushSilkWave(rFloats, 1.00, -0.72 - smy * 0.1, -0.42 + smx * 0.1, -tSec * 1.35, 4, wAmp * 1.1, 1.0, 72);
+        rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);
+        rFloats = pushSilkWave(rFloats, 1.32, -0.46, 0.78, -tSec * 0.78, 3, wAmp * 0.85, 2.0, 64);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringBuf.subarray(0, rFloats));
       gl.vertexAttribPointer(lPos, 3, gl.FLOAT, false, 16, 0);
       gl.vertexAttribPointer(lCol, 1, gl.FLOAT, false, 16, 12);
       gl.uniform1f(uLine.uUseModelRot, 0.0);
-      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.20 + smoothBass * 0.16) * visMul);
+      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.22 + liveAmp * 0.22) * visMul);
       gl.drawArrays(gl.LINES, 0, rFloats / 4);
 
       gl.useProgram(progLogo);
@@ -568,18 +594,20 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const lgKind = gl.getAttribLocation(progLogo, 'aKind');
       gl.enableVertexAttribArray(lgPos);
       gl.enableVertexAttribArray(lgKind);
-      gl.uniform2f(uLogo.uRes, pw, ph);
+      if (resDirty) gl.uniform2f(uLogo.uRes, pw, ph);
       gl.uniform2f(uLogo.uCenter, cx, cy);
       gl.uniform1f(uLogo.uRad, rad * 0.96);
       gl.uniform1f(uLogo.uRotY, rotY);
       gl.uniform1f(uLogo.uRotX, rotX);
       gl.uniform1f(uLogo.uTime, ts * 0.001);
       gl.uniform1f(uLogo.uEnergy, energy);
-      gl.uniform1f(uLogo.uBass, smoothBass);
+      gl.uniform1f(uLogo.uBass, liveAmp);
       gl.uniform1f(uLogo.uVis, visMul);
-      gl.uniform3fv(uLogo.uP1, skin.p1);
-      gl.uniform3fv(uLogo.uP2, skin.p2);
-      gl.uniform3fv(uLogo.uP3, skin.p3);
+      if (skinDirty) {
+        gl.uniform3fv(uLogo.uP1, skin.p1);
+        gl.uniform3fv(uLogo.uP2, skin.p2);
+        gl.uniform3fv(uLogo.uP3, skin.p3);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, logoFillVbo);
       gl.vertexAttribPointer(lgPos, 3, gl.FLOAT, false, 16, 0);
       gl.vertexAttribPointer(lgKind, 1, gl.FLOAT, false, 16, 12);
@@ -590,7 +618,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.drawArrays(gl.TRIANGLES, 0, logoEdgeVerts);
 
       gl.useProgram(progPts);
-      gl.bindBuffer(gl.ARRAY_BUFFER, isReactor ? reactorPtVbo : spherePtVbo);
+      gl.bindBuffer(gl.ARRAY_BUFFER, isMalibuSilk ? reactorPtVbo : spherePtVbo);
       const pPos = gl.getAttribLocation(progPts, 'aPos');
       const pCol = gl.getAttribLocation(progPts, 'aCol');
       const pSeed = gl.getAttribLocation(progPts, 'aSeed');
@@ -600,21 +628,23 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.vertexAttribPointer(pPos, 3, gl.FLOAT, false, 20, 0);
       gl.vertexAttribPointer(pCol, 1, gl.FLOAT, false, 20, 12);
       gl.vertexAttribPointer(pSeed, 1, gl.FLOAT, false, 20, 16);
-      gl.uniform2f(uPts.uRes, pw, ph);
+      if (resDirty) gl.uniform2f(uPts.uRes, pw, ph);
       gl.uniform2f(uPts.uCenter, cx, cy);
       gl.uniform1f(uPts.uRad, rad * 0.96);
-      gl.uniform1f(uPts.uRotY, rotY);
+      gl.uniform1f(uPts.uRotY, rotY * 0.55);
       gl.uniform1f(uPts.uRotX, rotX);
       gl.uniform1f(uPts.uTime, ts * 0.001);
       gl.uniform1f(uPts.uEnergy, energy);
-      gl.uniform1f(uPts.uBass, smoothBass);
+      gl.uniform1f(uPts.uBass, liveAmp);
       gl.uniform1f(uPts.uDpr, dpr);
-      gl.uniform3fv(uPts.uP1, skin.p1);
-      gl.uniform3fv(uPts.uP2, skin.p2);
-      gl.uniform3fv(uPts.uP3, skin.p3);
-      gl.uniform1f(uPts.uVis, visMul);
+      if (skinDirty) {
+        gl.uniform3fv(uPts.uP1, skin.p1);
+        gl.uniform3fv(uPts.uP2, skin.p2);
+        gl.uniform3fv(uPts.uP3, skin.p3);
+      }
+      gl.uniform1f(uPts.uVis, visMul * 0.85);
       const tDraw0 = performance.now();
-      gl.drawArrays(gl.POINTS, 0, isReactor ? reactorPtCount : spherePtCount);
+      gl.drawArrays(gl.POINTS, 0, isMalibuSilk ? reactorPtCount : spherePtCount);
       const drawMs = performance.now() - tDraw0;
       avgDrawMs = avgDrawMs * 0.88 + drawMs * 0.12;
       if (step && (ts - lastDprAdjTs) > 2500) {
@@ -626,6 +656,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           if (canvas && (canvas.width !== nw || canvas.height !== nh)) {
             canvas.width = nw;
             canvas.height = nh;
+            lastResSig = '';
           }
           lastDprAdjTs = ts;
         }
@@ -635,8 +666,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     function loop(ts) {
       rafId = 0;
       if (!running) return;
-      const isHot = thinking || audioBass > 0.02 || pulseAlpha > 0.01 || (ts - lastActiveTs) < 6000;
-      if (!isHot && (ts - lastDrawTs) < 32) {
+      const isHot = thinking || smoothStream > 0.03 || audioBass > 0.02 || pulseAlpha > 0.01 || (ts - lastActiveTs) < 3500;
+      if (!isHot && (ts - lastDrawTs) < 33) {
         rafId = requestAnimationFrame(loop);
         return;
       }
@@ -708,6 +739,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         lastActiveTs = performance.now();
       } else if (m.type === 'audio') {
         audioBass = m.bass || 0;
+      } else if (m.type === 'stream') {
+        streamAmp = Math.max(streamAmp, Math.min(1, Number(m.amp) || 0.7));
+        lastActiveTs = performance.now();
       } else if (m.type === 'pulse') {
         pulseR = 0.25;
         pulseAlpha = m.emerald ? 0.88 : 0.62;
@@ -985,8 +1019,28 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const skin = getSkin(st);
     const tagEl = frame.querySelector('.agy-jf-tag');
-    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'ARC REACTOR' : 'NEURAL SPHERE'}`;
+    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'}`;
     if (tagEl && tagEl.textContent !== fullTag) tagEl.textContent = fullTag;
+  }
+
+  function cycleJarvisSkin() {
+    const order = ['mark7', 'malibu', 'mark85', 'crimson'];
+    const cur = getState().jarvisStyle || 'mark7';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    playFuiSfx('skin');
+    applyTheme({ jarvisStyle: next });
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(`◈ J.A.R.V.I.S. Skin: ${SKIN_META[next].tag}`);
+    }
+  }
+
+  function toggleJarvisCore() {
+    const nextCore = getState().jarvisCore === 'reactor' ? 'sphere' : 'reactor';
+    playFuiSfx('skin');
+    applyTheme({ jarvisCore: nextCore });
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(nextCore === 'reactor' ? '◈ J.A.R.V.I.S. Core: JW-4A Malibu Silk Gyro' : '◈ J.A.R.V.I.S. Core: JW-4C Silk Neural Aura');
+    }
   }
 
   function mountComposerCore(shell, st) {
@@ -998,7 +1052,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       core = document.createElement('button');
       core.type = 'button';
       core.id = CORE_ID;
-      core.title = 'J.A.R.V.I.S. HUD Mode · Bấm để đổi Skin · Chuột phải đổi Core 3D (Sphere ↔ Reactor)';
+      core.title = 'J.A.R.V.I.S. HUD · Bấm đổi Skin · Chuột phải đổi Core (JW-4C Silk Neural ↔ JW-4A Malibu Silk)';
       core.innerHTML = `
         <svg viewBox="0 0 36 36" fill="none">
           <circle class="agy-arc-outer" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.6" stroke-dasharray="15 6 5 6" opacity="0.92"/>
@@ -1007,27 +1061,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         </svg>
         <span class="agy-j-core-lbl"></span>
       `;
-      core.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const order = ['mark7', 'malibu', 'mark85', 'crimson'];
-        const cur = getState().jarvisStyle || 'mark7';
-        const next = order[(order.indexOf(cur) + 1) % order.length];
-        playFuiSfx('skin');
-        applyTheme({ jarvisStyle: next });
-        if (typeof showQuickToast === 'function') {
-          showQuickToast(`◈ J.A.R.V.I.S. Skin: ${SKIN_META[next].tag}`);
-        }
-      });
-      core.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const nextCore = getState().jarvisCore === 'reactor' ? 'sphere' : 'reactor';
-        playFuiSfx('skin');
-        applyTheme({ jarvisCore: nextCore });
-        if (typeof showQuickToast === 'function') {
-          showQuickToast(nextCore === 'reactor' ? '◈ J.A.R.V.I.S. 3D Core: Arc Reactor Mark 85' : '◈ J.A.R.V.I.S. 3D Core: Fibonacci Neural Sphere');
-        }
-      });
+      core.addEventListener('click', (e) => { e.stopPropagation(); cycleJarvisSkin(); });
+      core.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); toggleJarvisCore(); });
       comp.appendChild(core);
     }
     const thinking = shell.dataset.agyThinking === '1';
@@ -1171,6 +1206,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     window.__AGY_JARVIS_SYNC__ = null;
     window.__AGY_JARVIS_CLEANUP__ = null;
+    window.__AGY_JARVIS_STREAM_PULSE__ = null;
+    window.__AGY_JARVIS_CYCLE_SKIN__ = null;
+    window.__AGY_JARVIS_TOGGLE_CORE__ = null;
   }
 
   window.addEventListener('pointermove', (e) => {
@@ -1196,5 +1234,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
   window.__AGY_JARVIS_SYNC__ = syncJarvis;
   window.__AGY_JARVIS_CLEANUP__ = cleanup;
+  window.__AGY_JARVIS_STREAM_PULSE__ = (amp) => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'stream', amp: Number(amp) || 0.72 });
+  };
+  window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
+  window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;
   syncJarvis();
 };

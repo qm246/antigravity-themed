@@ -417,16 +417,22 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'agy-quick-toast';
-      el.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:100001;padding:7px 13px;border-radius:10px;background:rgba(8,10,15,0.92);border:1px solid rgba(255,255,255,0.16);color:#f1f5f9;font-size:12px;font-weight:500;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,0.65);pointer-events:none;opacity:0;transition:opacity 0.18s ease;';
       document.body.appendChild(el);
     }
-    el.textContent = text;
-    el.style.opacity = '1';
+    const s = String(text || '');
+    const kind = /🌡|Pin\s+\d|Low Power|lỗi|error|cần ít nhất|warn/i.test(s)
+      ? 'warn'
+      : (/✓|BẬT|ONLINE|Đã lưu|Đã copy|Đổi cảnh/i.test(s) ? 'ok' : 'info');
+    el.dataset.agyToastKind = kind;
+    el.textContent = s;
+    el.classList.remove('agy-toast-show');
+    void el.offsetWidth;
+    el.classList.add('agy-toast-show');
     if (window.__AGY_TOAST_TIMER__) clearTimeout(window.__AGY_TOAST_TIMER__);
     window.__AGY_TOAST_TIMER__ = setTimeout(() => {
-      el.style.opacity = '0';
+      el.classList.remove('agy-toast-show');
       window.__AGY_TOAST_TIMER__ = 0;
-    }, 1700);
+    }, 1850);
   }
 
   function escapeHtml(str) {
@@ -1874,8 +1880,16 @@
         '--agy-lh': lhVal,
         '--agy-font-scale': `${Math.max(85, Math.min(125, Number(st.fontScale) || 100))}%`
       };
-      for (const k in vars) {
-        if (rootStyle.getPropertyValue(k) !== vars[k]) rootStyle.setProperty(k, vars[k]);
+      const commitVars = () => {
+        for (const k in vars) {
+          if (rootStyle.getPropertyValue(k) !== vars[k]) rootStyle.setProperty(k, vars[k]);
+        }
+      };
+      if (opts && opts.crossfade) {
+        if (window.__AGY_VAR_RAF__) cancelAnimationFrame(window.__AGY_VAR_RAF__);
+        window.__AGY_VAR_RAF__ = requestAnimationFrame(() => { window.__AGY_VAR_RAF__ = 0; commitVars(); });
+      } else {
+        commitVars();
       }
     }
     const oldDyn = $id('antigravity-custom-theme-dyn');
@@ -2746,6 +2760,12 @@
       } else if (code === 'KeyW') {
         e.preventDefault();
         if (typeof window.__AGY_TOGGLE_FILMSTRIP__ === 'function') window.__AGY_TOGGLE_FILMSTRIP__();
+      } else if (code === 'KeyD') {
+        e.preventDefault();
+        if (typeof window.__AGY_TOGGLE_SCRATCH__ === 'function') window.__AGY_TOGGLE_SCRATCH__();
+      } else if (code === 'Space') {
+        e.preventDefault();
+        if (typeof window.__AGY_TOGGLE_RADIAL__ === 'function') window.__AGY_TOGGLE_RADIAL__();
       } else if (code === 'ArrowUp' || code === 'ArrowDown') {
         e.preventDefault();
         const curDim = Number(getState().dimming) || 69;
@@ -2891,6 +2911,21 @@
   syncSceneRotationTimer(getState());
   connectAgyEvents();
   checkSysPower(false);
+
+  // P3: Low-priority idle pre-warm of lazy modules into browser HTTP/daemon RAM cache
+  const prewarmLazy = () => {
+    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+    if (!base || document.hidden) return;
+    const v = encodeURIComponent(BUILD_VER);
+    ['jarvis.js', 'jarvis.css', 'palette.js'].forEach((f) => {
+      try { fetch(`${base}/engine/${f}?v=${v}`, { priority: 'low', cache: 'force-cache' }).catch(() => {}); } catch (e) {}
+    });
+  };
+  if (typeof requestIdleCallback === 'function') {
+    setTimeout(() => { try { requestIdleCallback(prewarmLazy, { timeout: 4000 }); } catch (e) { prewarmLazy(); } }, 2800);
+  } else {
+    setTimeout(prewarmLazy, 3200);
+  }
 
   return 'Antigravity Custom Theme Engine Ready!';
 })();
