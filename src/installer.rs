@@ -546,12 +546,23 @@ fn run_doctor_bench(paths: &AppPaths, media_port: u16) {
             lazy_present += 1;
         }
     }
+    let css_mods = ["base.css", "reader.css", "studio.css", "jarvis.css"];
+    let mut css_total = 0u64;
+    let mut css_present = 0usize;
+    for c in css_mods {
+        if let Ok(md) = fs::metadata(paths.dist_dir.join(c)) {
+            css_total += md.len();
+            css_present += 1;
+        }
+    }
     println!(
-        "[BENCH] Bundle footprint: payload {:.1} KB + {} lazy modules {:.1} KB = {:.1} KB total",
+        "[BENCH] Bundle footprint: payload {:.1} KB + {} lazy JS {:.1} KB + {} CSS {:.1} KB = {:.1} KB total",
         payload_sz as f64 / 1024.0,
         lazy_present,
         lazy_total as f64 / 1024.0,
-        (payload_sz + lazy_total) as f64 / 1024.0
+        css_present,
+        css_total as f64 / 1024.0,
+        (payload_sz + lazy_total + css_total) as f64 / 1024.0
     );
 
     if let Some(pid) = read_running_pid(paths) {

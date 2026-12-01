@@ -42,6 +42,7 @@ pub fn compact_css(src: &str) -> String {
     let chars: Vec<char> = no_comments.chars().collect();
     let n = chars.len();
     let mut out = String::with_capacity(no_comments.len());
+    let mut brace_depth = 0usize;
     let mut i = 0usize;
     while i < n {
         let ch = chars[i];
@@ -73,15 +74,25 @@ pub fn compact_css(src: &str) -> String {
                 out.pop();
                 continue;
             }
-            let drop = matches!(prev, '\0' | '{' | '}' | ';' | ':' | ',' | '(')
+            // P25: Also safely strip redundant spaces around selector combinators '>' and '~' outside { ... }
+            // (never around '+'/'-' to protect calc(100vh - 24px))
+            let sel_comb = brace_depth == 0
+                && (matches!(prev, '>' | '~') || matches!(nxt, '>' | '~'));
+            let drop = sel_comb
+                || matches!(prev, '\0' | '{' | '}' | ';' | ':' | ',' | '(')
                 || matches!(nxt, '{' | '}' | ';' | ',' | ')' | '!');
             if !drop {
                 out.push(' ');
             }
             continue;
         }
-        if ch == '}' && out.ends_with(';') {
-            out.pop();
+        if ch == '{' {
+            brace_depth = brace_depth.saturating_add(1);
+        } else if ch == '}' {
+            brace_depth = brace_depth.saturating_sub(1);
+            if out.ends_with(';') {
+                out.pop();
+            }
         }
         out.push(ch);
         i += 1;
@@ -761,5 +772,15 @@ mod tests {
         assert!(out.contains("accept=\"image/*,video/*\""), "ate HTML after image/*: {out}");
         assert!(out.contains("<textarea placeholder=\"/* css */\"></textarea>"), "lost textarea: {out}");
         assert!(out.contains("${AR} pre{"), "lost space after interpolation: {out}");
+    }
+
+    #[test]
+    fn compacts_css_combinators_without_breaking_calc() {
+        let a = compact_css(".a > .b ~ .c { width: calc(100vh - 24px); color: #fff !important; }");
+        assert_eq!(a, ".a>.b~.c{width:calc(100vh - 24px);color:#fff!important}");
+        let b = compact_css(r#"div :is(.x, .y) { content: "a > b"; margin: calc(10px + 2px); }"#);
+        assert!(b.contains("div :is(.x,.y){"), "must preserve descendant space before :is: {b}");
+        assert!(b.contains(r#"content:"a > b""#), "must preserve string literal: {b}");
+        assert!(b.contains("calc(10px + 2px)"), "must preserve + spaces inside calc(): {b}");
     }
 }

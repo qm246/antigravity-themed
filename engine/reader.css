@@ -2365,14 +2365,31 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   font-size: 10.5px;
   cursor: pointer;
 }
+#agy-prompt-menu .agy-pm-hdr-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#agy-prompt-menu .agy-pm-hdr button:hover {
+  border-color: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.56);
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.16);
+  color: #ffffff;
+}
 #agy-prompt-menu .agy-pm-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 230px;
+  max-height: 240px;
   overflow-y: auto;
 }
+#agy-prompt-menu .agy-pm-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
 #agy-prompt-menu .agy-pm-item {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2383,6 +2400,70 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
   text-align: left;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+#agy-prompt-menu .agy-pm-del {
+  flex-shrink: 0;
+  width: 24px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+#agy-prompt-menu .agy-pm-del:hover {
+  border-color: rgba(244, 63, 94, 0.48);
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+}
+#agy-prompt-menu .agy-pm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
+}
+#agy-prompt-menu .agy-pm-form input,
+#agy-prompt-menu .agy-pm-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(4, 7, 13, 0.84);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-family: 'SF Pro Text', -apple-system, sans-serif;
+  font-size: 11.5px;
+  outline: none;
+  resize: vertical;
+}
+#agy-prompt-menu .agy-pm-form input:focus,
+#agy-prompt-menu .agy-pm-form textarea:focus {
+  border-color: var(--agy-primary, #38bdf8);
+}
+#agy-prompt-menu .agy-pm-form-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+#agy-prompt-menu .agy-pm-form-acts button {
+  padding: 3.5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  font-size: 11px;
+  cursor: pointer;
+}
+#agy-prompt-menu .agy-pm-form-acts button[data-pm="save"] {
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.24);
+  border-color: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.56);
+  color: #ffffff;
+  font-weight: 600;
 }
 #agy-prompt-menu .agy-pm-item:hover {
   background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.13);
@@ -2859,4 +2940,30 @@ html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-b
 html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="project-header"] {
   letter-spacing: 0.02em;
   border-radius: 8px;
+}
+
+/* V13: User Message Actions Glass Pill, Revert Hover & Attached Media Framing (Normal Obsidian, 0 live blur) */
+html[data-agy-craft="1"] .agy-shell [data-testid="user-message-actions"] {
+  background: rgba(10, 14, 24, 0.90) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24) !important;
+  border-radius: 999px !important;
+  padding: 2px 5px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="revert-button"] {
+  border-radius: 999px !important;
+  transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="revert-button"]:hover {
+  color: #fda4af !important;
+  background: rgba(244, 63, 94, 0.16) !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="user-message-media-scroll"] img {
+  border-radius: 10px;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="user-message-media-scroll"] img:hover {
+  transform: translateY(-1px);
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.58);
 }

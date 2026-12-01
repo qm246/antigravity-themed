@@ -3344,7 +3344,29 @@
   if (window.__AGY_MODAL_OBSERVER__) {
     window.__AGY_MODAL_OBSERVER__.disconnect();
   }
-  window.__AGY_MODAL_OBSERVER__ = new MutationObserver(scheduleTick);
+  const isAgyDomNode = (n) => Boolean(n && n.nodeType === 1 && (
+    (typeof n.id === 'string' && n.id.startsWith('agy-')) ||
+    (typeof n.className === 'string' && n.className.includes('agy-'))
+  ));
+  window.__AGY_MODAL_OBSERVER__ = new MutationObserver((records) => {
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      if (r.type === 'attributes') {
+        scheduleTick();
+        return;
+      }
+      if (isAgyDomNode(r.target)) continue;
+      const added = r.addedNodes;
+      const removed = r.removedNodes;
+      let onlyAgy = (added.length + removed.length) > 0;
+      for (let j = 0; onlyAgy && j < added.length; j++) if (!isAgyDomNode(added[j])) onlyAgy = false;
+      for (let j = 0; onlyAgy && j < removed.length; j++) if (!isAgyDomNode(removed[j])) onlyAgy = false;
+      if (!onlyAgy) {
+        scheduleTick();
+        return;
+      }
+    }
+  });
   const observeRoot = document.body || document.documentElement;
   if (observeRoot) {
     window.__AGY_MODAL_OBSERVER__.observe(observeRoot, {

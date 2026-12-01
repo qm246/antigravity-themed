@@ -1665,60 +1665,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
   }
 
-  // J17: J.A.R.V.I.S. Home Quick Palette Strip (6 Tri-Color dots + Energy toggle at bottom of empty Home)
-  const HOME_STRIP_ID = 'agy-jarvis-home-strip';
-  const STRIP_SPECS = [
-    ['malibu', 'JP-2 Malibu Arc', '#00e5ff', '#ffb800', '#7df3ff'],
-    ['mark85', 'JP-3 MK-85 Nano', '#3898ff', '#ff9f0a', '#a5d8ff'],
-    ['friday', 'JP-5 F.R.I.D.A.Y.', '#2584ff', '#00e8c6', '#93eaff'],
-    ['bifrost', 'JP-6 Stark Bifrost', '#ffba12', '#0ec4ff', '#8b76ff'],
-    ['kimoyo', 'JP-7 Kimoyo Holo', '#18c6ff', '#b06cff', '#d8b4fe'],
-    ['tungsten', 'JP-8 Tungsten Ops', '#f5b812', '#38c4ff', '#fde082'],
-  ];
-  function syncJarvisHomeStrip(shell, st) {
-    const existing = document.getElementById(HOME_STRIP_ID);
-    const hasMsgs = Boolean(shell && shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
-    const onHome = Boolean(shell && !hasMsgs && st && st.jarvisMode && !st.focusMode && shell.querySelector('[data-testid="home-greeting"], .agy-home'));
-    if (!onHome) {
-      if (existing) existing.remove();
-      return;
-    }
-    const mainBody = shell.querySelector('[data-main-content-body="true"]');
-    if (!mainBody) return;
-    let strip = existing;
-    if (!strip || strip.parentElement !== mainBody) {
-      if (strip) strip.remove();
-      strip = document.createElement('div');
-      strip.id = HOME_STRIP_ID;
-      strip.innerHTML = STRIP_SPECS.map(([id, title, c1, c2, c3]) =>
-        `<button type="button" class="agy-jhs-dot" data-jhs-skin="${id}" title="${title}" style="background:linear-gradient(135deg,${c1} 0%,${c2} 55%,${c3} 100%);"></button>`
-      ).join('') + '<span class="agy-jhs-sep"></span><button type="button" class="agy-jhs-en" data-jhs-en="1" title="Đổi cường độ lõi JW-4C (Calm / Normal / Overdrive)">⚡ NORM</button>';
-      strip.addEventListener('click', (e) => {
-        const b = e.target && e.target.closest ? e.target.closest('button') : null;
-        if (!b) return;
-        e.stopPropagation();
-        if (b.dataset.jhsSkin) {
-          playFuiSfx('skin');
-          applyTheme({ jarvisStyle: b.dataset.jhsSkin });
-        } else if (b.dataset.jhsEn) {
-          const ord = ['calm', 'normal', 'overdrive'];
-          const cur = getState().jarvisEnergy || 'normal';
-          const nxt = ord[(ord.indexOf(cur) + 1) % ord.length];
-          playFuiSfx('skin');
-          applyTheme({ jarvisEnergy: nxt });
-        }
-      });
-      mainBody.appendChild(strip);
-    }
-    const curS = SKIN_META[st.jarvisStyle] ? st.jarvisStyle : 'malibu';
-    strip.querySelectorAll('[data-jhs-skin]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.jhsSkin === curS));
-    const enBtn = strip.querySelector('[data-jhs-en]');
-    if (enBtn) {
-      const em = st.jarvisEnergy || 'normal';
-      enBtn.textContent = em === 'calm' ? '🌙 CALM' : (em === 'overdrive' ? '⚡ OVDR' : '◈ NORM');
-    }
-  }
-
   function syncJarvis() {
     const st = getState();
     if (!st.jarvisMode) {
@@ -1732,8 +1678,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     ensureJarvisCss();
     const shell = findActiveShell();
     if (!shell) return;
-    const staleDeck = document.getElementById('agy-jarvis-home-deck');
-    if (staleDeck) staleDeck.remove();
+    ['agy-jarvis-home-deck', 'agy-jarvis-home-strip'].forEach((id) => {
+      const stale = document.getElementById(id);
+      if (stale) stale.remove();
+    });
     // P7: Mount GPU backdrop immediately; stagger HUD DOM chrome to next frame for silky 120fps switch!
     mountBackdropCanvas(shell, st);
     if (window.__AGY_JARVIS_HUD_RAF__) cancelAnimationFrame(window.__AGY_JARVIS_HUD_RAF__);
@@ -1745,7 +1693,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       mountHudFrame(curShell, curSt);
       mountComposerCore(curShell, curSt);
       mountSidebarTelemetry(curShell, curSt);
-      syncJarvisHomeStrip(curShell, curSt);
       postWorkerState();
       syncAudioPump();
     });
@@ -1765,7 +1712,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     } else {
       parkWorkerCanvas();
     }
-    [FRAME_ID, CORE_ID, TELEM_ID, HOME_STRIP_ID, 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
+    [FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-home-strip', 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
@@ -1858,13 +1805,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const emPct = energyMode === 'calm' ? 0.36 : (energyMode === 'overdrive' ? 1.0 : 0.68);
       if (arc) arc.style.strokeDashoffset = (81.68 * (1 - emPct)).toFixed(2);
       if (val) val.textContent = energyMode === 'calm' ? 'CALM' : (energyMode === 'overdrive' ? 'OVDR' : 'NORM');
-    }
-    const strip = document.getElementById(HOME_STRIP_ID);
-    if (strip) {
-      const curS = SKIN_META[st.jarvisStyle] ? st.jarvisStyle : 'malibu';
-      strip.querySelectorAll('[data-jhs-skin]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.jhsSkin === curS));
-      const enBtn = strip.querySelector('[data-jhs-en]');
-      if (enBtn) enBtn.textContent = energyMode === 'calm' ? '🌙 CALM' : (energyMode === 'overdrive' ? '⚡ OVDR' : '◈ NORM');
     }
   };
   window.__AGY_JARVIS_SET_CALM__ = (on) => {

@@ -63,6 +63,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window[k] = 0;
     }
   });
+  if (window.__AGY_IDLE_CRAFT_ID__) {
+    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(window.__AGY_IDLE_CRAFT_ID__);
+    else clearTimeout(window.__AGY_IDLE_CRAFT_ID__);
+    window.__AGY_IDLE_CRAFT_ID__ = 0;
+  }
   ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__', '__AGY_AURORA_DONE_T__', '__AGY_SFX_IDLE_T__', '__AGY_PET_BUBBLE_T__', '__AGY_PET_ANIM_T__', '__AGY_PET_DONE_T__'].forEach((k) => {
     if (window[k]) {
       clearTimeout(window[k]);
@@ -98,7 +103,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -2399,283 +2404,24 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     updateMicroHud(created);
   }
 
-  // ==================== AUDIO V2 STAGE SFX ENGINE (SN-4 KYOTO KOTO | SJ-4 SPATIAL GLASS + HALL REVERB) ====================
-  function getSharedSfxBus() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    if (!window.__AGY_SFX_CTX__ || window.__AGY_SFX_CTX__.state === 'closed') {
-      const ctxA = new AC();
-      const dry = ctxA.createGain(); dry.gain.value = 1.0;
-      const wet = ctxA.createGain(); wet.gain.value = 0.34;
-      const sr = ctxA.sampleRate || 44100;
-      const irLen = Math.floor(sr * 0.65);
-      const ir = ctxA.createBuffer(2, irLen, sr);
-      const dec = Math.exp(-5.4 / irLen);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = ir.getChannelData(ch);
-        let lp = 0, env = 0.50;
-        for (let i = 0; i < irLen; i++) {
-          lp = lp * 0.65 + (Math.random() * 2 - 1) * 0.35;
-          d[i] = lp * env;
-          env *= dec;
-        }
-      }
-      const conv = ctxA.createConvolver(); conv.buffer = ir;
-      const lpf = ctxA.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 7600;
-      const master = ctxA.createGain(); master.gain.value = 0.42;
-      dry.connect(lpf);
-      dry.connect(conv);
-      conv.connect(wet);
-      wet.connect(lpf);
-      lpf.connect(master).connect(ctxA.destination);
-
-      const pBuf = ctxA.createBuffer(1, 16000, 16000);
-      const pd = pBuf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
-      for (let i = 0; i < pd.length; i++) {
-        const w = Math.random() * 2 - 1;
-        b0 = 0.997 * b0 + w * 0.029; b1 = 0.985 * b1 + w * 0.032;
-        b2 = 0.950 * b2 + w * 0.048; b3 = 0.850 * b3 + w * 0.075;
-        pd[i] = (b0 + b1 + b2 + b3 + w * 0.04) * 1.3;
-      }
-      window.__AGY_SFX_CTX__ = ctxA;
-      window.__AGY_SFX_BUS__ = { ctx: ctxA, dry, pinkBuf: pBuf };
-    }
-    const bus = window.__AGY_SFX_BUS__;
-    if (bus.ctx.state === 'suspended') bus.ctx.resume().catch(() => {});
-    if (window.__AGY_SFX_IDLE_T__) clearTimeout(window.__AGY_SFX_IDLE_T__);
-    window.__AGY_SFX_IDLE_T__ = setTimeout(() => {
-      window.__AGY_SFX_IDLE_T__ = 0;
-      if (window.__AGY_BOOT_ACTIVE__) return;
-      if (window.__AGY_SFX_CTX__) {
-        try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
-        window.__AGY_SFX_CTX__ = null;
-        window.__AGY_SFX_BUS__ = null;
-        window.__AGY_VOICE_CUE_CACHE__ = null;
-      }
-    }, 4500);
-    return bus;
-  }
-
-  // J6: J.A.R.V.I.S. Voice Event Cues (British Daniel + Helmet Comms DSP, opt-in toggle, 8s cooldown, auto RAM release)
-  const JARVIS_CUE_MAP = {
-    online: 'assets/jarvis-cue-online.m4a',
-    done: 'assets/jarvis-cue-done.m4a',
-    pomo: 'assets/jarvis-cue-pomo.m4a'
-  };
+  // ==================== P26: LAZY AUDIO V2 STAGE SFX & J.A.R.V.I.S. VOICE CUE PROXY ====================
   function playJarvisVoiceCue(cueKey) {
     const st = getState();
     if (!st.jarvisMode || st.masterMute || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
     if (window.__AGY_BOOT_ACTIVE__ || document.hidden) return false;
-    const asset = JARVIS_CUE_MAP[cueKey];
-    if (!asset) return false;
-    const now = Date.now();
-    if ((now - (window.__AGY_LAST_VOICE_CUE_TS__ || 0)) < 8000) return false;
-    window.__AGY_LAST_VOICE_CUE_TS__ = now;
-
-    const bus = getSharedSfxBus();
-    if (!bus) return false;
-    const ac = bus.ctx;
-    const playBuf = (audioBuf) => {
-      if (!audioBuf || ac.state === 'closed') return;
-      const run = () => {
-        if (ac.state !== 'running') return;
-        const src = ac.createBufferSource();
-        src.buffer = audioBuf;
-        const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 175;
-        const eq = ac.createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = 2450; eq.Q.value = 1.3; eq.gain.value = 3.0;
-        const vg = ac.createGain(); vg.gain.value = 1.25;
-        src.connect(hp).connect(eq).connect(vg).connect(bus.dry);
-        src.start();
-      };
-      if (ac.state === 'running') run();
-      else ac.resume().then(run).catch(() => {});
-    };
-
-    const cache = window.__AGY_VOICE_CUE_CACHE__ || (window.__AGY_VOICE_CUE_CACHE__ = {});
-    if (cache[cueKey]) {
-      playBuf(cache[cueKey]);
-      return true;
-    }
-    const url = resolveMediaUrl(asset);
-    if (!url) return false;
-    const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
-    fetch(url, { headers: hdrs })
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .then((arr) => (arr ? ac.decodeAudioData(arr) : null))
-      .then((decoded) => {
-        if (!decoded) return;
-        if (window.__AGY_VOICE_CUE_CACHE__) window.__AGY_VOICE_CUE_CACHE__[cueKey] = decoded;
-        playBuf(decoded);
-      })
-      .catch(() => {});
+    withAmbient((mod) => {
+      if (typeof mod.playJarvisVoiceCue === 'function') mod.playJarvisVoiceCue(cueKey);
+    });
     return true;
   }
 
   function playStageSfx(kind, opts = {}) {
     const st = getState();
     if (st.masterMute || (!opts.force && st.bootSfx === false)) return false;
-    try {
-      const bus = getSharedSfxBus();
-      if (!bus) return false;
-      const ctxA = bus.ctx;
-      const isJarvis = opts.jarvis !== undefined ? Boolean(opts.jarvis) : Boolean(st.jarvisMode);
-      const fire = () => {
-        if (ctxA.state !== 'running') return;
-        const tBase = ctxA.currentTime;
-        const makePan = (p) => {
-          if (typeof ctxA.createStereoPanner === 'function' && p) {
-            const sp = ctxA.createStereoPanner();
-            sp.pan.value = Math.max(-0.8, Math.min(0.8, p));
-            sp.connect(bus.dry);
-            return sp;
-          }
-          return bus.dry;
-        };
-        const pluck = (freq, dur, vol, delay = 0, pan = 0) => {
-          const sr = 16000;
-          const len = Math.max(512, Math.floor(sr * Math.min(dur, 0.85)));
-          const buf = ctxA.createBuffer(1, len, sr);
-          const out = buf.getChannelData(0);
-          const per = Math.max(6, Math.round(sr / freq));
-          const ring = new Float32Array(per);
-          for (let i = 0; i < per; i++) ring[i] = (Math.random() * 2 - 1) * Math.sin((i / per) * Math.PI);
-          let idx = 0;
-          for (let i = 0; i < len; i++) {
-            const nxt = (idx + 1) % per;
-            const s = (ring[idx] + ring[nxt]) * 0.495;
-            out[i] = s; ring[idx] = s; idx = nxt;
-          }
-          const src = ctxA.createBufferSource(); src.buffer = buf;
-          const g = ctxA.createGain();
-          g.gain.setValueAtTime(vol, tBase + delay);
-          g.gain.exponentialRampToValueAtTime(0.0004, tBase + delay + dur);
-          src.connect(g).connect(makePan(pan));
-          src.start(tBase + delay); src.stop(tBase + delay + dur + 0.02);
-        };
-        const drop = (f0, f1, dur, vol, delay = 0, pan = 0) => {
-          const o = ctxA.createOscillator(), g = ctxA.createGain();
-          o.type = 'sine';
-          o.frequency.setValueAtTime(f0, tBase + delay);
-          o.frequency.exponentialRampToValueAtTime(f1, tBase + delay + dur * 0.82);
-          g.gain.setValueAtTime(0.0002, tBase + delay);
-          g.gain.linearRampToValueAtTime(vol, tBase + delay + 0.008);
-          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur);
-          o.connect(g).connect(makePan(pan));
-          o.start(tBase + delay); o.stop(tBase + delay + dur + 0.02);
-        };
-        const whoosh = (f0, f1, dur, vol, delay = 0, q = 3.2) => {
-          const src = ctxA.createBufferSource(); src.buffer = bus.pinkBuf;
-          const bp = ctxA.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
-          bp.frequency.setValueAtTime(f0, tBase + delay);
-          bp.frequency.exponentialRampToValueAtTime(f1, tBase + delay + dur * 0.85);
-          const g = ctxA.createGain();
-          g.gain.setValueAtTime(0.0002, tBase + delay);
-          g.gain.linearRampToValueAtTime(vol, tBase + delay + dur * 0.34);
-          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur);
-          src.connect(bp).connect(g).connect(bus.dry);
-          src.start(tBase + delay); src.stop(tBase + delay + dur + 0.04);
-        };
-        const glass = (freq, dur, vol, delay = 0, pan = 0) => {
-          [1, 2.756].forEach((rt, idx) => {
-            const o = ctxA.createOscillator(), g = ctxA.createGain();
-            o.type = 'sine';
-            o.frequency.setValueAtTime(freq * rt, tBase + delay);
-            const v = vol * (idx === 0 ? 1 : 0.22);
-            g.gain.setValueAtTime(0.0002, tBase + delay);
-            g.gain.linearRampToValueAtTime(v, tBase + delay + 0.012);
-            g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + dur * (idx === 0 ? 1 : 0.52));
-            o.connect(g).connect(makePan(pan));
-            o.start(tBase + delay); o.stop(tBase + delay + dur + 0.02);
-          });
-        };
-        const click = (freq = 2800, vol = 0.09, delay = 0) => {
-          const o = ctxA.createOscillator(), g = ctxA.createGain();
-          o.type = 'triangle';
-          o.frequency.setValueAtTime(freq, tBase + delay);
-          o.frequency.exponentialRampToValueAtTime(freq * 0.35, tBase + delay + 0.022);
-          g.gain.setValueAtTime(0.0002, tBase + delay);
-          g.gain.linearRampToValueAtTime(vol, tBase + delay + 0.002);
-          g.gain.exponentialRampToValueAtTime(0.0002, tBase + delay + 0.028);
-          o.connect(g).connect(bus.dry);
-          o.start(tBase + delay); o.stop(tBase + delay + 0.035);
-        };
-
-        if (kind === 'task_start') {
-          if (isJarvis) {
-            whoosh(460, 2100, 0.24, 0.14, 0, 3.6);
-            glass(880, 0.26, 0.075, 0.04, 0.12);
-          } else {
-            pluck(392.00, 0.72, 0.16, 0, -0.15);
-            drop(920, 1460, 0.11, 0.11, 0.05, 0.18);
-          }
-        } else if (kind === 'task_done') {
-          if (isJarvis) {
-            whoosh(340, 1720, 0.34, 0.11, 0, 2.8);
-            glass(587.33, 0.56, 0.09, 0.03, -0.2);
-            glass(880.00, 0.64, 0.09, 0.11, 0.12);
-            glass(1174.66, 0.78, 0.08, 0.20, 0.28);
-          } else {
-            pluck(523.25, 1.05, 0.15, 0, -0.24);
-            pluck(659.25, 1.05, 0.14, 0.08, 0.06);
-            pluck(783.99, 1.15, 0.14, 0.16, 0.28);
-            drop(1180, 1740, 0.13, 0.11, 0.24, 0);
-          }
-        } else if (kind === 'mode_on') {
-          whoosh(220, 2200, 0.42, 0.17, 0, 3.4);
-          click(3100, 0.09, 0.06);
-          glass(783.99, 0.55, 0.09, 0.12, -0.15);
-          glass(1174.66, 0.65, 0.08, 0.20, 0.20);
-        } else if (kind === 'mode_off') {
-          whoosh(1600, 320, 0.32, 0.13, 0, 2.6);
-          pluck(523.25, 0.85, 0.14, 0.06, -0.15);
-          pluck(392.00, 0.95, 0.13, 0.15, 0.15);
-        } else if (kind === 'skin') {
-          if (isJarvis) {
-            click(3400, 0.09, 0);
-            glass(1046.5, 0.26, 0.07, 0.02, 0.1);
-          } else {
-            drop(820, 1340, 0.10, 0.12, 0, 0);
-          }
-        } else if (kind === 'pet_happy') {
-          if (isJarvis) {
-            glass(987.77, 0.28, 0.08, 0, -0.14);
-            glass(1318.5, 0.36, 0.08, 0.07, 0.16);
-          } else {
-            drop(660, 1220, 0.11, 0.14, 0, -0.12);
-            pluck(587.33, 0.65, 0.14, 0.04, 0.14);
-          }
-        } else if (kind === 'pet_spin') {
-          if (isJarvis) {
-            whoosh(520, 2400, 0.28, 0.13, 0, 4.0);
-            glass(1174.66, 0.32, 0.08, 0.10, 0);
-          } else {
-            pluck(587.33, 0.55, 0.12, 0, -0.2);
-            pluck(783.99, 0.60, 0.12, 0.06, 0);
-            pluck(1046.5, 0.72, 0.12, 0.12, 0.22);
-          }
-        } else if (kind === 'pet_sleep') {
-          if (isJarvis) {
-            glass(659.25, 0.45, 0.07, 0, 0);
-            whoosh(900, 240, 0.28, 0.09, 0.02, 2.2);
-          } else {
-            drop(960, 520, 0.16, 0.11, 0, 0);
-          }
-        } else if (kind === 'pet_wake') {
-          if (isJarvis) {
-            click(2600, 0.08, 0);
-            glass(880.0, 0.35, 0.08, 0.04, 0);
-          } else {
-            drop(580, 1080, 0.13, 0.12, 0, 0);
-          }
-        }
-      };
-      if (ctxA.state === 'running') fire();
-      else ctxA.resume().then(fire).catch(() => {});
-      return true;
-    } catch (e) {
-      return false;
-    }
+    withAmbient((mod) => {
+      if (typeof mod.playStageSfx === 'function') mod.playStageSfx(kind, opts);
+    });
+    return true;
   }
 
   // ==================== P22: LAZY DUAL-MODE COMPOSER PET PROXY (0 KB WHEN DISABLED) ====================
@@ -2805,35 +2551,102 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       closePromptMenu();
       return;
     }
-    const items = loadPromptTemplates();
     const menu = document.createElement('div');
     menu.id = PROMPT_MENU_ID;
-    const render = () => {
+    let addingMode = false;
+    const render = (draftTitle = '', draftBody = '') => {
       const list = loadPromptTemplates();
+      const formHtml = addingMode ? `
+        <div class="agy-pm-form">
+          <input type="text" data-pm-title placeholder="Tên mẫu (vd: 🛡 Audit SQLi)" value="${escapeHtml(draftTitle)}" maxlength="48" />
+          <textarea data-pm-body rows="3" placeholder="Nội dung prompt chi tiết...">${escapeHtml(draftBody)}</textarea>
+          <div class="agy-pm-form-acts">
+            <button type="button" data-pm="cancel">Hủy</button>
+            <button type="button" data-pm="save">Lưu mẫu</button>
+          </div>
+        </div>` : '';
       menu.innerHTML = `
-        <div class="agy-pm-hdr"><span>✦ MẪU PROMPT NHANH</span><button type="button" data-pm="add">+ Lưu mẫu</button></div>
+        <div class="agy-pm-hdr">
+          <span>✦ MẪU PROMPT NHANH (${list.length})</span>
+          <span class="agy-pm-hdr-acts">
+            <button type="button" data-pm="new" title="Tạo mẫu prompt mới">+ Tạo mới</button>
+            <button type="button" data-pm="reset" title="Khôi phục 5 mẫu mặc định">↺</button>
+          </span>
+        </div>
+        ${formHtml}
         <div class="agy-pm-list">
-          ${list.map((it, idx) => `<button type="button" class="agy-pm-item" data-pm-idx="${idx}"><b>${escapeHtml(it.label)}</b><span>${escapeHtml(it.text.slice(0, 74))}${it.text.length > 74 ? '…' : ''}</span></button>`).join('')}
+          ${list.map((it, idx) => `
+            <div class="agy-pm-row">
+              <button type="button" class="agy-pm-item" data-pm-idx="${idx}"><b>${escapeHtml(it.label)}</b><span>${escapeHtml(it.text.slice(0, 74))}${it.text.length > 74 ? '…' : ''}</span></button>
+              <button type="button" class="agy-pm-del" data-pm-del="${idx}" title="Xóa mẫu này" aria-label="Xóa mẫu">×</button>
+            </div>`).join('')}
         </div>
       `;
+      if (addingMode) {
+        const ti = menu.querySelector('[data-pm-title]');
+        const tb = menu.querySelector('[data-pm-body]');
+        if (ti && !draftTitle && draftBody) ti.focus();
+        else if (tb && !draftBody) tb.focus();
+        else if (ti) ti.focus();
+      }
     };
     render();
     menu.addEventListener('click', (e) => {
       e.stopPropagation();
-      const addBtn = e.target && e.target.closest ? e.target.closest('[data-pm="add"]') : null;
-      if (addBtn) {
-        const comp = shell && shell.querySelector('.surface-composer');
-        const ed = comp && comp.querySelector('[contenteditable="true"], textarea');
-        const draft = ed ? ((ed.tagName === 'TEXTAREA' ? ed.value : ed.textContent) || '').trim() : '';
-        if (!draft) {
-          if (typeof showQuickToast === 'function') showQuickToast('Hãy gõ nội dung mẫu vào ô chat trước rồi bấm "+ Lưu mẫu"');
+      const actEl = e.target && e.target.closest ? e.target.closest('[data-pm]') : null;
+      if (actEl) {
+        const act = actEl.dataset.pm;
+        if (act === 'new') {
+          addingMode = !addingMode;
+          const comp = shell && shell.querySelector('.surface-composer');
+          const ed = comp && comp.querySelector('[contenteditable="true"], textarea');
+          const draft = ed ? ((ed.tagName === 'TEXTAREA' ? ed.value : ed.textContent) || '').trim() : '';
+          render(draft ? `★ ${draft.slice(0, 24)}${draft.length > 24 ? '…' : ''}` : '', draft);
           return;
         }
+        if (act === 'cancel') {
+          addingMode = false;
+          render();
+          return;
+        }
+        if (act === 'reset') {
+          addingMode = false;
+          try { localStorage.removeItem(PROMPT_STORE_KEY); } catch (err) {}
+          render();
+          if (typeof showQuickToast === 'function') showQuickToast('↺ Đã khôi phục 5 mẫu prompt mặc định');
+          return;
+        }
+        if (act === 'save') {
+          const titleVal = (menu.querySelector('[data-pm-title]')?.value || '').trim().slice(0, 48);
+          const bodyVal = (menu.querySelector('[data-pm-body]')?.value || '').trim().slice(0, 4000);
+          if (!bodyVal) {
+            if (typeof showQuickToast === 'function') showQuickToast('Hãy nhập nội dung prompt trước khi lưu');
+            return;
+          }
+          const finalLabel = titleVal || `★ ${bodyVal.slice(0, 26)}${bodyVal.length > 26 ? '…' : ''}`;
+          const cur = loadPromptTemplates();
+          cur.unshift({ label: finalLabel, text: bodyVal });
+          try { localStorage.setItem(PROMPT_STORE_KEY, JSON.stringify(cur.slice(0, 20))); } catch (err) {}
+          addingMode = false;
+          playStageSfx('skin');
+          render();
+          if (typeof showQuickToast === 'function') showQuickToast(`✦ Đã lưu mẫu: ${finalLabel}`);
+          return;
+        }
+      }
+      const delBtn = e.target && e.target.closest ? e.target.closest('[data-pm-del]') : null;
+      if (delBtn) {
+        const delIdx = parseInt(delBtn.dataset.pmDel, 10);
         const cur = loadPromptTemplates();
-        cur.unshift({ label: `★ ${draft.slice(0, 26)}${draft.length > 26 ? '…' : ''}`, text: draft });
-        try { localStorage.setItem(PROMPT_STORE_KEY, JSON.stringify(cur.slice(0, 12))); } catch (err) {}
-        render();
-        if (typeof showQuickToast === 'function') showQuickToast('✦ Đã lưu mẫu prompt nhanh');
+        if (Number.isFinite(delIdx) && delIdx >= 0 && delIdx < cur.length) {
+          cur.splice(delIdx, 1);
+          try {
+            if (cur.length) localStorage.setItem(PROMPT_STORE_KEY, JSON.stringify(cur));
+            else localStorage.removeItem(PROMPT_STORE_KEY);
+          } catch (err) {}
+          render();
+          if (typeof showQuickToast === 'function') showQuickToast(cur.length ? '🗑 Đã xóa mẫu prompt' : '↺ Đã khôi phục mẫu mặc định');
+        }
         return;
       }
       const btn = e.target && e.target.closest ? e.target.closest('[data-pm-idx]') : null;
@@ -3542,9 +3355,25 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       window.__AGY_DOM_SCAN_CNT__ = msgCnt;
       window.__AGY_DOM_SCAN_PATH__ = curPath;
       if (craftOn && contentChanged) {
-        syncZoomableImages(shell);
-        syncResponseTocs(shell, isRunningNow);
-        syncSemanticCallouts(shell, isRunningNow);
+        const runSecondaryCraft = () => {
+          const sh = findActiveShell();
+          if (!sh || document.hidden) return;
+          syncZoomableImages(sh);
+          syncResponseTocs(sh, isRunningNow);
+          syncSemanticCallouts(sh, isRunningNow);
+        };
+        if (msgCnt >= 16 && typeof requestIdleCallback === 'function') {
+          if (window.__AGY_IDLE_CRAFT_ID__) {
+            if (typeof cancelIdleCallback === 'function') cancelIdleCallback(window.__AGY_IDLE_CRAFT_ID__);
+            else clearTimeout(window.__AGY_IDLE_CRAFT_ID__);
+          }
+          window.__AGY_IDLE_CRAFT_ID__ = requestIdleCallback(() => {
+            window.__AGY_IDLE_CRAFT_ID__ = 0;
+            runSecondaryCraft();
+          }, { timeout: 260 });
+        } else {
+          runSecondaryCraft();
+        }
         // N1: Mark latest response for Reading Spotlight + P8: mark older turns for content-visibility: auto RAM/paint savings
         const resCards = shell.querySelectorAll('[data-testid="agent-response"]');
         const keepHotFrom = Math.max(0, resCards.length - 4);
@@ -3599,6 +3428,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (window.__AGY_CODE_SLICE_RAF__) {
       cancelAnimationFrame(window.__AGY_CODE_SLICE_RAF__);
       window.__AGY_CODE_SLICE_RAF__ = 0;
+    }
+    if (window.__AGY_IDLE_CRAFT_ID__) {
+      if (typeof cancelIdleCallback === 'function') cancelIdleCallback(window.__AGY_IDLE_CRAFT_ID__);
+      else clearTimeout(window.__AGY_IDLE_CRAFT_ID__);
+      window.__AGY_IDLE_CRAFT_ID__ = 0;
     }
     window.__AGY_DOM_SCAN_TS__ = 0;
     window.__AGY_DOM_SCAN_CNT__ = -1;
