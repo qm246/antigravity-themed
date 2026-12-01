@@ -315,6 +315,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
     ps.remSec = rem;
     if (rem <= 0) {
       if (typeof window.__AGY_SFX__ === 'function') window.__AGY_SFX__('task_done', { force: true });
+      if (typeof window.__AGY_JARVIS_VOICE_CUE__ === 'function') window.__AGY_JARVIS_VOICE_CUE__('pomo');
       const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
       if (ps.phase === 'focus') {
         ps.doneCount = (ps.doneCount || 0) + 1;

@@ -2161,3 +2161,84 @@ pre.agy-code-collapsed::after {
 #agy-composer-pet[data-agy-pet-mood="night"] .agy-pet-zzz {
   opacity: 0.72;
 }
+
+/* P8: Virtual-friendly content-visibility: auto for older turns (saves offscreen GPU tiles & layout) */
+[data-testid="agent-response"][data-agy-old-turn="1"] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+/* N6: Focus Reading Rail & Quick Jump Outline */
+.agy-focus-rail {
+  position: absolute;
+  top: 44px;
+  right: 6px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+  border: 1px solid transparent;
+  max-width: 24px;
+  overflow: hidden;
+}
+.agy-focus-rail:hover {
+  max-width: 218px;
+  padding: 8px 9px;
+  background: rgba(8, 12, 22, 0.94);
+  border-color: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.30);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56);
+}
+.agy-focus-rail .agy-fr-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  justify-content: flex-end;
+  background: none;
+  border: none;
+  padding: 2px 3px;
+  cursor: pointer;
+  color: rgba(203, 213, 225, 0.85);
+  font: 500 10.5px/1.25 'SF Pro Text', -apple-system, sans-serif;
+  text-align: right;
+  white-space: nowrap;
+}
+.agy-focus-rail .agy-fr-item:hover {
+  color: #ffffff;
+}
+.agy-focus-rail .agy-fr-tick {
+  display: inline-block;
+  flex-shrink: 0;
+  height: 2px;
+  width: 12px;
+  border-radius: 999px;
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.48);
+  transition: width 0.16s ease, background-color 0.16s ease;
+}
+.agy-focus-rail .agy-fr-item[data-lvl="3"] .agy-fr-tick {
+  width: 7px;
+  opacity: 0.72;
+}
+.agy-focus-rail .agy-fr-item:hover .agy-fr-tick {
+  width: 15px;
+  background: var(--agy-primary, #38bdf8);
+}
+.agy-focus-rail .agy-fr-lbl {
+  opacity: 0;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.18s ease, max-width 0.18s ease;
+}
+.agy-focus-rail:hover .agy-fr-lbl {
+  opacity: 1;
+  max-width: 175px;
+}
+@media (max-width: 780px) {
+  .agy-focus-rail { display: none; }
+}

@@ -1045,6 +1045,34 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'crimson' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Battle Mode Red Team'); }
       },
       {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 05 Emerald Matrix (Cyber Ops)',
+        meta: cur.jarvisStyle === 'emerald' && cur.jarvisMode ? 'Active' : 'Matrix',
+        kw: 'jarvis skin emerald green matrix cyber ops pentest ctf',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'emerald' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Emerald Matrix'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 06 Aether Violet (Neural Prism)',
+        meta: cur.jarvisStyle === 'ultraviolet' && cur.jarvisMode ? 'Active' : 'Violet',
+        kw: 'jarvis skin ultraviolet purple violet aether prism',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'ultraviolet' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Aether Violet'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 07 Aurora Frost (Nordic Holo)',
+        meta: cur.jarvisStyle === 'aurora' && cur.jarvisMode ? 'Active' : 'Aurora',
+        kw: 'jarvis skin aurora teal indigo frost nordic',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'aurora' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Aurora Frost'); }
+      },
+      {
+        icon: '◆',
+        title: 'J.A.R.V.I.S. Skin: 08 Rose Gold Luxe (Noir Edition)',
+        meta: cur.jarvisStyle === 'obsidian_gold' && cur.jarvisMode ? 'Active' : 'Luxe',
+        kw: 'jarvis skin rose gold pink warm obsidian luxe',
+        run: () => { applyTheme({ jarvisMode: true, jarvisStyle: 'obsidian_gold' }, { crossfade: true }); showQuickToast('◈ J.A.R.V.I.S. Rose Gold Luxe'); }
+      },
+      {
         icon: '🎞',
         title: 'Mở thanh Filmstrip Scene Bar (Chọn nhanh hình nền / Video 4K)',
         meta: '⌃⌥W',

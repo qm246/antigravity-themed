@@ -787,6 +787,11 @@ window.__AGY_LAZY_REVEAL__ = function(ctx, instant = false) {
           if (!isVideoMode || !videoEl || !videoEl.getAttribute('data-src')) {
             layer.classList.add('agy-bg-hidden');
           }
+          if (typeof ctx.releaseOneShotModule === 'function') {
+            setTimeout(() => {
+              if (!window.__AGY_REVEAL_RAF__) ctx.releaseOneShotModule('reveal');
+            }, 800);
+          }
         }
       }
 

@@ -334,6 +334,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
         });
         backdrop.remove();
+        // P9: Reclaim 142KB Studio closure RAM 15s after closing (reloads from daemon RAM Gzip cache in <3ms)
+        if (window.__AGY_STUDIO_GC_T__) clearTimeout(window.__AGY_STUDIO_GC_T__);
+        window.__AGY_STUDIO_GC_T__ = setTimeout(() => {
+          window.__AGY_STUDIO_GC_T__ = 0;
+          if (!document.getElementById('agy-custom-theme-modal-backdrop') && typeof ctx.releaseOneShotModule === 'function') {
+            ctx.releaseOneShotModule('studio');
+          }
+        }, 15000);
       };
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) closeStudioModal();
@@ -526,7 +534,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       <div id="agy-theme-scroll-container" style="padding: 18px 26px 40px 26px; overflow-y: auto; flex: 1; color: #f4f4f5;">
 
-        <div class="agy-tab-pane" data-pane="media" style="display: ${activeTab === 'media' ? 'block' : 'none'};">
+        ${activeTab === 'media' ? `<div class="agy-tab-pane" data-pane="media" style="display: block;">
           <div class="agy-st-card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
               <div>
@@ -620,9 +628,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           </div>
 
           <div id="agy-presets-section"></div>
-        </div>
+        </div>` : ''}
 
-        <div class="agy-tab-pane" data-pane="style" style="display: ${activeTab === 'style' ? 'block' : 'none'};">
+        ${activeTab === 'style' ? `<div class="agy-tab-pane" data-pane="style" style="display: block;">
           <div id="agy-studio-live-preview" class="agy-st-card" style="position: relative; overflow: hidden; background: ${pvBgUrl ? `url('${sanitizeCssUrl(pvBgUrl)}') center/cover no-repeat` : `radial-gradient(ellipse 70% 90% at 50% 0%, ${mainTheme.glow || 'rgba(148,163,184,0.18)'} 0%, rgba(5,7,12,0.96) 72%)`}; border-color: ${mainTheme.borderColor}; padding: 14px 16px;">
             <div id="agy-pv-scrim" style="position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 30%, rgba(3,5,9,${pvVigA}) 100%), linear-gradient(180deg, rgba(${pvOvRgb},${pvDimA}) 0%, rgba(${pvOvRgb},${pvDimA}) 100%);"></div>
             <div style="position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
@@ -797,9 +805,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               ${classicInputEntries.map(([key, item]) => renderComposerCard(key, item)).join('')}
             </div>
           </div>
-        </div>
+        </div>` : ''}
 
-        <div class="agy-tab-pane" data-pane="ux" style="display: ${activeTab === 'ux' ? 'block' : 'none'};">
+        ${activeTab === 'ux' ? `<div class="agy-tab-pane" data-pane="ux" style="display: block;">
           <div class="agy-st-card">
             <div class="agy-st-sec-title">Đọc văn bản &amp; Hiển thị Code</div>
             <div class="agy-st-sec-sub">Tối ưu bố cục cột chat, font monospace và độ thoáng khi đọc tài liệu dài.</div>
@@ -882,18 +890,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <input id="agy-jarvis-bg-toggle" type="checkbox" ${st.jarvisBackdrop ? 'checked' : ''} />
                   Nền 3D WebGL2
                 </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer;" title="J.A.R.V.I.S. báo ngắn bằng giọng Anh khi bật Mode, xong tác vụ dài hoặc hết phiên Pomodoro">
+                  <input id="agy-jarvis-voice-toggle" type="checkbox" ${st.jarvisVoiceCues !== false ? 'checked' : ''} />
+                  Voice Cues
+                </label>
                 <select id="agy-jarvis-core-select" title="Chọn hình thái lõi 3D WebGL2" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
-                  <option value="sphere" ${st.jarvisCore !== 'reactor' ? 'selected' : ''}>Neural Sphere</option>
-                  <option value="reactor" ${st.jarvisCore === 'reactor' ? 'selected' : ''}>Arc Reactor MK-85</option>
+                  <option value="sphere" ${st.jarvisCore !== 'reactor' ? 'selected' : ''}>JW-4C Silk Neural</option>
+                  <option value="reactor" ${st.jarvisCore === 'reactor' ? 'selected' : ''}>JW-4A Malibu Silk</option>
                 </select>
               </div>
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
               ${[
-                ['mark7', 'MK-VII Amber', '#f59e0b', 'Jayse Hansen HUD'],
-                ['malibu', 'Malibu Cyan', '#22d3ee', 'Arwes Hologram'],
-                ['mark85', 'MK-85 Stealth', '#38bdf8', 'Tối giản ProMotion'],
-                ['crimson', 'Battle Red', '#f43f5e', 'Red Team SOC']
+                ['mark7', 'MK-VII Amber', '#f59e0b', 'Vàng hổ phách Stark'],
+                ['malibu', 'Malibu Cyan', '#22d3ee', 'Xanh băng Hologram'],
+                ['mark85', 'MK-85 Stealth', '#38bdf8', 'Bạch kim tối giản'],
+                ['crimson', 'Battle Red', '#f43f5e', 'Đỏ ruby Red Team'],
+                ['emerald', 'Emerald Matrix', '#10b981', 'Ngọc lục bảo Cyber'],
+                ['ultraviolet', 'Aether Violet', '#a855f7', 'Tím lăng kính sâu'],
+                ['aurora', 'Aurora Frost', '#2dd4bf', 'Cực quang Bắc Âu'],
+                ['obsidian_gold', 'Rose Gold Luxe', '#f4a261', 'Vàng hồng ấm dịu']
               ].map(([id, lbl, col, sub]) => {
                 const active = st.jarvisStyle === id;
                 return `
@@ -1058,9 +1074,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
             </div>
           </div>
-        </div>
+        </div>` : ''}
 
-        <div class="agy-tab-pane" data-pane="adv" style="display: ${activeTab === 'adv' ? 'block' : 'none'};">
+        ${activeTab === 'adv' ? `<div class="agy-tab-pane" data-pane="adv" style="display: block;">
           <div class="agy-st-card">
             <div class="agy-st-sec-title">Bảng phím tắt nhanh</div>
             <div class="agy-st-sec-sub">Tất cả phím tắt dùng tổ hợp macOS không xung đột với editor.</div>
@@ -1114,7 +1130,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
             </div>
           </div>
-        </div>
+        </div>` : ''}
 
       </div>
     `;
@@ -1239,13 +1255,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       tabBtn.addEventListener('click', () => {
         cancelHoverPreview(true);
         const target = tabBtn.dataset.tab || 'media';
+        if (window.__AGY_STUDIO_TAB__ === target) return;
         window.__AGY_STUDIO_TAB__ = target;
-        container.querySelectorAll('.agy-st-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
-        container.querySelectorAll('.agy-tab-pane').forEach((p) => {
-          p.style.display = p.dataset.pane === target ? 'block' : 'none';
-        });
-        const sc = container.querySelector('#agy-theme-scroll-container');
-        if (sc) sc.scrollTop = 0;
+        renderThemePanels(container);
       });
     });
 
@@ -1631,6 +1643,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const next = Boolean(e.target.checked);
         applyTheme({ jarvisBackdrop: next });
         if (showQuickToast) showQuickToast(next ? '◈ Đã bật nền động WebGL2 3D Core' : '◈ Đã chuyển sang phủ J.A.R.V.I.S. HUD trên Video 4K');
+      });
+    }
+
+    const jarvisVoiceToggle = container.querySelector('#agy-jarvis-voice-toggle');
+    if (jarvisVoiceToggle) {
+      jarvisVoiceToggle.addEventListener('change', (e) => {
+        const next = Boolean(e.target.checked);
+        applyTheme({ jarvisVoiceCues: next });
+        if (showQuickToast) showQuickToast(next ? '🎙 J.A.R.V.I.S. Voice Cues: BẬT' : '🔇 J.A.R.V.I.S. Voice Cues: TẮT');
       });
     }
 
@@ -2452,7 +2473,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
-    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisStyle', 'jarvisCore', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
     const applyImportedJson = (rawText) => {
       const parsed = JSON.parse(String(rawText || '').trim());
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -2943,37 +2964,38 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
-    renderPresetsSection();
+    if (activeTab === 'media') {
+      renderPresetsSection();
+      (async () => {
+        const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+        if (!base) return;
+        try {
+          const resp = await fetch(`${base}/user_media_list`, { headers: mediaAuthHeaders() });
+          if (!resp.ok) return;
+          const info = await resp.json();
+          if (info && info.ok) {
+            window.__AGY_USER_MEDIA__ = {
+              images: Array.isArray(info.images) ? info.images : [],
+              videos: Array.isArray(info.videos) ? info.videos : [],
+              audios: Array.isArray(info.audios) ? info.audios : []
+            };
+            if (document.body.contains(container) && window.__AGY_STUDIO_TAB__ === 'media') {
+              renderPresetsSection();
+            }
+          }
+        } catch (err) {}
+      })();
+    }
 
     if (window.__AGY_MODAL_AC__ && !container.dataset.agySseMediaBound) {
       container.dataset.agySseMediaBound = '1';
       window.addEventListener('agy:media-changed', () => {
-        if (document.body.contains(container)) {
+        if (document.body.contains(container) && window.__AGY_STUDIO_TAB__ === 'media') {
           renderPresetsSection();
           if (showQuickToast) showQuickToast('✦ Thư viện media vừa đồng bộ');
         }
       }, { signal: window.__AGY_MODAL_AC__.signal });
     }
-
-    (async () => {
-      const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
-      if (!base) return;
-      try {
-        const resp = await fetch(`${base}/user_media_list`, { headers: mediaAuthHeaders() });
-        if (!resp.ok) return;
-        const info = await resp.json();
-        if (info && info.ok) {
-          window.__AGY_USER_MEDIA__ = {
-            images: Array.isArray(info.images) ? info.images : [],
-            videos: Array.isArray(info.videos) ? info.videos : [],
-            audios: Array.isArray(info.audios) ? info.audios : []
-          };
-          if (document.body.contains(container)) {
-            renderPresetsSection();
-          }
-        }
-      } catch (err) {}
-    })();
 
     container.querySelectorAll('.agy-bubble-card').forEach(card => {
       card.addEventListener('click', () => {

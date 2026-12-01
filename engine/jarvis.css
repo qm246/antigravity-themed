@@ -52,6 +52,54 @@ html[data-agy-jarvis="1"][data-agy-jarvis-style="crimson"] {
   --agy-j-dot: rgba(246, 101, 124, 0.11);
 }
 
+html[data-agy-jarvis="1"][data-agy-jarvis-style="emerald"] {
+  --agy-j-accent: #10b981;
+  --agy-j-rgb: 16, 185, 129;
+  --agy-j-sec: #22d3ee;
+  --agy-j-sec-rgb: 34, 211, 238;
+  --agy-j-surface: linear-gradient(168deg, rgba(7, 20, 17, 0.78) 0%, rgba(5, 13, 12, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(9, 26, 22, 0.86) 0%, rgba(6, 16, 15, 0.90) 100%);
+  --agy-j-sb: rgba(5, 13, 11, 0.82);
+  --agy-j-rad: 16px;
+  --agy-j-dot: rgba(16, 185, 129, 0.11);
+}
+
+html[data-agy-jarvis="1"][data-agy-jarvis-style="ultraviolet"] {
+  --agy-j-accent: #a855f7;
+  --agy-j-rgb: 168, 85, 247;
+  --agy-j-sec: #38bdf8;
+  --agy-j-sec-rgb: 56, 189, 248;
+  --agy-j-surface: linear-gradient(168deg, rgba(17, 11, 28, 0.78) 0%, rgba(10, 7, 18, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(22, 14, 36, 0.86) 0%, rgba(12, 9, 22, 0.90) 100%);
+  --agy-j-sb: rgba(9, 6, 16, 0.82);
+  --agy-j-rad: 17px;
+  --agy-j-dot: rgba(168, 85, 247, 0.11);
+}
+
+html[data-agy-jarvis="1"][data-agy-jarvis-style="aurora"] {
+  --agy-j-accent: #2dd4bf;
+  --agy-j-rgb: 45, 212, 191;
+  --agy-j-sec: #818cf8;
+  --agy-j-sec-rgb: 129, 140, 248;
+  --agy-j-surface: linear-gradient(168deg, rgba(9, 19, 26, 0.76) 0%, rgba(6, 12, 20, 0.84) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(12, 24, 34, 0.85) 0%, rgba(8, 15, 24, 0.90) 100%);
+  --agy-j-sb: rgba(6, 12, 19, 0.80);
+  --agy-j-rad: 17px;
+  --agy-j-dot: rgba(45, 212, 191, 0.11);
+}
+
+html[data-agy-jarvis="1"][data-agy-jarvis-style="obsidian_gold"] {
+  --agy-j-accent: #f4a261;
+  --agy-j-rgb: 244, 162, 97;
+  --agy-j-sec: #f472b6;
+  --agy-j-sec-rgb: 244, 114, 182;
+  --agy-j-surface: linear-gradient(168deg, rgba(21, 13, 16, 0.78) 0%, rgba(12, 8, 11, 0.85) 100%);
+  --agy-j-surface-hi: linear-gradient(180deg, rgba(26, 16, 20, 0.86) 0%, rgba(15, 10, 14, 0.90) 100%);
+  --agy-j-sb: rgba(11, 7, 10, 0.82);
+  --agy-j-rad: 16px;
+  --agy-j-dot: rgba(244, 162, 97, 0.11);
+}
+
 /* Hide Antigravity's static gray Home watermark when 3D J.A.R.V.I.S. Antigravity hologram is live */
 html[data-agy-jarvis="1"][data-agy-jarvis-bg="1"] [data-testid="home-greeting"] .home-greeting-mark,
 html[data-agy-jarvis="1"][data-agy-jarvis-bg="1"] [data-testid="home-greeting"] > svg {
@@ -380,6 +428,84 @@ html[data-agy-jarvis="1"] .agy-j-resp-telem {
   font: 500 10px/1.2 'SF Mono', ui-monospace, Menlo, monospace;
   letter-spacing: 0.06em;
   user-select: none;
+}
+
+/* J7: Interactive Corner Arc Command Ring */
+html[data-agy-jarvis="1"] #agy-jarvis-hud-frame .agy-jf-tag {
+  pointer-events: auto !important;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+html[data-agy-jarvis="1"] #agy-jarvis-hud-frame .agy-jf-tag:hover {
+  color: #ffffff;
+  border-color: rgba(var(--agy-j-rgb), 0.55);
+  background: rgba(var(--agy-j-rgb), 0.16);
+}
+#agy-j-arc-ring {
+  position: fixed;
+  z-index: 99960;
+  width: 268px;
+  padding: 10px;
+  border-radius: 16px;
+  background: linear-gradient(168deg, rgba(11, 17, 29, 0.96), rgba(6, 9, 17, 0.98));
+  border: 1px solid rgba(var(--agy-j-rgb, 245, 176, 65), 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(var(--agy-j-rgb, 245, 176, 65), 0.14);
+  font-family: 'SF Pro Text', -apple-system, sans-serif;
+  animation: agyArcRingIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes agyArcRingIn {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+#agy-j-arc-ring .agy-jar-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 10px/1.2 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  color: var(--agy-j-accent, #f5b041);
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+#agy-j-arc-ring .agy-jar-hdr button {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 3px;
+}
+#agy-j-arc-ring .agy-jar-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#agy-j-arc-ring .agy-jar-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #e2e8f0;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+#agy-j-arc-ring .agy-jar-btn:hover {
+  background: rgba(var(--agy-j-rgb, 245, 176, 65), 0.14);
+  border-color: rgba(var(--agy-j-rgb, 245, 176, 65), 0.45);
+}
+#agy-j-arc-ring .agy-jar-btn b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+#agy-j-arc-ring .agy-jar-btn span {
+  font: 500 9.5px/1.2 'SF Mono', ui-monospace, monospace;
+  color: var(--agy-j-sec, #5cc8f5);
 }
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-outer,
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-inner {

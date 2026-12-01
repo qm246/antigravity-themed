@@ -51,6 +51,42 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       p2: [245 / 255, 158 / 255, 11 / 255],
       p3: [254 / 255, 205 / 255, 211 / 255],
     },
+    emerald: {
+      code: 'MATRIX',
+      tag: 'EMERALD MATRIX // CYBER OPS',
+      bg0: [4 / 255, 12 / 255, 11 / 255],
+      bg1: [8 / 255, 32 / 255, 26 / 255],
+      p1: [16 / 255, 185 / 255, 129 / 255],
+      p2: [34 / 255, 211 / 255, 238 / 255],
+      p3: [167 / 255, 243 / 255, 208 / 255],
+    },
+    ultraviolet: {
+      code: 'AETHER',
+      tag: 'AETHER VIOLET // NEURAL PRISM',
+      bg0: [10 / 255, 6 / 255, 18 / 255],
+      bg1: [26 / 255, 14 / 255, 44 / 255],
+      p1: [168 / 255, 85 / 255, 247 / 255],
+      p2: [56 / 255, 189 / 255, 248 / 255],
+      p3: [233 / 255, 213 / 255, 255 / 255],
+    },
+    aurora: {
+      code: 'AURORA',
+      tag: 'AURORA FROST // NORDIC HOLO',
+      bg0: [5 / 255, 11 / 255, 19 / 255],
+      bg1: [11 / 255, 26 / 255, 42 / 255],
+      p1: [45 / 255, 212 / 255, 191 / 255],
+      p2: [129 / 255, 140 / 255, 248 / 255],
+      p3: [204 / 255, 251 / 255, 241 / 255],
+    },
+    obsidian_gold: {
+      code: 'LUXE',
+      tag: 'ROSE GOLD LUXE // NOIR EDITION',
+      bg0: [12 / 255, 7 / 255, 10 / 255],
+      bg1: [32 / 255, 16 / 255, 22 / 255],
+      p1: [244 / 255, 162 / 255, 97 / 255],
+      p2: [244 / 255, 114 / 255, 182 / 255],
+      p3: [254 / 255, 215 / 255, 170 / 255],
+    },
   };
 
   if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
@@ -735,7 +771,21 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           running = false;
           if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
           lastTs = 0;
+          // RAM/VRAM Trim: release full-res GPU framebuffer tiles while keeping compiled WebGL2 shaders warm!
+          if (canvas && (canvas.width > 1 || canvas.height > 1)) {
+            canvas.width = 1;
+            canvas.height = 1;
+            lastResSig = '';
+          }
         } else {
+          if (canvas && W > 0 && H > 0) {
+            const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+            if (canvas.width !== pw || canvas.height !== ph) {
+              canvas.width = pw;
+              canvas.height = ph;
+              lastResSig = '';
+            }
+          }
           lastActiveTs = performance.now();
           if (m.animate) {
             running = true;
@@ -955,7 +1005,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_HIBERNATED__ = true;
-    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 45000);
+    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 30000);
   }
 
   function destroyWorkerCanvas() {
@@ -1187,12 +1237,89 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
     const skin = getSkin(st);
     const tagEl = frame.querySelector('.agy-jf-tag');
-    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'}`;
+    const fullTag = `${skin.tag} · ${st.jarvisCore === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'} ▾`;
     if (tagEl && tagEl.textContent !== fullTag) tagEl.textContent = fullTag;
+    if (tagEl && !tagEl.dataset.agyRingBound) {
+      tagEl.dataset.agyRingBound = '1';
+      tagEl.title = 'Bấm mở J.A.R.V.I.S. Corner Arc Command Ring';
+      tagEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleCornerArcRing(tagEl);
+      });
+    }
+  }
+
+  // J7: Interactive Corner Arc Command Ring (4 Stark tactical actions in 1 click)
+  const ARC_RING_ID = 'agy-j-arc-ring';
+  function closeCornerArcRing() {
+    if (window.__AGY_ARC_RING_AC__) {
+      try { window.__AGY_ARC_RING_AC__.abort(); } catch (e) {}
+      window.__AGY_ARC_RING_AC__ = null;
+    }
+    const el = document.getElementById(ARC_RING_ID);
+    if (el) el.remove();
+  }
+
+  function toggleCornerArcRing(anchorEl) {
+    if (document.getElementById(ARC_RING_ID)) {
+      closeCornerArcRing();
+      return;
+    }
+    const st = getState();
+    const ring = document.createElement('div');
+    ring.id = ARC_RING_ID;
+    const vcOn = st.jarvisVoiceCues !== false;
+    ring.innerHTML = `
+      <div class="agy-jar-hdr"><span>◈ STARK COMMAND RING</span><button type="button" data-jar="close">✕</button></div>
+      <div class="agy-jar-grid">
+        <button type="button" class="agy-jar-btn" data-jar="skin"><b>◆ Đổi màu nền (8)</b><span>${SKIN_META[st.jarvisStyle] ? SKIN_META[st.jarvisStyle].code : 'MK-VII'}</span></button>
+        <button type="button" class="agy-jar-btn" data-jar="core"><b>◎ Lõi WebGL2</b><span>${st.jarvisCore === 'reactor' ? 'JW-4A Silk' : 'JW-4C Neural'}</span></button>
+        <button type="button" class="agy-jar-btn" data-jar="voice"><b>🎙 Voice Cues</b><span>${vcOn ? 'BẬT' : 'TẮT'}</span></button>
+        <button type="button" class="agy-jar-btn" data-jar="intro"><b>▶ Voice Intro</b><span>IJ-2 Pro</span></button>
+      </div>
+    `;
+    ring.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = e.target && e.target.closest ? e.target.closest('[data-jar]') : null;
+      if (!btn) return;
+      const act = btn.dataset.jar;
+      closeCornerArcRing();
+      if (act === 'skin') {
+        cycleJarvisSkin();
+      } else if (act === 'core') {
+        toggleJarvisCore();
+      } else if (act === 'voice') {
+        const nextV = getState().jarvisVoiceCues === false;
+        applyTheme({ jarvisVoiceCues: nextV });
+        if (typeof showQuickToast === 'function') showQuickToast(nextV ? '🎙 J.A.R.V.I.S. Voice Cues: BẬT' : '🔇 J.A.R.V.I.S. Voice Cues: TẮT');
+      } else if (act === 'intro' && window.__AGY_INTERNAL__ && typeof window.__AGY_INTERNAL__.mountBootSequence === 'function') {
+        window.__AGY_INTERNAL__.mountBootSequence(true, 'jarvis');
+      }
+    });
+    if (anchorEl && anchorEl.getBoundingClientRect) {
+      const r = anchorEl.getBoundingClientRect();
+      ring.style.top = `${Math.min(window.innerHeight - 170, Math.max(46, Math.round(r.bottom + 8)))}px`;
+      ring.style.right = `${Math.max(16, Math.round(window.innerWidth - r.right))}px`;
+    } else {
+      ring.style.top = '54px';
+      ring.style.right = '22px';
+    }
+    document.body.appendChild(ring);
+    const rac = new AbortController();
+    window.__AGY_ARC_RING_AC__ = rac;
+    setTimeout(() => {
+      if (!window.__AGY_ARC_RING_AC__) return;
+      document.addEventListener('pointerdown', (ev) => {
+        if (!ring.contains(ev.target) && (!anchorEl || !anchorEl.contains(ev.target))) closeCornerArcRing();
+      }, { capture: true, signal: rac.signal });
+      window.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeCornerArcRing(); }
+      }, { capture: true, signal: rac.signal });
+    }, 0);
   }
 
   function cycleJarvisSkin() {
-    const order = ['mark7', 'malibu', 'mark85', 'crimson'];
+    const order = ['mark7', 'malibu', 'mark85', 'crimson', 'emerald', 'ultraviolet', 'aurora', 'obsidian_gold'];
     const cur = getState().jarvisStyle || 'mark7';
     const next = order[(order.indexOf(cur) + 1) % order.length];
     playFuiSfx('skin');
@@ -1220,7 +1347,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       core = document.createElement('button');
       core.type = 'button';
       core.id = CORE_ID;
-      core.title = 'J.A.R.V.I.S. HUD · Bấm đổi Skin · Chuột phải đổi Core (JW-4C Silk Neural ↔ JW-4A Malibu Silk)';
+      core.title = 'J.A.R.V.I.S. HUD · Bấm đổi màu (8 màu) · Chuột phải mở Stark Command Ring';
       core.innerHTML = `
         <svg viewBox="0 0 36 36" fill="none">
           <circle class="agy-arc-outer" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.6" stroke-dasharray="15 6 5 6" opacity="0.92"/>
@@ -1230,7 +1357,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         <span class="agy-j-core-lbl"></span>
       `;
       core.addEventListener('click', (e) => { e.stopPropagation(); cycleJarvisSkin(); });
-      core.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); toggleJarvisCore(); });
+      core.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); toggleCornerArcRing(core); });
       comp.appendChild(core);
     }
     const thinking = shell.dataset.agyThinking === '1';
@@ -1353,15 +1480,25 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (!shell) return;
     const staleDeck = document.getElementById('agy-jarvis-home-deck');
     if (staleDeck) staleDeck.remove();
+    // P7: Mount GPU backdrop immediately; stagger HUD DOM chrome to next frame for silky 120fps switch!
     mountBackdropCanvas(shell, st);
-    mountHudFrame(shell, st);
-    mountComposerCore(shell, st);
-    mountSidebarTelemetry(shell, st);
-    postWorkerState();
-    syncAudioPump();
+    if (window.__AGY_JARVIS_HUD_RAF__) cancelAnimationFrame(window.__AGY_JARVIS_HUD_RAF__);
+    window.__AGY_JARVIS_HUD_RAF__ = requestAnimationFrame(() => {
+      window.__AGY_JARVIS_HUD_RAF__ = 0;
+      const curSt = getState();
+      const curShell = findActiveShell();
+      if (!curSt.jarvisMode || !curShell) return;
+      mountHudFrame(curShell, curSt);
+      mountComposerCore(curShell, curSt);
+      mountSidebarTelemetry(curShell, curSt);
+      postWorkerState();
+      syncAudioPump();
+    });
   }
 
   function cleanup(hard = false) {
+    if (window.__AGY_JARVIS_HUD_RAF__) { cancelAnimationFrame(window.__AGY_JARVIS_HUD_RAF__); window.__AGY_JARVIS_HUD_RAF__ = 0; }
+    closeCornerArcRing();
     if (telemTimer) { clearInterval(telemTimer); telemTimer = 0; }
     if (doneFlashTimer) { clearTimeout(doneFlashTimer); doneFlashTimer = 0; }
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
@@ -1423,5 +1560,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   };
   window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
   window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;
+  window.__AGY_JARVIS_ARC_RING__ = () => toggleCornerArcRing(document.querySelector(`#${FRAME_ID} .agy-jf-tag`));
   syncJarvis();
 };

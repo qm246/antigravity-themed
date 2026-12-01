@@ -19,6 +19,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     malibu: { primary: '#22d3ee', sec: '#ffb300', code: 'MALIBU', title: 'MALIBU LAB · AETHER VISOR' },
     mark85: { primary: '#38bdf8', sec: '#cbd5e1', code: 'MARK LXXXV', title: 'MARK LXXXV · STEALTH CARBON' },
     crimson: { primary: '#f43f5e', sec: '#f59e0b', code: 'BATTLE', title: 'RED TEAM · TACTICAL VISOR' },
+    emerald: { primary: '#10b981', sec: '#22d3ee', code: 'MATRIX', title: 'EMERALD MATRIX · CYBER OPS' },
+    ultraviolet: { primary: '#a855f7', sec: '#38bdf8', code: 'AETHER', title: 'AETHER VIOLET · NEURAL PRISM' },
+    aurora: { primary: '#2dd4bf', sec: '#818cf8', code: 'AURORA', title: 'AURORA FROST · NORDIC HOLO' },
+    obsidian_gold: { primary: '#f4a261', sec: '#f472b6', code: 'LUXE', title: 'ROSE GOLD LUXE · NOIR EDITION' },
   };
 
   function pickJarvisVoiceSpec() {
@@ -1590,6 +1594,12 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         clearBootTimers();
         if (overlay.parentNode) overlay.remove();
         if (bootStyle.parentNode) bootStyle.remove();
+        // Reclaim one-shot startup boot closure RAM (reloads from daemon Gzip cache in <2ms on replay)
+        if (typeof ctx.releaseOneShotModule === 'function') {
+          setTimeout(() => {
+            if (!document.getElementById('agy-boot-overlay')) ctx.releaseOneShotModule('boot');
+          }, 1200);
+        }
       }, 540));
     }
 

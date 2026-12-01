@@ -1372,6 +1372,30 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       toc.appendChild(tog);
       toc.appendChild(menu);
       card.appendChild(toc);
+
+      // N6: Focus Reading Rail & Quick Jump Outline (subtle hoverable tick-rail at right edge of long responses)
+      if (!card.querySelector(':scope > .agy-focus-rail')) {
+        const rail = document.createElement('nav');
+        rail.className = 'agy-focus-rail';
+        rail.setAttribute('aria-label', 'Quick section jump outline');
+        rawHeads.slice(0, 12).forEach((h, hi) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'agy-fr-item';
+          item.dataset.lvl = h.tagName === 'H3' ? '3' : '2';
+          const lbl = (h.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 44);
+          item.innerHTML = `<i class="agy-fr-tick"></i><span class="agy-fr-lbl">${escapeHtml(lbl)}</span>`;
+          item.title = lbl;
+          item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            flashElement(h);
+          });
+          rail.appendChild(item);
+          void hi;
+        });
+        card.appendChild(rail);
+      }
     }
   }
 
@@ -2804,9 +2828,65 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
         window.__AGY_SFX_CTX__ = null;
         window.__AGY_SFX_BUS__ = null;
+        window.__AGY_VOICE_CUE_CACHE__ = null;
       }
-    }, 10000);
+    }, 8000);
     return bus;
+  }
+
+  // J6: J.A.R.V.I.S. Voice Event Cues (British Daniel + Helmet Comms DSP, opt-in toggle, 8s cooldown, auto RAM release)
+  const JARVIS_CUE_MAP = {
+    online: 'assets/jarvis-cue-online.m4a',
+    done: 'assets/jarvis-cue-done.m4a',
+    pomo: 'assets/jarvis-cue-pomo.m4a'
+  };
+  function playJarvisVoiceCue(cueKey) {
+    const st = getState();
+    if (!st.jarvisMode || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
+    if (window.__AGY_BOOT_ACTIVE__ || document.hidden) return false;
+    const asset = JARVIS_CUE_MAP[cueKey];
+    if (!asset) return false;
+    const now = Date.now();
+    if ((now - (window.__AGY_LAST_VOICE_CUE_TS__ || 0)) < 8000) return false;
+    window.__AGY_LAST_VOICE_CUE_TS__ = now;
+
+    const bus = getSharedSfxBus();
+    if (!bus) return false;
+    const ac = bus.ctx;
+    const playBuf = (audioBuf) => {
+      if (!audioBuf || ac.state === 'closed') return;
+      const run = () => {
+        if (ac.state !== 'running') return;
+        const src = ac.createBufferSource();
+        src.buffer = audioBuf;
+        const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 175;
+        const eq = ac.createBiquadFilter(); eq.type = 'peaking'; eq.frequency.value = 2450; eq.Q.value = 1.3; eq.gain.value = 3.0;
+        const vg = ac.createGain(); vg.gain.value = 1.25;
+        src.connect(hp).connect(eq).connect(vg).connect(bus.dry);
+        src.start();
+      };
+      if (ac.state === 'running') run();
+      else ac.resume().then(run).catch(() => {});
+    };
+
+    const cache = window.__AGY_VOICE_CUE_CACHE__ || (window.__AGY_VOICE_CUE_CACHE__ = {});
+    if (cache[cueKey]) {
+      playBuf(cache[cueKey]);
+      return true;
+    }
+    const url = resolveMediaUrl(asset);
+    if (!url) return false;
+    const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
+    fetch(url, { headers: hdrs })
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((arr) => (arr ? ac.decodeAudioData(arr) : null))
+      .then((decoded) => {
+        if (!decoded) return;
+        if (window.__AGY_VOICE_CUE_CACHE__) window.__AGY_VOICE_CUE_CACHE__[cueKey] = decoded;
+        playBuf(decoded);
+      })
+      .catch(() => {});
+    return true;
   }
 
   function playStageSfx(kind, opts = {}) {
@@ -3468,6 +3548,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (dur >= 1200 && (now - lastChime) >= 2500) {
         window.__AGY_LAST_CHIME_TS__ = now;
         if (st.bootSfx) playStageSfx('task_done');
+        if (st.jarvisMode && dur >= 3000) playJarvisVoiceCue('done');
         notifyPetTaskDone(dur);
       }
     } else if (aurora && aurora.classList.contains('agy-aurora-active')) {
@@ -3540,14 +3621,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         syncZoomableImages(shell);
         syncResponseTocs(shell, isRunningNow);
         syncSemanticCallouts(shell, isRunningNow);
-        // N1: Mark latest response for Reading Spotlight (zero :has() needed)
+        // N1: Mark latest response for Reading Spotlight + P8: mark older turns for content-visibility: auto RAM/paint savings
         const resCards = shell.querySelectorAll('[data-testid="agent-response"]');
+        const keepHotFrom = Math.max(0, resCards.length - 4);
         for (let ri = 0; ri < resCards.length; ri++) {
+          const card = resCards[ri];
           const isLast = ri === resCards.length - 1;
           if (isLast) {
-            if (resCards[ri].dataset.agyLatest !== '1') resCards[ri].dataset.agyLatest = '1';
-          } else if (resCards[ri].dataset.agyLatest) {
-            delete resCards[ri].dataset.agyLatest;
+            if (card.dataset.agyLatest !== '1') card.dataset.agyLatest = '1';
+          } else if (card.dataset.agyLatest) {
+            delete card.dataset.agyLatest;
+          }
+          if (!isRunningNow && ri < keepHotFrom) {
+            if (card.dataset.agyOldTurn !== '1') card.dataset.agyOldTurn = '1';
+          } else if (card.dataset.agyOldTurn) {
+            delete card.dataset.agyOldTurn;
           }
         }
         syncTurnBookmarks(shell);
@@ -3690,6 +3778,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
   window.__AGY_TOGGLE_FILMSTRIP__ = toggleFilmstripBar;
   window.__AGY_SFX__ = playStageSfx;
+  window.__AGY_JARVIS_VOICE_CUE__ = playJarvisVoiceCue;
   syncAll();
   if (window.__AGY_V10_AC__) {
     window.addEventListener('pointermove', (e) => {
