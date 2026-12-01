@@ -986,6 +986,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="normal" ${(st.jarvisEnergy !== 'calm' && st.jarvisEnergy !== 'overdrive') ? 'selected' : ''}>◈ Normal</option>
                   <option value="overdrive" ${st.jarvisEnergy === 'overdrive' ? 'selected' : ''}>⚡ Overdrive</option>
                 </select>
+                <select id="agy-jarvis-glow-select" title="Cường độ ánh sáng viền & khung J.A.R.V.I.S. (Dịu / Chuẩn / Rực)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="subtle" ${st.jarvisGlow === 'subtle' ? 'selected' : ''}>◐ Viền Dịu</option>
+                  <option value="normal" ${(st.jarvisGlow !== 'subtle' && st.jarvisGlow !== 'vivid') ? 'selected' : ''}>◈ Viền Chuẩn</option>
+                  <option value="vivid" ${st.jarvisGlow === 'vivid' ? 'selected' : ''}>✦ Viền Rực</option>
+                </select>
                 <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1;" title="Độ rực & ánh sáng 3D WebGL2 J.A.R.V.I.S. (70%–140%, 0-recalc)">
                   Rực
                   <input id="agy-jarvis-chroma-slider" type="range" min="70" max="140" step="2" value="${st.jarvisChroma || 108}" style="width: 66px;" />
@@ -1788,6 +1793,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         if (showQuickToast) {
           const m = { calm: '🌙 JW-4C Energy: Calm (Dịu nhẹ)', normal: '◈ JW-4C Energy: Normal', overdrive: '⚡ JW-4C Energy: Overdrive' };
           showQuickToast(m[em]);
+        }
+      });
+    }
+
+    const jarvisGlowSel = container.querySelector('#agy-jarvis-glow-select');
+    if (jarvisGlowSel) {
+      jarvisGlowSel.addEventListener('change', (e) => {
+        const gv = (e.target.value === 'subtle' || e.target.value === 'vivid') ? e.target.value : 'normal';
+        applyTheme(getState().jarvisMode ? { jarvisGlow: gv } : { jarvisMode: true, jarvisGlow: gv });
+        if (showQuickToast) {
+          const m = { subtle: '◐ Viền J.A.R.V.I.S.: Dịu nhẹ', normal: '◈ Viền J.A.R.V.I.S.: Chuẩn', vivid: '✦ Viền J.A.R.V.I.S.: Rực sáng' };
+          showQuickToast(m[gv]);
         }
       });
     }
@@ -2624,7 +2641,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
-    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'jarvisChroma', 'autoRamGuard', 'masterMute', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'jarvisChroma', 'jarvisGlow', 'autoRamGuard', 'masterMute', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
     const buildFullBackupPayload = () => {
       const payload = {
         _schema: 'agy-theme-profile-v2',

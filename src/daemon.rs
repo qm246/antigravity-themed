@@ -621,6 +621,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         file_stamp(&engine_dir.join("studio.css")),
         file_stamp(&engine_dir.join("jarvis.css")),
         file_stamp(&engine_dir.join("pet.css")),
+        file_stamp(&engine_dir.join("overlays.css")),
     ];
     let dist_watcher = crate::sys::DirWatcher::new(&paths.dist_dir);
     let src_watcher = if opts.watch_themes {
@@ -665,6 +666,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                 file_stamp(&engine_dir.join("studio.css")),
                 file_stamp(&engine_dir.join("jarvis.css")),
                 file_stamp(&engine_dir.join("pet.css")),
+                file_stamp(&engine_dir.join("overlays.css")),
             ];
             if cur_themes != last_themes_stamp
                 || cur_engine != last_engine_stamp

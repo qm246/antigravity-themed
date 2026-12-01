@@ -103,7 +103,7 @@
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
-  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset,sceneRotate:scene_rotate,jarvisStyle:jarvis_style,jarvisCore:jarvis_core,jarvisEnergy:jarvis_energy'.split(',').map((s) => {
+  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset,sceneRotate:scene_rotate,jarvisStyle:jarvis_style,jarvisCore:jarvis_core,jarvisEnergy:jarvis_energy,jarvisGlow:jarvis_glow'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
@@ -853,7 +853,8 @@
       sceneRotate: ['off', 'daynight', '15m', '30m', 'session'].includes(ls('scene_rotate') || init.sceneRotate) ? (ls('scene_rotate') || init.sceneRotate) : 'off',
       jarvisStyle: normalizeJarvisStyle(ls('jarvis_style') || init.jarvisStyle),
       jarvisCore: ['sphere', 'reactor'].includes(ls('jarvis_core') || init.jarvisCore) ? (ls('jarvis_core') || init.jarvisCore) : 'sphere',
-      jarvisEnergy: ['calm', 'normal', 'overdrive'].includes(ls('jarvis_energy') || init.jarvisEnergy) ? (ls('jarvis_energy') || init.jarvisEnergy) : 'normal'
+      jarvisEnergy: ['calm', 'normal', 'overdrive'].includes(ls('jarvis_energy') || init.jarvisEnergy) ? (ls('jarvis_energy') || init.jarvisEnergy) : 'normal',
+      jarvisGlow: ['subtle', 'normal', 'vivid'].includes(ls('jarvis_glow') || init.jarvisGlow) ? (ls('jarvis_glow') || init.jarvisGlow) : 'normal'
     };
     for (let i = 0; i < BOOL_SPECS.length; i++) {
       const [f, k, d] = BOOL_SPECS[i];
@@ -1843,7 +1844,7 @@
       const ovKeys = Object.keys(overrides);
       const fastJarvisOnly = Boolean(
         !jarvisChanged && st.jarvisMode && ovKeys.length > 0 &&
-        ovKeys.every((k) => k === 'jarvisStyle' || k === 'jarvisCore' || k === 'jarvisEnergy' || k === 'jarvisChroma') &&
+        ovKeys.every((k) => k === 'jarvisStyle' || k === 'jarvisCore' || k === 'jarvisEnergy' || k === 'jarvisChroma' || k === 'jarvisGlow') &&
         typeof window.__AGY_JARVIS_FAST_UPDATE__ === 'function'
       );
       if (fastJarvisOnly) {
@@ -1855,6 +1856,14 @@
             const nextStyle = normalizeJarvisStyle(st.jarvisStyle);
             if (document.documentElement.dataset.agyJarvisStyle !== nextStyle) {
               document.documentElement.dataset.agyJarvisStyle = nextStyle;
+            }
+            const nextGlow = (st.jarvisGlow === 'subtle' || st.jarvisGlow === 'vivid') ? st.jarvisGlow : '';
+            if (nextGlow) {
+              if (document.documentElement.dataset.agyJarvisGlow !== nextGlow) {
+                document.documentElement.dataset.agyJarvisGlow = nextGlow;
+              }
+            } else if (document.documentElement.dataset.agyJarvisGlow) {
+              delete document.documentElement.dataset.agyJarvisGlow;
             }
           }
         });
@@ -2055,6 +2064,7 @@
     setFlag('agyAav', effectiveAgentAvatar ? '1' : '');
     setFlag('agyJarvis', st.jarvisMode ? '1' : '');
     setFlag('agyJarvisStyle', st.jarvisMode ? normalizeJarvisStyle(st.jarvisStyle) : '');
+    setFlag('agyJarvisGlow', (st.jarvisMode && (st.jarvisGlow === 'subtle' || st.jarvisGlow === 'vivid')) ? st.jarvisGlow : '');
     syncIdleAttr(st);
 
     const rootStyle = rootEl && rootEl.style;
@@ -3131,7 +3141,39 @@
   window.__AGY_WIN_BLURRED__ = false;
   window.__AGY_SCROLL_AC__ = new AbortController();
   window.addEventListener('storage', invalidateStateCache, { signal: window.__AGY_SCROLL_AC__.signal });
+  const OVERLAYS_STYLE_ID = 'agy-overlays-styles';
+  const OVERLAY_NODE_IDS = ['agy-scratch-drawer', 'agy-radial-menu', 'agy-filmstrip-bar', 'agy-chat-finder', 'agy-wide-inspector', 'agy-sys-inspector'];
+  function ensureOverlaysStyles() {
+    const baseMedia = window.__AGY_MEDIA_BASE_URL__
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : '';
+    if (!baseMedia) return;
+    const baseLink = document.getElementById('antigravity-custom-theme-base-css');
+    const verMatch = baseLink ? String(baseLink.getAttribute('href') || '').match(/[?&]v=([^&]+)/) : null;
+    const qs = verMatch ? `?v=${verMatch[1]}` : '';
+    const wantHref = `${baseMedia}/engine/overlays.css${qs}`;
+    let el = document.getElementById(OVERLAYS_STYLE_ID);
+    if (el && el.tagName !== 'LINK') { el.remove(); el = null; }
+    if (!el) {
+      el = document.createElement('link');
+      el.id = OVERLAYS_STYLE_ID;
+      el.rel = 'stylesheet';
+      el.href = wantHref;
+      (document.head || document.documentElement).appendChild(el);
+    } else if (el.getAttribute('href') !== wantHref) {
+      el.href = wantHref;
+    }
+  }
+  function maybeDropOverlaysStyles() {
+    if (OVERLAY_NODE_IDS.some((id) => document.getElementById(id))) return;
+    const el = document.getElementById(OVERLAYS_STYLE_ID);
+    if (el) el.remove();
+  }
+  window.__AGY_ENSURE_OVERLAYS_CSS__ = ensureOverlaysStyles;
+  window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ = maybeDropOverlaysStyles;
+
   function runLazyTool(method) {
+    ensureOverlaysStyles();
     loadLazyModule('tools')
       .then((factory) => {
         if (typeof factory !== 'function') return;

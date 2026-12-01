@@ -84,6 +84,7 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     }
     const el = document.getElementById(SCRATCH_ID);
     if (el) el.remove();
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
   }
 
   function closeRadialMenu() {
@@ -93,6 +94,7 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     }
     const el = document.getElementById(RADIAL_ID);
     if (el) el.remove();
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
   }
 
   function toggleScratchDrawer() {
@@ -101,6 +103,7 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
       return;
     }
     closeRadialMenu();
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     const drawer = document.createElement('aside');
     drawer.id = SCRATCH_ID;
     drawer.innerHTML = `
@@ -189,6 +192,7 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
       return;
     }
     closeScratchDrawer();
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     const st = getState();
     const isJ = Boolean(st.jarvisMode);
     const ptr = window.__AGY_LAST_PTR__ || { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };

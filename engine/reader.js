@@ -42,6 +42,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const RETICLES_ID = 'agy-home-reticles';
   const INSPECTOR_ID = 'agy-sys-inspector';
   const HUD_ID = 'agy-micro-hud';
+  const STATS_POP_ID = 'agy-stats-pop';
   const LB_ID = 'agy-img-lightbox';
   const FINDER_ID = 'agy-chat-finder';
   const WIDE_ID = 'agy-wide-inspector';
@@ -104,7 +105,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, PET_STYLE_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
+  [STYLE_ID, 'agy-overlays-styles', LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, PET_ID, PET_STYLE_ID, SCRATCH_ID, RADIAL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID, STATS_POP_ID, 'agy-prompt-pill', 'agy-prompt-menu', 'agy-home-quick-pill', 'agy-normal-sb-telem', 'agy-pin-bar'].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -287,6 +288,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   // P12: Lazy proxy for Wide Inspector, Chat Finder (⌃⌥F), Markdown Export & Image Lightbox
   function withInspect(cb) {
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     if (window.__AGY_INSPECT_INST__) {
       try { cb(window.__AGY_INSPECT_INST__); } catch (e) {}
       return;
@@ -516,6 +518,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (old) old.remove();
     const pill = document.querySelector(`#${CLOCK_ID} .agy-clk-telem`);
     if (pill) delete pill.dataset.inspOpen;
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
   }
 
   function unbindHomeParallax() {
@@ -610,6 +613,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function openSystemInspector(mainBody, telemEl) {
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     withAmbient((mod) => mod.openSystemInspector(mainBody, telemEl));
   }
 
@@ -1026,6 +1030,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     const bar = document.getElementById(FILMSTRIP_ID);
     if (bar) bar.remove();
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
   }
 
   function toggleFilmstripBar() {
@@ -1042,6 +1047,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (typeof showQuickToast === 'function') showQuickToast('Chưa có ảnh/video nền trong thư viện');
       return false;
     }
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     if (!document.getElementById(STYLE_ID)) {
       const { accent } = getActiveAccent();
       ensureStyles(accent, Boolean(st.uiCraft));
@@ -1180,10 +1186,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_UNREAD_DONE__ = false;
     if (typeof window.__AGY_WIDE_CLOSE__ === 'function') { try { window.__AGY_WIDE_CLOSE__(); } catch (e) {} }
     if (typeof window.__AGY_LB_CLOSE__ === 'function') { try { window.__AGY_LB_CLOSE__(); } catch (e) {} }
-    [PROG_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+    [PROG_ID, AURORA_ID, SCROLL_PILL_ID, FILMSTRIP_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID, STATS_POP_ID].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
     document.querySelectorAll('.agy-mini-toc').forEach((n) => n.remove());
     document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs],[data-agy-toc-chk],[data-agy-toc-ready],[data-agy-callout],[data-agy-callout-chk]').forEach((el) => {
       delete el.dataset.agyChatScroller;
@@ -1623,9 +1630,26 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function cleanShellText(raw) {
     return raw
       .split('\n')
-      .map((line) => line.replace(/^\s*\$\s+/, ''))
+      .map((line) => line.replace(/^\s*(?:[\w.-]+@[\w.-]+:[^\s#$%]*)?\s*[$%]\s+/, ''))
       .join('\n')
       .trim();
+  }
+
+  function isDiffBlock(lang, text) {
+    if (lang === 'diff' || lang === 'patch') return true;
+    return /^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text);
+  }
+
+  function cleanDiffText(raw) {
+    const out = [];
+    for (const ln of String(raw || '').split('\n')) {
+      if (/^(?:diff --git |index [0-9a-f]+\.\.|---\s|\+\+\+\s|@@\s)/.test(ln)) continue;
+      if (/^-(?!--)/.test(ln)) continue;
+      if (/^\+(?!\+\+)/.test(ln)) out.push(ln.slice(1));
+      else if (ln.startsWith(' ')) out.push(ln.slice(1));
+      else out.push(ln);
+    }
+    return out.join('\n').trim();
   }
 
   function copyText(text) {
@@ -1668,6 +1692,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const isWideWorthy = lineCount >= 16 || pre.scrollWidth > pre.clientWidth + 24;
     const isSaveWorthy = !isRunning && lineCount >= 6;
     const shellMode = isShellBlock(lang, text);
+    const diffMode = isDiffBlock(lang, text);
     pre.classList.add('agy-code-contained');
 
     let bar = pre.querySelector(':scope > .agy-code-bar');
@@ -1718,6 +1743,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       cpBtn.title = 'Sao chép nhanh toàn bộ khối code';
       const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
       bar.insertBefore(cpBtn, wrapBtn || null);
+    }
+
+    if (diffMode && !bar.querySelector('.agy-code-diffcopy-btn')) {
+      const dfBtn = document.createElement('button');
+      dfBtn.type = 'button';
+      dfBtn.className = 'agy-code-pill agy-code-diffcopy-btn';
+      dfBtn.dataset.agyAct = 'code-diffcopy';
+      dfBtn.textContent = '+ Clean';
+      dfBtn.title = 'Copy mã sạch sau patch (bỏ dòng -, header @@ và dấu +)';
+      const wrapBtn = bar.querySelector('.agy-code-wrap-btn');
+      bar.insertBefore(dfBtn, wrapBtn || null);
+    } else if (!diffMode) {
+      const oldDf = bar.querySelector('.agy-code-diffcopy-btn');
+      if (oldDf) oldDf.remove();
     }
 
     if (isSaveWorthy && !bar.querySelector('.agy-code-save-btn')) {
@@ -1786,7 +1825,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
     // N17: Smart Diff, Terminal Log & CVE Highlighter (plain finalized blocks <= 400L; byte-identical textContent!)
     if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
-      const isDiff = lang === 'diff' || lang === 'patch' || (/^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text));
+      const isDiff = diffMode;
       const hasCve = /\bCVE-\d{4}-\d{4,7}\b/i.test(text);
       const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL|CRITICAL|\+|-|!)\]|(?:CRITICAL|ERROR|WARN(?:ING)?|FATAL|Traceback|Exception|VULNERABLE)\b)/m.test(text);
       if (isDiff || isLog || hasCve) {
@@ -2255,8 +2294,119 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     sub.textContent = `${ps.phase === 'focus' ? 'FOCUS' : 'BREAK'} · ${fmtMMSS(ps.remSec)}${ps.paused ? ' (PAUSED)' : ''}`;
   }
 
-  // ==================== V16: DISCREET EDGE MICRO-HUD ====================
+  // ==================== V16 & N19: DISCREET EDGE MICRO-HUD & READING STATS ====================
+  function clearStatsTimers() {
+    if (window.__AGY_STATS_HIDE_T__) {
+      clearTimeout(window.__AGY_STATS_HIDE_T__);
+      window.__AGY_STATS_HIDE_T__ = 0;
+    }
+  }
+
+  function hideStatsPopover(force = false) {
+    clearStatsTimers();
+    const pop = document.getElementById(STATS_POP_ID);
+    if (!pop) return;
+    if (!force && pop.dataset.agyStatsPinned === '1') return;
+    if (window.__AGY_STATS_AC__) {
+      try { window.__AGY_STATS_AC__.abort(); } catch (e) {}
+      window.__AGY_STATS_AC__ = null;
+    }
+    pop.remove();
+    const btn = document.querySelector(`#${HUD_ID} [data-hud="stats"]`);
+    if (btn) btn.classList.remove('agy-hud-on');
+  }
+
+  function computeConvStats(shell) {
+    const users = shell ? shell.querySelectorAll('[data-testid="user-message"]') : [];
+    const ais = shell ? shell.querySelectorAll('[data-testid="agent-response"]') : [];
+    let words = 0;
+    const countWords = (nodes) => {
+      for (let i = 0; i < nodes.length; i++) {
+        const t = (nodes[i].textContent || '').trim();
+        if (t) words += t.split(/\s+/).length;
+      }
+    };
+    countWords(users);
+    countWords(ais);
+    const pres = shell ? shell.querySelectorAll('[data-testid="agent-response"] pre') : [];
+    const langCounts = Object.create(null);
+    for (let i = 0; i < pres.length; i++) {
+      const lang = detectCodeLang(pres[i]);
+      const tag = LANG_SHORT[lang] || (lang ? lang.toUpperCase().slice(0, 6) : 'CODE');
+      langCounts[tag] = (langCounts[tag] || 0) + 1;
+    }
+    const topLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const pinnedCount = shell ? shell.querySelectorAll('[data-testid="agent-response"][data-agy-pinned="1"]').length : 0;
+    const readMin = words > 0 ? Math.max(1, Math.round(words / 220)) : 0;
+    return {
+      userCount: users.length,
+      aiCount: ais.length,
+      words,
+      readMin,
+      codeBlocks: pres.length,
+      pinnedCount,
+      topLangs,
+    };
+  }
+
+  function showStatsPopover(mainBody, pinned = false) {
+    clearStatsTimers();
+    if (!mainBody) return;
+    const shell = findActiveShell();
+    if (!shell) return;
+    const stats = computeConvStats(shell);
+    const isJ = Boolean(getState().jarvisMode);
+    let pop = document.getElementById(STATS_POP_ID);
+    if (!pop || pop.parentElement !== mainBody) {
+      if (pop) pop.remove();
+      pop = document.createElement('div');
+      pop.id = STATS_POP_ID;
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Thống kê hội thoại');
+      pop.addEventListener('mouseenter', clearStatsTimers);
+      pop.addEventListener('mouseleave', () => {
+        if (pop.dataset.agyStatsPinned !== '1') {
+          clearStatsTimers();
+          window.__AGY_STATS_HIDE_T__ = setTimeout(() => hideStatsPopover(false), 140);
+        }
+      });
+      mainBody.appendChild(pop);
+    }
+    if (pinned) pop.dataset.agyStatsPinned = '1';
+    const langsHtml = stats.topLangs.length
+      ? `<div class="agy-sp-langs">${stats.topLangs.map(([k, n]) => `<span><b>${escapeHtml(k)}</b> ×${n}</span>`).join('')}</div>`
+      : '';
+    pop.innerHTML = `
+      <div class="agy-sp-hdr">
+        <span>${isJ ? 'SESSION TELEMETRY' : 'THỐNG KÊ HỘI THOẠI'}</span>
+        <b>${stats.readMin ? `~${stats.readMin} phút đọc` : 'Trống'}</b>
+      </div>
+      <div class="agy-sp-grid">
+        <div><span>Lượt</span><strong>${stats.userCount} / ${stats.aiCount}</strong></div>
+        <div><span>Từ</span><strong>${stats.words.toLocaleString('en-US')}</strong></div>
+        <div><span>Code</span><strong>${stats.codeBlocks}${stats.pinnedCount ? ` · ★${stats.pinnedCount}` : ''}</strong></div>
+      </div>
+      ${langsHtml}
+    `;
+    const btn = document.querySelector(`#${HUD_ID} [data-hud="stats"]`);
+    if (btn) btn.classList.toggle('agy-hud-on', pop.dataset.agyStatsPinned === '1');
+    if (window.__AGY_STATS_AC__) {
+      try { window.__AGY_STATS_AC__.abort(); } catch (e) {}
+    }
+    const ac = new AbortController();
+    window.__AGY_STATS_AC__ = ac;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideStatsPopover(true);
+    }, { capture: true, signal: ac.signal });
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target;
+      if (t && ((t.closest && t.closest(`#${STATS_POP_ID}`)) || (t.closest && t.closest(`#${HUD_ID} [data-hud="stats"]`)))) return;
+      hideStatsPopover(true);
+    }, { capture: true, signal: ac.signal });
+  }
+
   function removeMicroHud() {
+    hideStatsPopover(true);
     const el = document.getElementById(HUD_ID);
     if (el) el.remove();
     window.__AGY_HUD_SIG__ = '';
@@ -2353,10 +2503,25 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="zen" aria-label="Toggle Zen Reader">◎</button>
         <button type="button" data-hud="jarvis" aria-label="Toggle J.A.R.V.I.S. HUD Mode">◈</button>
+        <button type="button" data-hud="stats" title="Thống kê đọc & code của hội thoại (Di chuột / Bấm)" aria-label="Conversation Reading Stats">∑</button>
         <button type="button" data-hud="keys" title="Bảng tra cứu phím tắt nhanh (⌃⌥/)" aria-label="Keyboard Shortcuts">⌨</button>
         <button type="button" data-hud="dock" title="Mở nhanh Custom Theme Studio (Dock phải)" aria-label="Open Docked Studio">◨</button>
         <i class="agy-hud-bar"></i>
       `;
+      const statsBtn = hud.querySelector('[data-hud="stats"]');
+      if (statsBtn) {
+        statsBtn.addEventListener('mouseenter', () => {
+          const cur = document.getElementById(STATS_POP_ID);
+          if (!cur || cur.dataset.agyStatsPinned !== '1') showStatsPopover(mainBody, false);
+        });
+        statsBtn.addEventListener('mouseleave', () => {
+          const cur = document.getElementById(STATS_POP_ID);
+          if (cur && cur.dataset.agyStatsPinned !== '1') {
+            clearStatsTimers();
+            window.__AGY_STATS_HIDE_T__ = setTimeout(() => hideStatsPopover(false), 140);
+          }
+        });
+      }
       hud.addEventListener('click', (e) => {
         const btn = e.target && e.target.closest ? e.target.closest('button[data-hud]') : null;
         if (!btn) return;
@@ -2386,6 +2551,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           applyTheme({ jarvisMode: next }, { crossfade: true });
           if (typeof showQuickToast === 'function') showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
           updateMicroHud();
+        } else if (act === 'stats') {
+          const cur = document.getElementById(STATS_POP_ID);
+          if (cur && cur.dataset.agyStatsPinned === '1') hideStatsPopover(true);
+          else showStatsPopover(mainBody, true);
         } else if (act === 'keys' && typeof window.__AGY_OPEN_SHORTCUTS__ === 'function') {
           window.__AGY_OPEN_SHORTCUTS__();
         } else if (act === 'dock' && typeof openCustomThemeModal === 'function') {
@@ -2749,6 +2918,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           btn.textContent = `${curLines}L · Copied ✓`;
           btn.classList.add('active', 'agy-code-copied');
           setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('active', 'agy-code-copied'); }, 1350);
+        });
+      } else if (act === 'code-diffcopy') {
+        const cleaned = cleanDiffText(codeEl.textContent || '');
+        const lnCnt = Math.max(1, cleaned ? cleaned.split('\n').length : 0);
+        copyText(cleaned).then(() => {
+          btn.textContent = `${lnCnt}L · Patched ✓`;
+          btn.classList.add('active', 'agy-code-copied');
+          setTimeout(() => { btn.textContent = '+ Clean'; btn.classList.remove('active', 'agy-code-copied'); }, 1350);
         });
       } else if (act === 'code-save') {
         const ext = CODE_EXT_MAP[lang] || 'txt';
