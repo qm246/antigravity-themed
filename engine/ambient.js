@@ -495,9 +495,10 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
             <div style="font-size:9px;color:#64748b;letter-spacing:0.1em;margin-bottom:4px;">TOP PROCESSES (PHYSICAL RAM)</div>
             ${procRows}
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:2px;">
-            <button type="button" class="agy-insp-btn" data-insp="trim">🧹 Giải phóng RAM (V8 + Daemon)</button>
-            <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻ Refresh</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:2px;flex-wrap:wrap;">
+            <button type="button" class="agy-insp-btn" data-insp="trim">🧹 Purge V8 + Daemon</button>
+            <button type="button" class="agy-insp-btn" data-insp="syspurge" title="Xả Inactive File Cache toàn máy macOS (hiện hộp thoại Touch ID / mật khẩu macOS)" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.42);color:#fde68a;">⚡ System Purge (Mac)</button>
+            <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻</button>
           </div>
         </div>
       `;
@@ -527,12 +528,13 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
         closeSystemInspector();
       } else if (act === 'refresh') {
         loadProcs();
-      } else if (act === 'trim') {
+      } else if (act === 'trim' || act === 'syspurge') {
+        const isSys = act === 'syspurge';
         btn.disabled = true;
-        btn.textContent = 'Đang giải phóng...';
+        btn.textContent = isSys ? 'Chờ Touch ID...' : 'Đang dọn...';
         const runPurge = typeof window.__AGY_PURGE_RAM__ === 'function'
-          ? window.__AGY_PURGE_RAM__()
-          : (base ? fetch(`${base}/trim_ram?deep=1`, { method: 'POST', headers: authHeaders }).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null));
+          ? window.__AGY_PURGE_RAM__({ sys: isSys })
+          : (base ? fetch(`${base}/trim_ram?deep=1${isSys ? '&sys=1' : ''}`, { method: 'POST', headers: authHeaders }).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null));
         runPurge
           .then(() => {
             if (!box.isConnected) return;
@@ -541,7 +543,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
           .catch(() => {
             if (btn.isConnected) {
               btn.disabled = false;
-              btn.textContent = '🧹 Giải phóng RAM (V8 + Daemon)';
+              btn.textContent = isSys ? '⚡ System Purge (Mac)' : '🧹 Purge V8 + Daemon';
             }
           });
       }

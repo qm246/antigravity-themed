@@ -419,6 +419,88 @@ html[data-agy-jarvis="1"] .agy-shell .bg-sidebar [data-testid="conversation-row-
 html[data-agy-ram-warn="1"] #agy-jarvis-sb-telem .agy-jst-g-p1 .agy-jst-arc {
   stroke: #f59e0b !important;
 }
+
+/* J18: Master Mute micro-toggle inside Composer Core pill */
+#agy-jarvis-composer-core .agy-j-mute {
+  margin-left: 3px;
+  padding: 0 3px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 10.5px;
+  line-height: 1;
+  opacity: 0.78;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+#agy-jarvis-composer-core .agy-j-mute:hover {
+  opacity: 1;
+  transform: scale(1.12);
+}
+#agy-jarvis-composer-core .agy-j-mute.is-muted {
+  opacity: 1;
+  color: #fb7185;
+}
+
+/* J17: J.A.R.V.I.S. Home Quick Palette Strip (6 Tri-Color dots + Energy toggle, 0 live blur) */
+#agy-jarvis-home-strip {
+  contain: layout style;
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 11, 22, 0.82);
+  border: 1px solid rgba(var(--agy-j-rgb), 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.54);
+  opacity: 0.64;
+  transition: opacity 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+#agy-jarvis-home-strip:hover {
+  opacity: 1;
+  border-color: rgba(var(--agy-j-rgb), 0.66);
+  transform: translateX(-50%) translateY(-1px);
+}
+#agy-jarvis-home-strip .agy-jhs-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+#agy-jarvis-home-strip .agy-jhs-dot:hover {
+  transform: scale(1.18);
+  border-color: #ffffff;
+}
+#agy-jarvis-home-strip .agy-jhs-dot.is-active {
+  transform: scale(1.22);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(var(--agy-j-rgb), 0.45), 0 0 12px rgba(var(--agy-j-rgb), 0.65);
+}
+#agy-jarvis-home-strip .agy-jhs-sep {
+  width: 1px;
+  height: 13px;
+  background: rgba(255, 255, 255, 0.16);
+}
+#agy-jarvis-home-strip .agy-jhs-en {
+  border: none;
+  background: rgba(var(--agy-j-rgb), 0.14);
+  color: var(--agy-j-accent);
+  font: 600 9.5px/1.1 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  padding: 3.5px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+#agy-jarvis-home-strip .agy-jhs-en:hover {
+  background: rgba(var(--agy-j-rgb), 0.28);
+  color: #ffffff;
+}
 #agy-jarvis-sb-telem .agy-jst-val {
   position: absolute;
   top: 15px;

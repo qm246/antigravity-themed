@@ -3662,9 +3662,15 @@ fn handle_connection(
             };
             let _ = read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY);
             let deep = parse_query_param(query, "deep").as_deref() == Some("1");
+            let sys_purge = parse_query_param(query, "sys").as_deref() == Some("1");
             let before_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
+            let sys_before_mb = if sys_purge {
+                crate::sys::system_telemetry().mem_used_mb
+            } else {
+                0
+            };
             prune_glass_cache(&paths.themes_dir.join(".glass_cache"), 12);
             prune_glass_cache(&paths.themes_dir.join(".sketch_cache"), 16);
             if let Ok(mut guard) = md5_cache.lock() {
@@ -3683,6 +3689,30 @@ fn handle_connection(
             } else {
                 None
             };
+            // Optional opt-in macOS System Purge: invokes Apple's native Touch ID / Admin prompt for /usr/sbin/purge
+            let mut sys_purge_ok = false;
+            let mut sys_purge_cancelled = false;
+            if sys_purge {
+                #[cfg(target_os = "macos")]
+                {
+                    if let Ok(out) = std::process::Command::new("/usr/bin/osascript")
+                        .args([
+                            "-e",
+                            "do shell script \"/usr/sbin/purge\" with administrator privileges",
+                        ])
+                        .output()
+                    {
+                        if out.status.success() {
+                            sys_purge_ok = true;
+                        } else {
+                            let err_txt = String::from_utf8_lossy(&out.stderr);
+                            if err_txt.contains("-128") || err_txt.to_lowercase().contains("cancel") {
+                                sys_purge_cancelled = true;
+                            }
+                        }
+                    }
+                }
+            }
             let after_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
@@ -3699,6 +3729,14 @@ fn handle_connection(
                     obj.insert("heapBeforeMb".into(), cr["heapBeforeMb"].clone());
                     obj.insert("heapAfterMb".into(), cr["heapAfterMb"].clone());
                     obj.insert("heapFreedMb".into(), cr["heapFreedMb"].clone());
+                    if sys_purge {
+                        obj.insert("sysPurgeRequested".into(), Value::Bool(true));
+                        obj.insert("sysPurgeOk".into(), Value::Bool(sys_purge_ok));
+                        obj.insert("sysPurgeCancelled".into(), Value::Bool(sys_purge_cancelled));
+                        obj.insert("sysBeforeMb".into(), json!(sys_before_mb));
+                        obj.insert("sysAfterMb".into(), json!(t.mem_used_mb));
+                        obj.insert("sysFreedMb".into(), json!(sys_before_mb.saturating_sub(t.mem_used_mb)));
+                    }
                     obj.insert(
                         "telemetry".into(),
                         json!({
@@ -3898,7 +3936,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {

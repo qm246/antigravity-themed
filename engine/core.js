@@ -20,9 +20,10 @@
     window.__AGY_JARVIS_FAST_UPDATE__ = null;
     window.__AGY_STUDIO_INST__ = null;
     window.__AGY_INSPECT_INST__ = null;
+    window.__AGY_PET_INST__ = null;
     window.__AGY_TOOLS_INST__ = null;
     window.__AGY_AMBIENT_INST__ = null;
-    ['READER', 'JARVIS', 'STUDIO', 'PALETTE', 'BOOT', 'REVEAL', 'TOOLS', 'AMBIENT', 'INSPECT'].forEach((k) => {
+    ['READER', 'JARVIS', 'STUDIO', 'PALETTE', 'BOOT', 'REVEAL', 'TOOLS', 'AMBIENT', 'INSPECT', 'PET'].forEach((k) => {
       try { delete window[`__AGY_LAZY_${k}__`]; } catch (e) {}
     });
     ['agy-reader-styles', 'agy-jarvis-styles', 'agy-studio-styles'].forEach((id) => {
@@ -94,7 +95,7 @@
   }
 
   const SK = (k) => `agy_${k}_v3`;
-  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,composerPet:composer_pet:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1,jarvisVoiceCues:jarvis_voice_cues:1,autoRamGuard:auto_ram_guard:1'.split(',').map((s) => {
+  const BOOL_SPECS = 'wpEnabled:wp_enabled:1,bootIntro:boot_intro:1,sketchReveal:sketch_reveal:1,tawaGreeting:tawa_greeting:1,videoPaused:video_paused:0,focusMode:focus_mode:0,batterySaver:battery_saver:1,zebraTables:zebra_tables:1,autoMediaProfile:auto_media_profile:1,bootSfx:boot_sfx:1,pauseOnBlur:pause_on_blur:1,thinkingGlow:thinking_glow:1,nightDim:night_dim:0,stealthTrigger:stealth_trigger:1,autoOptUpload:auto_opt_upload:1,zenMode:zen_mode:0,smoothLoop:smooth_loop:0,codeTools:code_tools:1,convMap:conv_map:1,hidePromo:hide_promo:1,autoCalm:auto_calm:1,uiCraft:ui_craft:1,ambientClock:ambient_clock:1,microHud:micro_hud:1,homeParallax:home_parallax:1,composerPet:composer_pet:1,jarvisMode:jarvis_mode:0,jarvisBackdrop:jarvis_backdrop:1,jarvisVoiceCues:jarvis_voice_cues:1,autoRamGuard:auto_ram_guard:1,masterMute:master_mute:0'.split(',').map((s) => {
     const [f, k, d] = s.split(':');
     return [f, k, d === '1'];
   });
@@ -2663,7 +2664,8 @@
       let res = null;
       if (base) {
         try {
-          const r = await fetch(`${base}/trim_ram?deep=1`, { method: 'POST', headers: hdrs });
+          const qs = opts.sys ? 'deep=1&sys=1' : 'deep=1';
+          const r = await fetch(`${base}/trim_ram?${qs}`, { method: 'POST', headers: hdrs });
           if (r.ok) res = await r.json();
         } catch (e) {}
       }
@@ -2680,9 +2682,21 @@
           const ha = Number(res.heapAfterMb || 0);
           const dMb = (Number(res.afterKb || 0) / 1024).toFixed(2);
           const heapPart = ha > 0
-            ? (hf >= 0.05 ? `-${hf.toFixed(1)} MB V8 Heap (còn ${ha.toFixed(1)} MB)` : `V8 Heap tối ưu (${ha.toFixed(1)} MB)`)
-            : 'Cache cục bộ sạch';
-          showQuickToast(`🧹 RAM Purge: ${heapPart} · Daemon ${dMb} MB`);
+            ? (hf >= 0.05 ? `-${hf.toFixed(1)} MB V8 Heap` : `V8 ${ha.toFixed(1)} MB`)
+            : 'Cache sạch';
+          if (opts.sys) {
+            if (res.sysPurgeOk) {
+              const sFreedGb = (Number(res.sysFreedMb || 0) / 1024).toFixed(2);
+              const sAfterGb = (Number(res.sysAfterMb || 0) / 1024).toFixed(1);
+              showQuickToast(`⚡ System RAM Purge: -${sFreedGb} GB máy (còn ${sAfterGb} GB) · ${heapPart}`);
+            } else if (res.sysPurgeCancelled) {
+              showQuickToast(`🧹 Đã dọn Antigravity (${heapPart}) · Đã hủy xả RAM toàn máy`);
+            } else {
+              showQuickToast(`🧹 Đã dọn ${heapPart} · Daemon ${dMb} MB`);
+            }
+          } else {
+            showQuickToast(`🧹 RAM Purge: ${heapPart} · Daemon ${dMb} MB (Chuột phải = System Purge)`);
+          }
         } else {
           showQuickToast(`🧹 Đã dọn ${freedLocal} module/cache cục bộ trong renderer`);
         }
@@ -2695,6 +2709,17 @@
     return p;
   }
   window.__AGY_PURGE_RAM__ = purgeAllRam;
+
+  // J18: 1-Click Audio Master Mute (silences AMB-5, SFX & Voice Cues without losing saved settings)
+  function toggleMasterMute() {
+    const next = !Boolean(getState().masterMute);
+    applyTheme({ masterMute: next });
+    if (typeof showQuickToast === 'function') {
+      showQuickToast(next ? '🔇 Master Mute: TẮT toàn bộ âm thanh (AMB-5 / SFX / Voice)' : '🔊 Đã bật lại toàn bộ âm thanh');
+    }
+    return next;
+  }
+  window.__AGY_TOGGLE_MUTE__ = toggleMasterMute;
 
   function syncJarvisMode(stOverride) {
     const st = stOverride || getState();

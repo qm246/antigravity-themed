@@ -267,7 +267,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     if (!node) return '';
     if (node.nodeType === 3) return node.textContent || '';
     if (node.nodeType !== 1) return '';
-    if (node.matches('.agy-code-bar, .agy-tbl-bar, .agy-mini-toc, .agy-focus-rail, .agy-j-resp-telem, .agy-turn-star, .agy-code-expand-pill, .sr-only, button, svg, style, script')) return '';
+    if (node.matches('.agy-code-bar, .agy-tbl-bar, .agy-mini-toc, .agy-focus-rail, .agy-j-resp-telem, .agy-j-resp-hdr, .agy-turn-star, .agy-code-expand-pill, .sr-only, button, svg, style, script')) return '';
     const tag = node.tagName.toLowerCase();
     if (tag === 'pre') {
       const lang = detectCodeLang(node);

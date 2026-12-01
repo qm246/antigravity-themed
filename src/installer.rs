@@ -298,13 +298,13 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
         }
     }
     let mut missing_mods = Vec::new();
-    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js"] {
+    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js"] {
         if !paths.dist_dir.join(m).is_file() {
             missing_mods.push(m);
         }
     }
     if missing_mods.is_empty() {
-        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js, inspect.js present");
+        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js, inspect.js, pet.js present");
     } else {
         healthy = false;
         println!("[WARN] Missing lazy module(s): {}", missing_mods.join(", "));

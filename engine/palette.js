@@ -1072,10 +1072,24 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       },
       {
         icon: '🧹',
-        title: 'Giải phóng RAM ngay (V8 Major GC + VRAM + Daemon Cache)',
+        title: 'Giải phóng RAM Antigravity (V8 Major GC + VRAM + Daemon)',
         meta: 'RAM Purge',
         kw: 'ram purge gc memory trim giai phong bo nho toi uu cache v8',
         run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__(); }
+      },
+      {
+        icon: '⚡',
+        title: 'System RAM Purge toàn máy macOS (Xả Inactive File Cache · Touch ID)',
+        meta: 'macOS Purge',
+        kw: 'system ram purge macos inactive cache giai phong ram may touch id',
+        run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__({ sys: true }); }
+      },
+      {
+        icon: cur.masterMute ? '🔊' : '🔇',
+        title: cur.masterMute ? 'Bật lại toàn bộ âm thanh (Tắt Master Mute)' : 'Tắt toàn bộ âm thanh ngay (Master Mute · AMB-5 / SFX / Voice)',
+        meta: cur.masterMute ? 'Muted' : 'Sound ON',
+        kw: 'mute tat am thanh im lang sound sfx voice amb5',
+        run: () => { if (typeof window.__AGY_TOGGLE_MUTE__ === 'function') window.__AGY_TOGGLE_MUTE__(); }
       },
       {
         icon: '💎',

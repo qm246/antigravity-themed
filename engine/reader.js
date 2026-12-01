@@ -19,6 +19,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     canonicalMediaKey,
     extractProfileSnapshot,
     loadLazyModule,
+    releaseOneShotModule,
   } = ctx;
 
   const STYLE_ID = 'agy-reader-styles';
@@ -82,6 +83,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     window.__AGY_AMBIENT_AUDIO__ = null;
   }
   window.__AGY_READER_CALM_BOUND__ = false;
+  window.__AGY_PET_INST__ = null;
   window.__AGY_CRAFT_SCROLLER__ = null;
   window.__AGY_SIDEBAR_SCROLLER__ = null;
   window.__AGY_MAIN_BODY__ = null;
@@ -1776,15 +1778,34 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncExpandPill();
     }
 
-    // Smart Diff & Terminal Log Enhancer (plain finalized blocks <= 400L; byte-identical textContent!)
+    // N17: Smart Diff, Terminal Log & CVE Highlighter (plain finalized blocks <= 400L; byte-identical textContent!)
     if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
       const isDiff = lang === 'diff' || lang === 'patch' || (/^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text));
-      const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL)\]|(?:ERROR|WARN(?:ING)?|FATAL|Traceback|Exception)\b)/m.test(text);
-      if (isDiff || isLog) {
+      const hasCve = /\bCVE-\d{4}-\d{4,7}\b/i.test(text);
+      const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL|CRITICAL|\+|-|!)\]|(?:CRITICAL|ERROR|WARN(?:ING)?|FATAL|Traceback|Exception|VULNERABLE)\b)/m.test(text);
+      if (isDiff || isLog || hasCve) {
         codeEl.dataset.agyRichDone = '1';
         const lines = text.split('\n');
         const frag = document.createDocumentFragment();
-        let addN = 0, delN = 0;
+        let addN = 0, delN = 0, cveN = 0;
+        const appendLineWithCve = (parent, lnStr) => {
+          if (!hasCve || !/CVE-\d{4}-\d{4,7}/i.test(lnStr)) {
+            parent.appendChild(document.createTextNode(lnStr));
+            return;
+          }
+          const rx = /\bCVE-\d{4}-\d{4,7}\b/gi;
+          let last = 0, m;
+          while ((m = rx.exec(lnStr)) !== null) {
+            if (m.index > last) parent.appendChild(document.createTextNode(lnStr.slice(last, m.index)));
+            const badge = document.createElement('span');
+            badge.className = 'agy-hl-cve';
+            badge.textContent = m[0];
+            parent.appendChild(badge);
+            cveN += 1;
+            last = m.index + m[0].length;
+          }
+          if (last < lnStr.length) parent.appendChild(document.createTextNode(lnStr.slice(last)));
+        };
         for (let li = 0; li < lines.length; li++) {
           const ln = lines[li];
           let cls = '';
@@ -1792,18 +1813,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
             if (/^\+(?!\+\+)/.test(ln)) { cls = 'agy-ln agy-diff-add'; addN += 1; }
             else if (/^-(?!--)/.test(ln)) { cls = 'agy-ln agy-diff-del'; delN += 1; }
             else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
-          } else {
-            if (/\b(?:ERROR|FATAL|FAIL|Traceback|Exception)\b|\[(?:ERR|ERROR|FAIL)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
-            else if (/\bWARN(?:ING)?\b|\[WARN\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
-            else if (/\[OK\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
+          } else if (isLog) {
+            if (/\b(?:CRITICAL|ERROR|FATAL|FAIL|Traceback|Exception|VULNERABLE)\b|\[(?:ERR|ERROR|FAIL|CRITICAL|-)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
+            else if (/\bWARN(?:ING)?\b|\[(?:WARN|!)\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
+            else if (/\[(?:OK|PASS|\+)\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
           }
           if (cls) {
             const sp = document.createElement('span');
             sp.className = cls;
-            sp.textContent = ln;
+            appendLineWithCve(sp, ln);
             frag.appendChild(sp);
           } else {
-            frag.appendChild(document.createTextNode(ln));
+            appendLineWithCve(frag, ln);
           }
           if (li < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
         }
@@ -1811,6 +1832,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         codeEl.appendChild(frag);
         if (isDiff && metaEl && (addN > 0 || delN > 0)) {
           metaEl.textContent = `DIFF +${addN}/-${delN} · ${lineCount}L`;
+        } else if (cveN > 0 && metaEl && !metaEl.querySelector('.agy-code-cve-cnt')) {
+          const cb = document.createElement('span');
+          cb.className = 'agy-code-cve-cnt';
+          cb.textContent = `🛡 ${cveN} CVE`;
+          metaEl.appendChild(cb);
         }
       }
     }
@@ -2178,9 +2204,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
   function syncAmbientAudio(stOverride) {
     const st = stOverride || getState();
-    const on = Boolean(st && st.ambientSound && st.ambientSound !== 'off');
+    const eff = (st && st.masterMute) ? Object.assign({}, st, { ambientSound: 'off' }) : st;
+    const on = Boolean(eff && eff.ambientSound && eff.ambientSound !== 'off');
     if (!on && !window.__AGY_AMBIENT_INST__ && !window.__AGY_AMBIENT_AUDIO__) return;
-    withAmbient((mod) => mod.syncAmbientAudio(st));
+    withAmbient((mod) => mod.syncAmbientAudio(eff));
   }
   function setAmbientSound(mode, silent = false) {
     withAmbient((mod) => mod.setAmbientSound(mode, silent));
@@ -2234,11 +2261,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (!hud) return;
     const st = getState();
     const ps = readPomo();
-    const hudSig = `${st.videoPaused ? 1 : 0}|${st.ambientSound}|${ps.active ? 1 : 0}|${ps.paused ? 1 : 0}|${ps.remSec}|${ps.phase}|${st.zenMode ? 1 : 0}|${st.jarvisMode ? 1 : 0}`;
+    const hudSig = `${st.videoPaused ? 1 : 0}|${st.ambientSound}|${st.masterMute ? 1 : 0}|${ps.active ? 1 : 0}|${ps.paused ? 1 : 0}|${ps.remSec}|${ps.phase}|${st.zenMode ? 1 : 0}|${st.jarvisMode ? 1 : 0}`;
     if (!force && window.__AGY_HUD_SIG__ === hudSig) return;
     window.__AGY_HUD_SIG__ = hudSig;
-    const soundOn = st.ambientSound && st.ambientSound !== 'off';
-    hud.classList.toggle('agy-hud-active', Boolean(soundOn || ps.active || st.zenMode || st.jarvisMode));
+    const soundOn = !st.masterMute && st.ambientSound && st.ambientSound !== 'off';
+    hud.classList.toggle('agy-hud-active', Boolean(soundOn || st.masterMute || ps.active || st.zenMode || st.jarvisMode));
 
     const playBtn = hud.querySelector('[data-hud="play"]');
     if (playBtn) {
@@ -2252,6 +2279,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       sndBtn.textContent = soundOn ? m.icon : '♪';
       sndBtn.title = soundOn ? `Âm thanh: ${m.label} (bấm để đổi / tắt)` : 'Bật âm thanh nền tập trung (Pine Rain / Brown / Wind)';
       sndBtn.classList.toggle('agy-hud-on', Boolean(soundOn));
+    }
+    const muteBtn = hud.querySelector('[data-hud="mute"]');
+    if (muteBtn) {
+      const muted = Boolean(st.masterMute);
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      muteBtn.classList.toggle('is-muted', muted);
+      muteBtn.title = muted ? 'Master Mute ĐANG BẬT — bấm để bật lại toàn bộ âm thanh' : 'Master Mute: Tắt tiếng nhanh AMB-5 + SFX + Voice';
     }
     const pomoBtn = hud.querySelector('[data-hud="pomo"]');
     if (pomoBtn) {
@@ -2308,6 +2342,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         <button type="button" data-hud="next-scene" title="Chuyển cảnh nền tiếp theo (⌃⌥N)" aria-label="Next wallpaper scene">⏭</button>
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="sound" aria-label="Cycle ambient soundscape">♪</button>
+        <button type="button" data-hud="mute" aria-label="Toggle Master Mute">🔊</button>
         <button type="button" data-hud="pomo" aria-label="Toggle Pomodoro focus timer"><span>⏱</span><span class="agy-hud-pomo-txt"></span></button>
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="zen" aria-label="Toggle Zen Reader">◎</button>
@@ -2329,6 +2364,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           cycleNextScene(1, true);
         } else if (act === 'sound') {
           cycleAmbientSound();
+        } else if (act === 'mute') {
+          if (typeof window.__AGY_TOGGLE_MUTE__ === 'function') window.__AGY_TOGGLE_MUTE__();
+          updateMicroHud(true);
         } else if (act === 'pomo') {
           togglePomo();
         } else if (act === 'zen' && typeof applyTheme === 'function') {
@@ -2424,7 +2462,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   };
   function playJarvisVoiceCue(cueKey) {
     const st = getState();
-    if (!st.jarvisMode || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
+    if (!st.jarvisMode || st.masterMute || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
     if (window.__AGY_BOOT_ACTIVE__ || document.hidden) return false;
     const asset = JARVIS_CUE_MAP[cueKey];
     if (!asset) return false;
@@ -2473,7 +2511,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function playStageSfx(kind, opts = {}) {
     const st = getState();
-    if (!opts.force && st.bootSfx === false) return false;
+    if (st.masterMute || (!opts.force && st.bootSfx === false)) return false;
     try {
       const bus = getSharedSfxBus();
       if (!bus) return false;
@@ -2637,27 +2675,32 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
   }
 
-  // ==================== INTERACTIVE DUAL-MODE COMPOSER PET (P4 YUKI SHIBA <-> J2-B SOLARIS SENTIENT) ====================
-  const PET_LINES_NORMAL = [
-    'Gâu~ Yuki canh khung chat nè! ✦',
-    'Vẫy đuôi cổ vũ Minh nè!',
-    'Cố lên Minh! Săn flag thôi ★',
-    'M1 Pro đang mát rượi ~',
-    'Click đúp để Yuki xoay 360°!',
-    'Chuột phải để Yuki đi ngủ Zzz',
-    'Gâu gâu~ Nghỉ uống nước nha!',
-  ];
-  const PET_LINES_JARVIS = [
-    'SOLARIS NEURAL CORE NOMINAL, SIR.',
-    'SYNAPTIC MATRICES AT 100% OUTPUT.',
-    'STANDING BY FOR COMMANDS, SIR.',
-    'METAL WEBGL2 · JW-4C LOCKED.',
-    'AETHER TELEMETRY CALIBRATED.',
-    'DBL-CLICK: GYRO OVERDRIVE.',
-    'RIGHT-CLICK: LOW-POWER STANDBY.',
-  ];
+  // ==================== P22: LAZY DUAL-MODE COMPOSER PET PROXY (0 KB WHEN DISABLED) ====================
+  function withPet(cb) {
+    if (window.__AGY_PET_INST__) {
+      try { cb(window.__AGY_PET_INST__); } catch (e) {}
+      return;
+    }
+    if (typeof loadLazyModule !== 'function') return;
+    loadLazyModule('pet')
+      .then((factory) => {
+        if (typeof factory !== 'function') return;
+        if (!window.__AGY_PET_INST__) {
+          window.__AGY_PET_INST__ = factory({
+            PET_ID, PET_POS_KEY, PET_SLEEP_KEY,
+            getState, playStageSfx, releaseOneShotModule,
+          });
+        }
+        if (window.__AGY_PET_INST__) cb(window.__AGY_PET_INST__);
+      })
+      .catch(() => {});
+  }
 
   function removeComposerPet() {
+    if (window.__AGY_PET_INST__ && typeof window.__AGY_PET_INST__.removeComposerPet === 'function') {
+      window.__AGY_PET_INST__.removeComposerPet();
+      return;
+    }
     if (window.__AGY_PET_AC__) {
       try { window.__AGY_PET_AC__.abort(); } catch (e) {}
       window.__AGY_PET_AC__ = null;
@@ -2668,308 +2711,36 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const old = document.getElementById(PET_ID);
     if (old) old.remove();
     if (document.documentElement) delete document.documentElement.dataset.agyPet;
-  }
-
-  function showPetBubble(pet, msg, ms = 2200) {
-    if (!pet) return;
-    const bub = pet.querySelector('.agy-pet-bubble');
-    if (!bub) return;
-    bub.textContent = msg;
-    bub.classList.add('show');
-    if (window.__AGY_PET_BUBBLE_T__) clearTimeout(window.__AGY_PET_BUBBLE_T__);
-    window.__AGY_PET_BUBBLE_T__ = setTimeout(() => {
-      window.__AGY_PET_BUBBLE_T__ = 0;
-      const b = document.querySelector(`#${PET_ID} .agy-pet-bubble`);
-      if (b) b.classList.remove('show');
-    }, ms);
-  }
-
-  function spawnPetSpark(pet, sym) {
-    if (!pet) return;
-    const sp = document.createElement('span');
-    sp.className = 'agy-pet-spark';
-    sp.textContent = sym;
-    pet.appendChild(sp);
-    setTimeout(() => sp.remove(), 780);
+    window.__AGY_PET_INST__ = null;
   }
 
   function notifyPetTaskDone(durMs = 1500) {
-    const pet = document.getElementById(PET_ID);
-    if (!pet || pet.dataset.agyPetSleep === '1') return;
-    const isJ = Boolean(getState().jarvisMode);
-    const isLongTask = durMs >= 3500;
-    pet.classList.remove('agy-pet-happy', 'agy-pet-done');
-    pet.dataset.agyPetMood = isLongTask ? 'celebrate' : 'happy';
-    requestAnimationFrame(() => {
-      if (pet && pet.isConnected) pet.classList.add('agy-pet-happy', 'agy-pet-done');
-    });
-    spawnPetSpark(pet, isJ ? (isLongTask ? '◈✦◈' : '◈') : (isLongTask ? '✦ ★ ✦' : '✦'));
-    showPetBubble(pet, isJ ? (isLongTask ? 'MISSION COMPLETE · 100% ✓' : 'TASK VERIFIED · ✓') : (isLongTask ? 'Giỏi quá! Xong tác vụ dài rồi! ★' : 'Xong rồi nè! ✓'), 2400);
-    if (window.__AGY_PET_DONE_T__) clearTimeout(window.__AGY_PET_DONE_T__);
-    window.__AGY_PET_DONE_T__ = setTimeout(() => {
-      window.__AGY_PET_DONE_T__ = 0;
-      const el = document.getElementById(PET_ID);
-      if (el) {
-        el.classList.remove('agy-pet-happy', 'agy-pet-done');
-        if (el.dataset.agyPetMood === 'celebrate' || el.dataset.agyPetMood === 'happy') delete el.dataset.agyPetMood;
-      }
-    }, isLongTask ? 2400 : 1800);
+    if (window.__AGY_PET_INST__ && typeof window.__AGY_PET_INST__.notifyPetTaskDone === 'function') {
+      window.__AGY_PET_INST__.notifyPetTaskDone(durMs);
+    }
   }
 
   function syncPetMood(isThinking) {
-    const pet = document.getElementById(PET_ID);
-    if (!pet || pet.dataset.agyPetSleep === '1') return;
-    if (pet.dataset.agyPetMood === 'celebrate' || pet.dataset.agyPetMood === 'happy') return;
-    if (isThinking) {
-      if (pet.dataset.agyPetMood !== 'thinking') pet.dataset.agyPetMood = 'thinking';
-      return;
-    }
-    const h = new Date().getHours();
-    const isLateNight = (h >= 23 || h < 5);
-    if (isLateNight) {
-      if (pet.dataset.agyPetMood !== 'night') pet.dataset.agyPetMood = 'night';
-    } else if (pet.dataset.agyPetMood) {
-      delete pet.dataset.agyPetMood;
+    if (window.__AGY_PET_INST__ && typeof window.__AGY_PET_INST__.syncPetMood === 'function') {
+      window.__AGY_PET_INST__.syncPetMood(isThinking);
     }
   }
 
   function syncComposerPet(shell, enabled) {
     if (!enabled || !shell) {
-      removeComposerPet();
+      if (window.__AGY_PET_INST__ || document.getElementById(PET_ID)) removeComposerPet();
       return;
     }
-    const comp = shell.querySelector('.surface-composer');
-    if (!comp) return;
-    if (document.documentElement && document.documentElement.dataset.agyPet !== '1') {
-      document.documentElement.dataset.agyPet = '1';
+    if (!shell.querySelector('.surface-composer')) return;
+    if (window.__AGY_PET_INST__) {
+      window.__AGY_PET_INST__.syncComposerPet(shell, true);
+      return;
     }
-    let pet = document.getElementById(PET_ID);
-    if (pet && pet.parentElement === comp) return;
-    if (pet) pet.remove();
-    if (window.__AGY_PET_AC__) {
-      try { window.__AGY_PET_AC__.abort(); } catch (e) {}
-      window.__AGY_PET_AC__ = null;
-    }
-
-    pet = document.createElement('div');
-    pet.id = PET_ID;
-    pet.setAttribute('role', 'button');
-    pet.setAttribute('tabindex', '0');
-    pet.title = 'Click để nựng · Click đúp nhào lộn · Chuột phải ngủ/tỉnh · Kéo ngang đổi vị trí';
-
-    let savedRight = 24;
-    try {
-      const r = parseFloat(localStorage.getItem(PET_POS_KEY) || '24');
-      if (Number.isFinite(r) && r >= 8 && r <= 720) savedRight = r;
-    } catch (e) {}
-    pet.style.setProperty('--agy-pet-right', `${savedRight}px`);
-    try {
-      if (localStorage.getItem(PET_SLEEP_KEY) === '1') pet.dataset.agyPetSleep = '1';
-    } catch (e) {}
-
-    pet.innerHTML = `
-      <span class="agy-pet-bubble"></span>
-      <span class="agy-pet-zzz">zZ</span>
-      <svg class="agy-pet-svg agy-pet-cat" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-        <defs>
-          <radialGradient id="agyShibaHead" cx="38%" cy="30%" r="72%">
-            <stop offset="0%" stop-color="#f5b469"/>
-            <stop offset="68%" stop-color="#d9873a"/>
-            <stop offset="100%" stop-color="#a85c1d"/>
-          </radialGradient>
-        </defs>
-        <g class="agy-cat-tail">
-          <path d="M46 37 C55 37 58 27 51 22 C47 19.5 44.5 23 47 26" stroke="#df9447" stroke-width="5.2" stroke-linecap="round"/>
-          <path d="M48 35 C54 34 55.5 27.5 51 23.5" stroke="#fff5e6" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
-        </g>
-        <g class="agy-cat-body">
-          <path d="M10 27 A22 22 0 0 1 54 27" stroke="rgba(125,211,252,0.52)" stroke-width="1.35" stroke-linecap="round"/>
-          <ellipse cx="32" cy="40" rx="16" ry="10.5" fill="#d9873a"/>
-          <ellipse cx="32" cy="41.5" rx="9.5" ry="7.5" fill="#fff5e6"/>
-          <g class="agy-cat-ear-l">
-            <path d="M17 19 L14 7.5 L24.5 13.5 Z" fill="#cf7f32" stroke="rgba(255,237,213,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
-            <path d="M17.8 17 L16 10.6 L21.8 14 Z" fill="#ffedd5"/>
-          </g>
-          <path d="M47 19 L50 7.5 L39.5 13.5 Z" fill="#cf7f32" stroke="rgba(255,237,213,0.35)" stroke-width="0.9" stroke-linejoin="round"/>
-          <path d="M46.2 17 L48 10.6 L42.2 14 Z" fill="#ffedd5"/>
-          <ellipse cx="32" cy="24.5" rx="17.5" ry="14.8" fill="url(#agyShibaHead)"/>
-          <ellipse cx="25" cy="30.2" rx="8.8" ry="7.2" fill="#fff7eb"/>
-          <ellipse cx="39" cy="30.2" rx="8.8" ry="7.2" fill="#fff7eb"/>
-          <ellipse cx="32" cy="32.5" rx="8.6" ry="5.6" fill="#fff7eb"/>
-          <ellipse cx="26.2" cy="18.2" rx="2.3" ry="1.3" transform="rotate(-10 26.2 18.2)" fill="#fff7eb"/>
-          <ellipse cx="37.8" cy="18.2" rx="2.3" ry="1.3" transform="rotate(10 37.8 18.2)" fill="#fff7eb"/>
-          <g class="agy-cat-eyes">
-            <ellipse cx="25.2" cy="24" rx="2.9" ry="3.2" fill="#2d190b"/>
-            <ellipse cx="38.8" cy="24" rx="2.9" ry="3.2" fill="#2d190b"/>
-            <g class="agy-cat-pupils">
-              <circle cx="24.4" cy="22.8" r="1.15" fill="#ffffff"/>
-              <circle cx="38.0" cy="22.8" r="1.15" fill="#ffffff"/>
-              <circle cx="26.2" cy="25.2" r="0.55" fill="#fde68a"/>
-              <circle cx="39.8" cy="25.2" r="0.55" fill="#fde68a"/>
-            </g>
-          </g>
-          <g class="agy-cat-eyes-happy" stroke="#3f2410" stroke-width="1.8" stroke-linecap="round">
-            <path d="M22.2 24.8 Q25.2 21.2 28.2 24.8"/>
-            <path d="M35.8 24.8 Q38.8 21.2 41.8 24.8"/>
-            <ellipse cx="32" cy="33.8" rx="2.5" ry="2.9" fill="#fb7185" stroke="none"/>
-          </g>
-          <g class="agy-cat-eyes-sleep" stroke="#5c3a1e" stroke-width="1.5" stroke-linecap="round">
-            <path d="M22.4 24.5 Q25.2 26.5 28 24.5"/>
-            <path d="M36 24.5 Q38.8 26.5 41.6 24.5"/>
-          </g>
-          <ellipse cx="32" cy="29.4" rx="2.4" ry="1.7" fill="#1e1b18"/>
-          <path d="M29.4 31.6 Q30.7 33.4 32 31.8 Q33.3 33.4 34.6 31.6" stroke="#442b16" stroke-width="1.25" stroke-linecap="round"/>
-          <circle class="agy-cat-gem" cx="32" cy="39.5" r="2.2" fill="var(--agy-primary, #38bdf8)"/>
-          <ellipse cx="22.5" cy="48.2" rx="4.8" ry="3.2" fill="#fff7eb" stroke="rgba(168,92,29,0.28)" stroke-width="0.9"/>
-          <ellipse cx="41.5" cy="48.2" rx="4.8" ry="3.2" fill="#fff7eb" stroke="rgba(168,92,29,0.28)" stroke-width="0.9"/>
-        </g>
-      </svg>
-      <svg class="agy-pet-svg agy-pet-drone" viewBox="0 0 64 52" fill="none" aria-hidden="true">
-        <defs>
-          <radialGradient id="agySolarisCore" cx="44%" cy="42%" r="58%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="38%" stop-color="#fde68a"/>
-            <stop offset="76%" stop-color="var(--agy-j-accent, #f5b041)"/>
-            <stop offset="100%" stop-color="var(--agy-j-accent, #f5b041)" stop-opacity="0"/>
-          </radialGradient>
-        </defs>
-        <g class="agy-drone-frame">
-          <ellipse class="agy-drone-gimbal" cx="32" cy="25" rx="24.5" ry="11.5" transform="rotate(-16 32 25)" stroke="rgba(226,232,240,0.68)" stroke-width="1.35" stroke-dasharray="28 10 18 10"/>
-          <ellipse class="agy-drone-ring" cx="32" cy="25" rx="19.5" ry="11.5" transform="rotate(28 32 25)" stroke="var(--agy-j-accent, #f5b041)" stroke-width="1.3" stroke-dasharray="18 7 8 7" opacity="0.92"/>
-          <ellipse class="agy-drone-ring-b" cx="32" cy="25" rx="17.5" ry="9.5" transform="rotate(-48 32 25)" stroke="var(--agy-j-sec, #5cc8f5)" stroke-width="1.15" stroke-dasharray="15 6" opacity="0.82"/>
-          <ellipse class="agy-drone-ring-c" cx="32" cy="25" rx="14.5" ry="14.5" stroke="rgba(254,240,138,0.52)" stroke-width="0.95" stroke-dasharray="6 5"/>
-          <circle class="agy-drone-pip" cx="55.5" cy="18.2" r="2.1" fill="#ffffff"/>
-          <circle class="agy-drone-pip" cx="9.2" cy="31.5" r="1.8" fill="var(--agy-j-accent, #f5b041)"/>
-          <g class="agy-drone-core">
-            <circle class="agy-drone-optic" cx="32" cy="25" r="11.2" fill="url(#agySolarisCore)"/>
-            <circle cx="32" cy="25" r="4.2" fill="#ffffff" opacity="0.92"/>
-          </g>
-          <ellipse class="agy-drone-thrust" cx="32" cy="46.5" rx="12" ry="2.2" fill="var(--agy-j-accent, #f5b041)" opacity="0.28"/>
-        </g>
-      </svg>
-    `;
-
-    const ac = new AbortController();
-    window.__AGY_PET_AC__ = ac;
-    let dragActive = false;
-    let movedPx = 0;
-    let startX = 0;
-    let startRight = savedRight;
-    let rapidCount = 0;
-    let lastTapTs = 0;
-    let lineIdx = Math.floor(Math.random() * PET_LINES_NORMAL.length);
-
-    pet.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      e.stopPropagation();
-      dragActive = true;
-      movedPx = 0;
-      startX = e.clientX;
-      startRight = parseFloat(pet.style.getPropertyValue('--agy-pet-right')) || 24;
-      try { pet.setPointerCapture(e.pointerId); } catch (err) {}
-    }, { signal: ac.signal });
-
-    pet.addEventListener('pointermove', (e) => {
-      if (!dragActive) return;
-      const dx = e.clientX - startX;
-      movedPx = Math.max(movedPx, Math.abs(dx));
-      if (movedPx < 6) return;
-      pet.classList.add('agy-pet-dragging');
-      const maxR = Math.max(48, comp.clientWidth - 76);
-      const nextR = Math.max(10, Math.min(maxR, Math.round(startRight - dx)));
-      pet.style.setProperty('--agy-pet-right', `${nextR}px`);
-    }, { signal: ac.signal });
-
-    const endDrag = (e) => {
-      if (!dragActive) return;
-      dragActive = false;
-      pet.classList.remove('agy-pet-dragging');
-      try { pet.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (movedPx >= 6) {
-        const finalR = parseFloat(pet.style.getPropertyValue('--agy-pet-right')) || 24;
-        try { localStorage.setItem(PET_POS_KEY, String(Math.round(finalR))); } catch (err) {}
-      }
-    };
-    pet.addEventListener('pointerup', endDrag, { signal: ac.signal });
-    pet.addEventListener('pointercancel', endDrag, { signal: ac.signal });
-
-    pet.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (movedPx >= 6) { movedPx = 0; return; }
-      const isJ = Boolean(getState().jarvisMode);
-      if (pet.dataset.agyPetSleep === '1') {
-        delete pet.dataset.agyPetSleep;
-        try { localStorage.removeItem(PET_SLEEP_KEY); } catch (err) {}
-        playStageSfx('pet_wake');
-        showPetBubble(pet, isJ ? 'DRONE ONLINE · READY.' : 'Oáp~ Dậy rồi nè! ✦', 1900);
-        return;
-      }
-      const now = Date.now();
-      if (now - lastTapTs < 1400) rapidCount += 1;
-      else rapidCount = 1;
-      lastTapTs = now;
-
-      pet.classList.remove('agy-pet-happy', 'agy-pet-spin');
-      void pet.offsetWidth;
-      pet.classList.add('agy-pet-happy');
-      if (window.__AGY_PET_ANIM_T__) clearTimeout(window.__AGY_PET_ANIM_T__);
-      window.__AGY_PET_ANIM_T__ = setTimeout(() => {
-        window.__AGY_PET_ANIM_T__ = 0;
-        const el = document.getElementById(PET_ID);
-        if (el) el.classList.remove('agy-pet-happy');
-      }, 900);
-
-      playStageSfx('pet_happy');
-      if (rapidCount >= 3) {
-        rapidCount = 0;
-        spawnPetSpark(pet, isJ ? '◈✦◈' : '♥ ✦ ♥');
-        showPetBubble(pet, isJ ? 'OVERCLOCKING AFFECTION, SIR!' : 'Purrrr!! Thích quá đi ✦', 2300);
-      } else {
-        spawnPetSpark(pet, isJ ? '◈' : '✦');
-        const pool = isJ ? PET_LINES_JARVIS : PET_LINES_NORMAL;
-        const line = pool[lineIdx % pool.length];
-        lineIdx += 1;
-        showPetBubble(pet, line, 2100);
-      }
-    }, { signal: ac.signal });
-
-    pet.addEventListener('dblclick', (e) => {
-      e.stopPropagation();
-      if (pet.dataset.agyPetSleep === '1') return;
-      const isJ = Boolean(getState().jarvisMode);
-      pet.classList.remove('agy-pet-happy', 'agy-pet-spin');
-      void pet.offsetWidth;
-      pet.classList.add('agy-pet-spin');
-      playStageSfx('pet_spin');
-      spawnPetSpark(pet, isJ ? '⚡' : '★');
-      showPetBubble(pet, isJ ? '360° GYRO CALIBRATED.' : 'Nhào lộn 360°! ★', 1900);
-      if (window.__AGY_PET_ANIM_T__) clearTimeout(window.__AGY_PET_ANIM_T__);
-      window.__AGY_PET_ANIM_T__ = setTimeout(() => {
-        window.__AGY_PET_ANIM_T__ = 0;
-        const el = document.getElementById(PET_ID);
-        if (el) el.classList.remove('agy-pet-spin');
-      }, 720);
-    }, { signal: ac.signal });
-
-    pet.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const isJ = Boolean(getState().jarvisMode);
-      const sleeping = pet.dataset.agyPetSleep === '1';
-      if (sleeping) {
-        delete pet.dataset.agyPetSleep;
-        try { localStorage.removeItem(PET_SLEEP_KEY); } catch (err) {}
-        playStageSfx('pet_wake');
-        showPetBubble(pet, isJ ? 'SYSTEM RESUMED.' : 'Tỉnh giấc rồi! ✦', 1800);
-      } else {
-        pet.dataset.agyPetSleep = '1';
-        try { localStorage.setItem(PET_SLEEP_KEY, '1'); } catch (err) {}
-        playStageSfx('pet_sleep');
-        showPetBubble(pet, isJ ? 'STANDBY MODE ENGAGED.' : 'Ngủ xíu nha... Zzz', 1800);
-      }
-    }, { signal: ac.signal });
-
-    comp.appendChild(pet);
+    withPet((m) => {
+      const st = getState();
+      const sh = findActiveShell();
+      if (sh && st.composerPet !== false) m.syncComposerPet(sh, true);
+    });
   }
 
   // ==================== N9: QUICK PROMPT TEMPLATES & SNIPPET PILL ====================
@@ -3329,7 +3100,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (el) el.remove();
       el = document.createElement('div');
       el.id = NORM_TELEM_ID;
-      el.title = 'Bấm MEM để giải phóng RAM · Bấm PWR mở Quick Palette · Bấm MODE bật J.A.R.V.I.S.';
+      el.title = 'Trái MEM: giải phóng RAM Antigravity · Phải MEM: System Purge toàn máy macOS (Touch ID) · MODE: bật J.A.R.V.I.S.';
       const mkG = (k, cls, lbl, initV, tip) => `
         <div class="agy-nst-g ${cls}" data-ng="${k}" title="${tip}">
           <svg class="agy-nst-svg" viewBox="0 0 34 34" aria-hidden="true">
@@ -3342,7 +3113,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       el.innerHTML = `
         <div class="agy-nst-row"><span class="agy-nst-title">OBSIDIAN</span><span data-nt="ram">--/32G</span><span>NORMAL</span></div>
         <div class="agy-nst-gauges">
-          ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Bấm để giải phóng RAM ngay (V8 GC + Daemon Cache)')}
+          ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Trái: dọn RAM Antigravity (0 mật khẩu) · Phải: System RAM Purge macOS (Touch ID)')}
           ${mkG('pwr', 'agy-nst-p2', 'PWR', 'AC', 'Bấm mở Quick Palette (⌃⌥K)')}
           ${mkG('mode', 'agy-nst-p3', 'MODE', '4K', 'Bấm chuyển sang J.A.R.V.I.S. Mode (⌃⌥J)')}
         </div>
@@ -3366,6 +3137,23 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           applyTheme({ jarvisMode: true }, { crossfade: true });
         } else if (window.__AGY_INTERNAL__ && typeof window.__AGY_INTERNAL__.openQuickPalette === 'function') {
           window.__AGY_INTERNAL__.openQuickPalette();
+        }
+      });
+      el.addEventListener('contextmenu', (e) => {
+        const g = e.target && e.target.closest ? e.target.closest('[data-ng="mem"]') : null;
+        if (!g) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof window.__AGY_PURGE_RAM__ === 'function') {
+          g.classList.add('agy-nst-purging');
+          const vEl = g.querySelector('[data-ng-val="mem"]');
+          if (vEl) vEl.textContent = 'SYS..';
+          window.__AGY_PURGE_RAM__({ sys: true }).finally(() => {
+            setTimeout(() => {
+              if (g.isConnected) g.classList.remove('agy-nst-purging');
+              updateNormalSidebarTelemetryDom();
+            }, 520);
+          });
         }
       });
       sb.appendChild(el);
@@ -3510,8 +3298,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     bar.innerHTML = `<span class="agy-pb-lbl">★ ${pins.length} ghim</span>` + pins.slice(0, 8).map((idx) => {
       const preview = userMsgs[idx] ? extractUserPreview(userMsgs[idx], idx + 1).slice(0, 22) : `Turn #${idx + 1}`;
       return `<button type="button" class="agy-pb-chip" data-pin-idx="${idx}" title="${escapeHtml(preview)}">#${idx + 1} ${escapeHtml(preview)}</button>`;
-    }).join('');
+    }).join('') + '<button type="button" class="agy-pb-exp" data-pin-export="1" title="Xuất chỉ các lượt đã ghim ★ ra Markdown (.md)">⬇ Export ★</button>';
     bar.onclick = (e) => {
+      const exp = e.target.closest('button[data-pin-export]');
+      if (exp) {
+        e.stopPropagation();
+        exportConversationMarkdown(true);
+        return;
+      }
       const btn = e.target.closest('button[data-pin-idx]');
       if (!btn) return;
       const idx = Number(btn.dataset.pinIdx);
@@ -3635,6 +3429,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (window.__AGY_CRAFT_SCROLLER__ && !window.__AGY_CRAFT_SCROLLER__.isConnected) window.__AGY_CRAFT_SCROLLER__ = null;
       if (window.__AGY_SIDEBAR_SCROLLER__ && !window.__AGY_SIDEBAR_SCROLLER__.isConnected) window.__AGY_SIDEBAR_SCROLLER__ = null;
       if (window.__AGY_MAIN_BODY__ && !window.__AGY_MAIN_BODY__.isConnected) window.__AGY_MAIN_BODY__ = null;
+      // P23: Evict stale popovers & release closed one-shot modal modules on conversation switch
+      removeSelToolbar();
+      closePromptMenu();
+      const staleTip = document.getElementById('agy-rp-tip');
+      if (staleTip) staleTip.remove();
+      window.__AGY_STREAM_START_LEN__ = 0;
+      window.__AGY_STREAM_PREV_LEN__ = 0;
+      if (window.__AGY_INSPECT_INST__ && !document.getElementById(WIDE_ID) && !document.getElementById(FINDER_ID) && !document.getElementById(LB_ID)) {
+        window.__AGY_INSPECT_INST__ = null;
+        if (typeof releaseOneShotModule === 'function') releaseOneShotModule('inspect');
+      }
+      if (!document.getElementById('agy-quick-palette') && typeof releaseOneShotModule === 'function') {
+        releaseOneShotModule('palette');
+      }
     }
     const needHeavyScan = !window.__AGY_DOM_SCAN_TS__ || pathChanged || (now - window.__AGY_DOM_SCAN_TS__) > 650;
 
