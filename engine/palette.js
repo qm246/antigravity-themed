@@ -1013,7 +1013,19 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
         run: () => {
           const next = cur.jarvisCore === 'reactor' ? 'sphere' : 'reactor';
           applyTheme({ jarvisMode: true, jarvisCore: next });
-          showQuickToast(next === 'reactor' ? '⚛ J.A.R.V.I.S. Core: Arc Reactor MK-85' : '⚛ J.A.R.V.I.S. Core: Fibonacci Neural Sphere');
+          showQuickToast(next === 'reactor' ? '⚛ J.A.R.V.I.S. Core: JW-4A Malibu Silk' : '⚛ J.A.R.V.I.S. Core: JW-4C Silk Neural');
+        }
+      },
+      {
+        icon: '⚡',
+        title: 'Đổi năng lượng lõi J.A.R.V.I.S. (Calm ↔ Normal ↔ Overdrive)',
+        meta: (cur.jarvisEnergy || 'normal').toUpperCase(),
+        kw: 'jarvis energy calm normal overdrive toc do do sang loi jw4c',
+        run: () => {
+          const order = ['calm', 'normal', 'overdrive'];
+          const next = order[(order.indexOf(cur.jarvisEnergy || 'normal') + 1) % order.length];
+          applyTheme({ jarvisMode: true, jarvisEnergy: next });
+          showQuickToast(`⚡ J.A.R.V.I.S. Energy: ${next.toUpperCase()}`);
         }
       },
       {

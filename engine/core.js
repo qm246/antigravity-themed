@@ -68,7 +68,7 @@
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
-  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset,sceneRotate:scene_rotate,jarvisStyle:jarvis_style,jarvisCore:jarvis_core'.split(',').map((s) => {
+  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset,sceneRotate:scene_rotate,jarvisStyle:jarvis_style,jarvisCore:jarvis_core,jarvisEnergy:jarvis_energy'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
@@ -1682,6 +1682,28 @@
 
       if (!opts.skipSave) {
         persistThemeConfig(st, Boolean(opts.debounceSave));
+      }
+
+      // P10: Zero-recalc fast path when switching J.A.R.V.I.S. palette / core / energy while already in J.A.R.V.I.S. mode!
+      const ovKeys = Object.keys(overrides);
+      const fastJarvisOnly = Boolean(
+        !jarvisChanged && st.jarvisMode && ovKeys.length > 0 &&
+        ovKeys.every((k) => k === 'jarvisStyle' || k === 'jarvisCore' || k === 'jarvisEnergy') &&
+        typeof window.__AGY_JARVIS_FAST_UPDATE__ === 'function'
+      );
+      if (fastJarvisOnly) {
+        window.__AGY_JARVIS_FAST_UPDATE__(st);
+        if (window.__AGY_J_STYLE_RAF__) cancelAnimationFrame(window.__AGY_J_STYLE_RAF__);
+        window.__AGY_J_STYLE_RAF__ = requestAnimationFrame(() => {
+          window.__AGY_J_STYLE_RAF__ = 0;
+          if (document.documentElement) {
+            const nextStyle = st.jarvisStyle || 'mark7';
+            if (document.documentElement.dataset.agyJarvisStyle !== nextStyle) {
+              document.documentElement.dataset.agyJarvisStyle = nextStyle;
+            }
+          }
+        });
+        return;
       }
     }
 

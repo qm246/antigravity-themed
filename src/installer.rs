@@ -102,8 +102,8 @@ fn try_start_via_windows_task(paths: &AppPaths, daemon_exe: &std::path::Path) ->
         return None;
     }
 
-    for _ in 0..20 {
-        thread::sleep(Duration::from_millis(150));
+    for _ in 0..16 {
+        thread::sleep(Duration::from_millis(50));
         if let Some(pid) = read_running_pid(paths) {
             return Some(pid);
         }
@@ -143,8 +143,8 @@ fn try_start_via_macos_launchagent(paths: &AppPaths, daemon_exe: &Path) -> Optio
     if !out.status.success() {
         return None;
     }
-    for _ in 0..20 {
-        thread::sleep(Duration::from_millis(150));
+    for _ in 0..16 {
+        thread::sleep(Duration::from_millis(50));
         if let Some(pid) = read_running_pid(paths) {
             return Some(pid);
         }
@@ -298,13 +298,13 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool) -> Result<bool> {
         }
     }
     let mut missing_mods = Vec::new();
-    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js"] {
+    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js"] {
         if !paths.dist_dir.join(m).is_file() {
             missing_mods.push(m);
         }
     }
     if missing_mods.is_empty() {
-        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js present");
+        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js, inspect.js present");
     } else {
         healthy = false;
         println!("[WARN] Missing lazy module(s): {}", missing_mods.join(", "));
@@ -758,6 +758,8 @@ fn install_macos(paths: &AppPaths, no_startup: bool, watch_themes: bool) -> Resu
     <true/>
     <key>KeepAlive</key>
     <true/>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
     <key>StandardOutPath</key>
     <string>{}</string>
     <key>StandardErrorPath</key>

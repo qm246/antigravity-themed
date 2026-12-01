@@ -102,7 +102,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let lastGlErr = '';
     let avgDrawMs = 2.0, lastDprAdjTs = 0;
     let skin = { bg0: [0.027,0.023,0.035], bg1: [0.078,0.055,0.035], p1: [0.96,0.62,0.04], p2: [0.22,0.74,0.97], p3: [0.99,0.83,0.30] };
-    let coreMode = 'sphere';
+    let coreMode = 'sphere', energyMode = 'normal';
     let thinking = false, hasMsgs = false, dimming = 69, audioBass = 0, smoothBass = 0;
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
@@ -537,7 +537,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         pulseAlpha = Math.max(0, pulseAlpha - dt * (pulseEmerald > 0.5 ? 0.92 : 0.46));
       }
       if (step) {
-        const sp = 1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1;
+        const eSpMul = energyMode === 'calm' ? 0.44 : (energyMode === 'overdrive' ? 1.82 : 1.0);
+        const sp = (1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1) * eSpMul;
         rotY += dt * 0.28 * sp;
         rotX = 0.22 + smy * 0.16 + Math.sin(ts * 0.00042) * 0.06;
         ringA += dt * 0.16 * sp;
@@ -555,7 +556,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       const dimFactor = Math.max(0.26, Math.min(0.95, 1.12 - (dimming / 100) * 0.72));
       const clockFrameBoost = sClockRad > 24 ? 0.92 : 1.0;
-      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16) * clockFrameBoost;
+      const eVisMul = energyMode === 'calm' ? 0.72 : (energyMode === 'overdrive' ? 1.18 : 1.0);
+      const visMul = (hasMsgs ? 0.62 : 0.96) * dimFactor * (1 - smoothCalm * 0.16) * clockFrameBoost * eVisMul;
       const cx = (W * scxFrac + smx * 14) * dpr;
       const cy = (H * scyFrac + smy * 10) * dpr;
       const liveAmp = smoothBass + smoothStream * 0.85;
@@ -623,7 +625,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         rFloats = pushRingSegments(rFloats, 0.70, -1.22, 0.14, ringB * 1.35, 0.78, 2.0, 36, false);
       } else {
         const tSec = ts * 0.001;
-        const wAmp = 0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06;
+        const eWaveMul = energyMode === 'calm' ? 0.52 : (energyMode === 'overdrive' ? 1.50 : 1.0);
+        const wAmp = (0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06) * eWaveMul;
         rFloats = pushSilkWave(rFloats, 0.82, 0.58 + smy * 0.12, 0.28 + smx * 0.1, tSec * 1.15, 3, wAmp, 0.0, 72);
         rFloats = pushSilkWave(rFloats, 1.00, -0.72 - smy * 0.1, -0.42 + smx * 0.1, -tSec * 1.35, 4, wAmp * 1.1, 1.0, 72);
         rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);
@@ -736,6 +739,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         canvas.height = Math.floor(H * dpr);
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (m.energyMode) energyMode = m.energyMode;
         if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
@@ -797,6 +801,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else if (m.type === 'state') {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
+        if (m.energyMode) energyMode = m.energyMode;
         if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
         if (Number.isFinite(m.cyFrac)) cyFrac = m.cyFrac;
         if (Number.isFinite(m.clockRad)) clockRad = m.clockRad;
@@ -1045,6 +1050,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       type: 'state',
       skin: getSkin(st),
       coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
+      energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
       cxFrac,
@@ -1080,11 +1086,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (!worker || document.hidden) return;
         const lvl = (typeof window.__AGY_AUDIO_LEVEL__ === 'function') ? window.__AGY_AUDIO_LEVEL__() : 0;
         worker.postMessage({ type: 'audio', bass: lvl });
+        // J8: Drive composer mini Arc spectrum bars smoothly from AMB-5 audio bass!
+        const coreEl = document.getElementById(CORE_ID);
+        if (coreEl) coreEl.style.setProperty('--agy-j-eq-lvl', Math.min(1, lvl * 1.45).toFixed(2));
       }, 50);
     } else if (!needAudio && audioTimer) {
       clearInterval(audioTimer);
       audioTimer = 0;
       if (worker) worker.postMessage({ type: 'audio', bass: 0 });
+      const coreEl = document.getElementById(CORE_ID);
+      if (coreEl) coreEl.style.setProperty('--agy-j-eq-lvl', '0');
     }
   }
 
@@ -1182,6 +1193,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           clockRad,
           skin: getSkin(st),
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
+          energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
           dimming: Number(st.dimming) || 69,
@@ -1269,13 +1281,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const ring = document.createElement('div');
     ring.id = ARC_RING_ID;
     const vcOn = st.jarvisVoiceCues !== false;
+    const eMode = (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal';
+    const eLabel = eMode === 'calm' ? 'CALM' : (eMode === 'overdrive' ? 'OVERDRIVE' : 'NORMAL');
     ring.innerHTML = `
       <div class="agy-jar-hdr"><span>◈ STARK COMMAND RING</span><button type="button" data-jar="close">✕</button></div>
       <div class="agy-jar-grid">
         <button type="button" class="agy-jar-btn" data-jar="skin"><b>◆ Đổi màu nền (8)</b><span>${SKIN_META[st.jarvisStyle] ? SKIN_META[st.jarvisStyle].code : 'MK-VII'}</span></button>
         <button type="button" class="agy-jar-btn" data-jar="core"><b>◎ Lõi WebGL2</b><span>${st.jarvisCore === 'reactor' ? 'JW-4A Silk' : 'JW-4C Neural'}</span></button>
+        <button type="button" class="agy-jar-btn" data-jar="energy"><b>⚡ Năng lượng lõi</b><span>${eLabel}</span></button>
         <button type="button" class="agy-jar-btn" data-jar="voice"><b>🎙 Voice Cues</b><span>${vcOn ? 'BẬT' : 'TẮT'}</span></button>
-        <button type="button" class="agy-jar-btn" data-jar="intro"><b>▶ Voice Intro</b><span>IJ-2 Pro</span></button>
+        <button type="button" class="agy-jar-btn agy-jar-wide" data-jar="intro"><b>▶ Chạy lại J.A.R.V.I.S. Voice Intro</b><span>IJ-2 Pro · 120Hz</span></button>
       </div>
     `;
     ring.addEventListener('click', (e) => {
@@ -1288,6 +1303,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         cycleJarvisSkin();
       } else if (act === 'core') {
         toggleJarvisCore();
+      } else if (act === 'energy') {
+        const orderE = ['calm', 'normal', 'overdrive'];
+        const curE = getState().jarvisEnergy || 'normal';
+        const nextE = orderE[(orderE.indexOf(curE) + 1) % orderE.length];
+        playFuiSfx('skin');
+        applyTheme({ jarvisEnergy: nextE });
+        if (typeof showQuickToast === 'function') {
+          const names = { calm: '🌙 JW-4C Energy: CALM (Dịu nhẹ đọc code)', normal: '◈ JW-4C Energy: NORMAL (Cân bằng)', overdrive: '⚡ JW-4C Energy: OVERDRIVE (Rực rỡ demo)' };
+          showQuickToast(names[nextE]);
+        }
       } else if (act === 'voice') {
         const nextV = getState().jarvisVoiceCues === false;
         applyTheme({ jarvisVoiceCues: nextV });
@@ -1298,11 +1323,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     });
     if (anchorEl && anchorEl.getBoundingClientRect) {
       const r = anchorEl.getBoundingClientRect();
-      ring.style.top = `${Math.min(window.innerHeight - 170, Math.max(46, Math.round(r.bottom + 8)))}px`;
-      ring.style.right = `${Math.max(16, Math.round(window.innerWidth - r.right))}px`;
+      ring.style.top = `${Math.min(window.innerHeight - 210, Math.max(46, Math.round(r.bottom + 8)))}px`;
+      if (r.left < window.innerWidth * 0.55) {
+        ring.style.left = `${Math.max(16, Math.min(window.innerWidth - 284, Math.round(r.left)))}px`;
+      } else {
+        ring.style.right = `${Math.max(16, Math.round(window.innerWidth - r.right))}px`;
+      }
     } else {
       ring.style.top = '54px';
-      ring.style.right = '22px';
+      ring.style.left = '38px';
     }
     document.body.appendChild(ring);
     const rac = new AbortController();
@@ -1352,6 +1381,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         <svg viewBox="0 0 36 36" fill="none">
           <circle class="agy-arc-outer" cx="18" cy="18" r="15" stroke="currentColor" stroke-width="1.6" stroke-dasharray="15 6 5 6" opacity="0.92"/>
           <circle class="agy-arc-inner" cx="18" cy="18" r="10" stroke="var(--agy-j-sec)" stroke-width="1.3" stroke-dasharray="8 5" opacity="0.8"/>
+          <g class="agy-j-eq-ring" stroke="var(--agy-j-sec)" stroke-width="1.5" stroke-linecap="round">
+            <line x1="18" y1="1.2" x2="18" y2="4.2"/>
+            <line x1="32.5" y1="9.6" x2="29.9" y2="11.1"/>
+            <line x1="32.5" y1="26.4" x2="29.9" y2="24.9"/>
+            <line x1="18" y1="34.8" x2="18" y2="31.8"/>
+            <line x1="3.5" y1="26.4" x2="6.1" y2="24.9"/>
+            <line x1="3.5" y1="9.6" x2="6.1" y2="11.1"/>
+          </g>
           <circle cx="18" cy="18" r="3.4" fill="currentColor"/>
         </svg>
         <span class="agy-j-core-lbl"></span>
@@ -1520,6 +1557,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_STREAM_PULSE__ = null;
     window.__AGY_JARVIS_SET_CALM__ = null;
     window.__AGY_JARVIS_SET_PAUSED__ = null;
+    window.__AGY_JARVIS_FAST_UPDATE__ = null;
     window.__AGY_JARVIS_CYCLE_SKIN__ = null;
     window.__AGY_JARVIS_TOGGLE_CORE__ = null;
   }
@@ -1548,7 +1586,37 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   window.__AGY_JARVIS_SYNC__ = syncJarvis;
   window.__AGY_JARVIS_CLEANUP__ = cleanup;
   window.__AGY_JARVIS_STREAM_PULSE__ = (amp) => {
-    if (worker && !document.hidden) worker.postMessage({ type: 'stream', amp: Number(amp) || 0.72 });
+    const v = Number(amp) || 0.72;
+    if (worker && !document.hidden) worker.postMessage({ type: 'stream', amp: v });
+    // J8: Also pulse composer Arc spectrum ring softly during token streaming!
+    const coreEl = document.getElementById(CORE_ID);
+    if (coreEl) {
+      coreEl.style.setProperty('--agy-j-eq-lvl', Math.min(1, v).toFixed(2));
+      if (window.__AGY_J_EQ_DECAY_T__) clearTimeout(window.__AGY_J_EQ_DECAY_T__);
+      window.__AGY_J_EQ_DECAY_T__ = setTimeout(() => {
+        window.__AGY_J_EQ_DECAY_T__ = 0;
+        const c = document.getElementById(CORE_ID);
+        if (c && !audioTimer) c.style.setProperty('--agy-j-eq-lvl', '0');
+      }, 260);
+    }
+  };
+  // P10: Ultra-fast (<0.5ms) worker-first skin / core / energy update without full CSS rebuild
+  window.__AGY_JARVIS_FAST_UPDATE__ = (stOverride) => {
+    const st = stOverride || getState();
+    const skin = getSkin(st);
+    const coreMode = st.jarvisCore === 'reactor' ? 'reactor' : 'sphere';
+    const energyMode = (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal';
+    if (worker) {
+      worker.postMessage({ type: 'state', skin, coreMode, energyMode });
+    }
+    const tagEl = document.querySelector(`#${FRAME_ID} .agy-jf-tag`);
+    if (tagEl) {
+      tagEl.textContent = `${skin.tag} · ${coreMode === 'reactor' ? 'JW-4A MALIBU SILK' : 'JW-4C SILK NEURAL'} ▾`;
+    }
+    const lbl = document.querySelector(`#${CORE_ID} .agy-j-core-lbl`);
+    if (lbl && !doneFlashTimer) {
+      lbl.textContent = `${skin.code} · ONLINE`;
+    }
   };
   window.__AGY_JARVIS_SET_CALM__ = (on) => {
     if (worker && !document.hidden) worker.postMessage({ type: 'calm', calm: Boolean(on) });

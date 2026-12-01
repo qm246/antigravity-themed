@@ -431,12 +431,15 @@ html[data-agy-jarvis="1"] .agy-j-resp-telem {
 }
 
 /* J7: Interactive Corner Arc Command Ring */
-html[data-agy-jarvis="1"] #agy-jarvis-hud-frame .agy-jf-tag {
+html[data-agy-jarvis="1"] #agy-jarvis-frame .agy-jf-tag {
   pointer-events: auto !important;
   cursor: pointer;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
   transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
-html[data-agy-jarvis="1"] #agy-jarvis-hud-frame .agy-jf-tag:hover {
+html[data-agy-jarvis="1"] #agy-jarvis-frame .agy-jf-tag:hover {
   color: #ffffff;
   border-color: rgba(var(--agy-j-rgb), 0.55);
   background: rgba(var(--agy-j-rgb), 0.16);
@@ -506,6 +509,20 @@ html[data-agy-jarvis="1"] #agy-jarvis-hud-frame .agy-jf-tag:hover {
 #agy-j-arc-ring .agy-jar-btn span {
   font: 500 9.5px/1.2 'SF Mono', ui-monospace, monospace;
   color: var(--agy-j-sec, #5cc8f5);
+}
+#agy-j-arc-ring .agy-jar-btn.agy-jar-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* J8: Live Audio & Token Stream Spectrum Ring on Composer Mini Arc Core */
+#agy-jarvis-composer-core .agy-j-eq-ring {
+  transform-origin: 18px 18px;
+  transform: scale(calc(0.86 + var(--agy-j-eq-lvl, 0) * 0.24));
+  opacity: calc(0.18 + var(--agy-j-eq-lvl, 0) * 0.82);
+  transition: transform 0.12s ease-out, opacity 0.16s ease-out;
 }
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-outer,
 html[data-agy-idle="1"] #agy-jarvis-composer-core .agy-arc-inner {

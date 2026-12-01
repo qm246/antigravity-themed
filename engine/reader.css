@@ -2242,3 +2242,99 @@ pre.agy-code-collapsed::after {
 @media (max-width: 780px) {
   .agy-focus-rail { display: none; }
 }
+
+/* N8: Adaptive Wallpaper Ambient Hairline Glow on Normal Mode Sidebar & Composer (0 live blur) */
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .surface-composer {
+  background-image: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.04) 0%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.34) 50%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.04) 100%) !important;
+  background-size: 100% 1px !important;
+  background-repeat: no-repeat !important;
+  background-position: top center !important;
+}
+html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
+  box-shadow: inset -1px 0 0 rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) !important;
+}
+
+/* N9: Quick Prompt Templates Pill & Popover */
+#agy-prompt-pill {
+  position: absolute;
+  top: -24px;
+  left: 14px;
+  z-index: 12;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: rgba(9, 13, 22, 0.86);
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
+  color: rgba(226, 232, 240, 0.78);
+  font: 500 10.5px/1.2 'SF Pro Text', -apple-system, sans-serif;
+  cursor: pointer;
+  opacity: 0.58;
+  transition: opacity 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+#agy-prompt-pill:hover {
+  opacity: 1;
+  color: #ffffff;
+  border-color: var(--agy-primary, #38bdf8);
+  transform: translateY(-1px);
+}
+#agy-prompt-menu {
+  position: fixed;
+  z-index: 99965;
+  width: 296px;
+  padding: 8px;
+  border-radius: 13px;
+  background: linear-gradient(168deg, rgba(11, 15, 25, 0.96), rgba(6, 9, 16, 0.98));
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 44px rgba(0, 0, 0, 0.76);
+  font-family: 'SF Pro Text', -apple-system, sans-serif;
+}
+#agy-prompt-menu .agy-pm-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 7px;
+  font: 600 10px/1.2 'SF Mono', ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  color: var(--agy-primary, #94a3b8);
+}
+#agy-prompt-menu .agy-pm-hdr button {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+#agy-prompt-menu .agy-pm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+#agy-prompt-menu .agy-pm-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+#agy-prompt-menu .agy-pm-item:hover {
+  background: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.13);
+  border-color: rgba(var(--agy-accent-rgb, 56, 189, 248), 0.42);
+}
+#agy-prompt-menu .agy-pm-item b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+#agy-prompt-menu .agy-pm-item span {
+  font-size: 10.5px;
+  color: #94a3b8;
+  line-height: 1.3;
+}

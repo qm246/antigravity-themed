@@ -898,6 +898,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="sphere" ${st.jarvisCore !== 'reactor' ? 'selected' : ''}>JW-4C Silk Neural</option>
                   <option value="reactor" ${st.jarvisCore === 'reactor' ? 'selected' : ''}>JW-4A Malibu Silk</option>
                 </select>
+                <select id="agy-jarvis-energy-select" title="Cường độ xoay & ánh sáng lõi JW-4C (Calm / Normal / Overdrive)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="calm" ${st.jarvisEnergy === 'calm' ? 'selected' : ''}>🌙 Calm</option>
+                  <option value="normal" ${(st.jarvisEnergy !== 'calm' && st.jarvisEnergy !== 'overdrive') ? 'selected' : ''}>◈ Normal</option>
+                  <option value="overdrive" ${st.jarvisEnergy === 'overdrive' ? 'selected' : ''}>⚡ Overdrive</option>
+                </select>
               </div>
             </div>
             <div class="agy-jarvis-skin-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
@@ -1660,7 +1665,19 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       jarvisCoreSel.addEventListener('change', (e) => {
         const cMode = e.target.value === 'reactor' ? 'reactor' : 'sphere';
         applyTheme({ jarvisMode: true, jarvisCore: cMode });
-        if (showQuickToast) showQuickToast(cMode === 'reactor' ? '◈ J.A.R.V.I.S. Core: Arc Reactor MK-85' : '◈ J.A.R.V.I.S. Core: Fibonacci Neural Sphere');
+        if (showQuickToast) showQuickToast(cMode === 'reactor' ? '◈ J.A.R.V.I.S. Core: JW-4A Malibu Silk' : '◈ J.A.R.V.I.S. Core: JW-4C Silk Neural');
+      });
+    }
+
+    const jarvisEnergySel = container.querySelector('#agy-jarvis-energy-select');
+    if (jarvisEnergySel) {
+      jarvisEnergySel.addEventListener('change', (e) => {
+        const em = (e.target.value === 'calm' || e.target.value === 'overdrive') ? e.target.value : 'normal';
+        applyTheme({ jarvisMode: true, jarvisEnergy: em });
+        if (showQuickToast) {
+          const m = { calm: '🌙 JW-4C Energy: Calm (Dịu nhẹ)', normal: '◈ JW-4C Energy: Normal', overdrive: '⚡ JW-4C Energy: Overdrive' };
+          showQuickToast(m[em]);
+        }
       });
     }
 
@@ -2000,17 +2017,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     const slider = container.querySelector('#agy-dim-slider');
     const valLabel = container.querySelector('#agy-dim-val');
-    slider.addEventListener('input', (e) => {
-      const v = parseInt(e.target.value, 10);
-      valLabel.textContent = v + '%';
-      applyTheme({ dimming: v }, { debounceSave: true });
-      refreshLivePreview({ dimming: v });
-    });
+    if (slider) {
+      slider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (valLabel) valLabel.textContent = v + '%';
+        applyTheme({ dimming: v }, { debounceSave: true });
+        refreshLivePreview({ dimming: v });
+      });
+    }
 
     const wpToggle = container.querySelector('#agy-wp-toggle');
-    wpToggle.addEventListener('change', (e) => {
-      applyTheme({ wpEnabled: e.target.checked });
-    });
+    if (wpToggle) {
+      wpToggle.addEventListener('change', (e) => {
+        applyTheme({ wpEnabled: e.target.checked });
+      });
+    }
 
     const modeImgBtn = container.querySelector('#agy-mode-image');
     const modeVidBtn = container.querySelector('#agy-mode-video');
@@ -2271,7 +2292,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const wpUpload = container.querySelector('#agy-wp-upload');
-    wpUpload.addEventListener('change', async (e) => {
+    if (wpUpload) wpUpload.addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
@@ -2473,7 +2494,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const importApply = container.querySelector('#agy-import-apply');
     const importMsg = container.querySelector('#agy-import-msg');
 
-    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
+    const CONFIG_IMPORT_KEYS = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'customGreetings', 'greetingFont', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'bootOperator', 'bootSfx', 'sketchReveal', 'tawaGreeting', 'uiPalette', 'adaptiveHex', 'customAccentHex', 'aiCardOpacity', 'glowIntensity', 'vignette', 'videoSpeed', 'videoPaused', 'pauseOnBlur', 'videoContrast', 'videoSaturate', 'thinkingGlow', 'nightDim', 'stealthTrigger', 'autoOptUpload', 'optMaxDim', 'zenMode', 'smoothLoop', 'codeTools', 'convMap', 'lineHeight', 'msgSpacing', 'hidePromo', 'autoCalm', 'uiCraft', 'ambientClock', 'homeParallax', 'microHud', 'composerPet', 'jarvisMode', 'jarvisBackdrop', 'jarvisVoiceCues', 'jarvisStyle', 'jarvisCore', 'jarvisEnergy', 'ambientSound', 'ambientVol', 'pomoPreset', 'focusMode', 'uiRadius', 'bgPos', 'bgZoom', 'batterySaver', 'batteryThreshold', 'codeFont', 'zebraTables', 'autoMediaProfile', 'mediaProfiles', 'savedProfiles', 'chatWidth', 'fontScale', 'customCss'];
     const applyImportedJson = (rawText) => {
       const parsed = JSON.parse(String(rawText || '').trim());
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -2557,7 +2578,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
 
     const resetBtn = container.querySelector('#agy-reset-btn');
-    resetBtn.addEventListener('click', () => {
+    if (resetBtn) resetBtn.addEventListener('click', () => {
       (ALL_STORAGE_KEYS || []).forEach((k) => { if (k) localStorage.removeItem(k); });
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
       const defMode = defTh.wallpaperVideo ? 'video' : 'image';
