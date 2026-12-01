@@ -298,13 +298,13 @@ pub fn run_doctor(paths: &AppPaths, sync_icon: bool, bench: bool) -> Result<bool
         }
     }
     let mut missing_mods = Vec::new();
-    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js"] {
+    for m in ["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js", "extras.js"] {
         if !paths.dist_dir.join(m).is_file() {
             missing_mods.push(m);
         }
     }
     if missing_mods.is_empty() {
-        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js, inspect.js, pet.js present");
+        println!("[OK] Lazy modules: studio.js, boot.js, reveal.js, palette.js, reader.js, jarvis.js, tools.js, ambient.js, inspect.js, pet.js, extras.js present");
     } else {
         healthy = false;
         println!("[WARN] Missing lazy module(s): {}", missing_mods.join(", "));
@@ -536,7 +536,7 @@ fn run_doctor_bench(paths: &AppPaths, media_port: u16) {
     let payload_sz = fs::metadata(&paths.payload_js).map(|m| m.len()).unwrap_or(0);
     let lazy_mods = [
         "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js",
-        "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js",
+        "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js", "extras.js",
     ];
     let mut lazy_total = 0u64;
     let mut lazy_present = 0usize;

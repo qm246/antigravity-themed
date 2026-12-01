@@ -13,6 +13,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   const FRAME_ID = 'agy-jarvis-frame';
   const CORE_ID = 'agy-jarvis-composer-core';
   const TELEM_ID = 'agy-jarvis-sb-telem';
+  const HDR_TICKER_ID = 'agy-jarvis-hdr-ticker';
 
   // J10: Curated 6 Vivid Tri-Color Stark Signature Palettes (zero legacy single-color skins)
   const SKIN_ORDER = ['malibu', 'mark85', 'friday', 'bifrost', 'kimoyo', 'tungsten'];
@@ -1505,6 +1506,23 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const modeEl = sbEl.querySelector('[data-jt="mode"]');
       if (modeEl) modeEl.textContent = stNow.jarvisBackdrop ? 'WEBGL2' : '4K VID';
     }
+
+    // V20: Header Telemetry Micro-Ticker synced via existing agy:telemetry (0 extra polling)
+    const htEl = document.getElementById(HDR_TICKER_ID);
+    if (htEl) {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const clkEl = htEl.querySelector('[data-jht="clk"]');
+      const cpuEl = htEl.querySelector('[data-jht="cpu"]');
+      const ramEl = htEl.querySelector('[data-jht="ram"]');
+      if (clkEl && clkEl.textContent !== hhmm) clkEl.textContent = hhmm;
+      if (d) {
+        const cpuStr = `CPU ${Math.round(cpuNum)}%`;
+        const ramStr = `RAM ${Math.round(ramPct * 100)}%`;
+        if (cpuEl && cpuEl.textContent !== cpuStr) cpuEl.textContent = cpuStr;
+        if (ramEl && ramEl.textContent !== ramStr) ramEl.textContent = ramStr;
+      }
+    }
   }
 
   function refreshTelemetryOnce() {
@@ -1665,6 +1683,32 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     }
   }
 
+  function mountHeaderTicker(shell, st) {
+    if (st && st.focusMode) {
+      const old = document.getElementById(HDR_TICKER_ID);
+      if (old) old.remove();
+      return;
+    }
+    const hdrHost = shell.querySelector('[data-main-content-header="true"]');
+    if (!hdrHost) return;
+    let el = document.getElementById(HDR_TICKER_ID);
+    if (!el || el.parentElement !== hdrHost) {
+      if (el) el.remove();
+      el = document.createElement('button');
+      el.id = HDR_TICKER_ID;
+      el.type = 'button';
+      el.title = 'J.A.R.V.I.S. Live Telemetry · Click mở Quick Palette (⌃⌥K)';
+      el.innerHTML = '<i class="agy-jht-dot" aria-hidden="true"></i><span data-jht="clk">--:--</span><span class="agy-jht-sep">·</span><span data-jht="cpu">CPU --%</span><span class="agy-jht-sep">·</span><span data-jht="ram">RAM --%</span>';
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playFuiSfx('skin');
+        if (typeof openQuickPalette === 'function') openQuickPalette();
+      });
+      hdrHost.appendChild(el);
+    }
+    applyTelemetryDom();
+  }
+
   function syncJarvis() {
     const st = getState();
     if (!st.jarvisMode) {
@@ -1693,6 +1737,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       mountHudFrame(curShell, curSt);
       mountComposerCore(curShell, curSt);
       mountSidebarTelemetry(curShell, curSt);
+      mountHeaderTicker(curShell, curSt);
       postWorkerState();
       syncAudioPump();
     });
@@ -1712,7 +1757,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     } else {
       parkWorkerCanvas();
     }
-    [FRAME_ID, CORE_ID, TELEM_ID, 'agy-jarvis-home-strip', 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
+    [FRAME_ID, CORE_ID, TELEM_ID, HDR_TICKER_ID, 'agy-jarvis-home-strip', 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });

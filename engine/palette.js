@@ -1140,6 +1140,13 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         run: () => { if (typeof window.__AGY_EXPORT_CODE__ === 'function') window.__AGY_EXPORT_CODE__('py'); }
       },
       {
+        icon: '⇄',
+        title: 'So sánh 2 khối Code (Code Diff Comparator)',
+        meta: 'Diff',
+        kw: 'diff compare so sanh code block patch wide inspector',
+        run: () => { if (typeof window.__AGY_OPEN_DIFF_COMPARE__ === 'function') window.__AGY_OPEN_DIFF_COMPARE__(); }
+      },
+      {
         icon: '◈',
         title: cur.focusMode ? 'Tắt Focus Mode (Hiện lại nền)' : 'Bật Focus Mode (Ẩn nền nhanh)',
         meta: '⌘⇧B',

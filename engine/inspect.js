@@ -139,6 +139,7 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
           });
         }));
       }
+      acts.appendChild(mkBtn('⇄ So sánh', () => openDiffComparator(sourceEl)));
       acts.appendChild(mkBtn('Copy', (b) => {
         if (typeof recordCopyRing === 'function') recordCopyRing(rawText, lang ? lang.toUpperCase().slice(0, 6) : 'CODE');
         copyText(rawText).then(() => {
@@ -566,5 +567,337 @@ window.__AGY_LAZY_INSPECT__ = function(helpers) {
     applyTf();
   }
 
-  return { openWideInspector, openChatFinder, exportConversationMarkdown, exportCodeBundle, openImageLightbox };
+  // N25: Pure-JS LCS Code Diff Comparator inside Wide Inspector (0 deps, 0 KB until opened)
+  function computeLineDiff(textA, textB) {
+    const splitLines = (s) => {
+      const norm = String(s || '').replace(/\r\n/g, '\n').replace(/\n$/, '');
+      return norm ? norm.split('\n') : [];
+    };
+    const a = splitLines(textA);
+    const b = splitLines(textB);
+    let pre = 0;
+    while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+    let suf = 0;
+    while (suf < (a.length - pre) && suf < (b.length - pre) && a[a.length - 1 - suf] === b[b.length - 1 - suf]) suf++;
+
+    const rows = [];
+    let added = 0;
+    let removed = 0;
+    let unchanged = pre + suf;
+
+    for (let k = 0; k < pre; k++) {
+      rows.push({ type: 'same', aNo: k + 1, bNo: k + 1, text: a[k] });
+    }
+
+    const ma = a.slice(pre, a.length - suf);
+    const mb = b.slice(pre, b.length - suf);
+    const m = ma.length;
+    const n = mb.length;
+
+    if (m === 0 || n === 0) {
+      for (let i = 0; i < m; i++) {
+        rows.push({ type: 'del', aNo: pre + i + 1, bNo: '', text: ma[i] });
+        removed++;
+      }
+      for (let j = 0; j < n; j++) {
+        rows.push({ type: 'add', aNo: '', bNo: pre + j + 1, text: mb[j] });
+        added++;
+      }
+    } else if (m <= 650 && n <= 650 && m * n <= 200000) {
+      const w = n + 1;
+      const dp = new Uint16Array((m + 1) * w);
+      for (let i = m - 1; i >= 0; i--) {
+        const rowOff = i * w;
+        const nextOff = (i + 1) * w;
+        for (let j = n - 1; j >= 0; j--) {
+          dp[rowOff + j] = ma[i] === mb[j]
+            ? (dp[nextOff + j + 1] + 1)
+            : Math.max(dp[nextOff + j], dp[rowOff + j + 1]);
+        }
+      }
+      let i = 0;
+      let j = 0;
+      while (i < m && j < n) {
+        if (ma[i] === mb[j]) {
+          rows.push({ type: 'same', aNo: pre + i + 1, bNo: pre + j + 1, text: ma[i] });
+          unchanged++;
+          i++;
+          j++;
+        } else if (dp[(i + 1) * w + j] >= dp[i * w + (j + 1)]) {
+          rows.push({ type: 'del', aNo: pre + i + 1, bNo: '', text: ma[i] });
+          removed++;
+          i++;
+        } else {
+          rows.push({ type: 'add', aNo: '', bNo: pre + j + 1, text: mb[j] });
+          added++;
+          j++;
+        }
+      }
+      while (i < m) {
+        rows.push({ type: 'del', aNo: pre + i + 1, bNo: '', text: ma[i] });
+        removed++;
+        i++;
+      }
+      while (j < n) {
+        rows.push({ type: 'add', aNo: '', bNo: pre + j + 1, text: mb[j] });
+        added++;
+        j++;
+      }
+    } else {
+      for (let i = 0; i < m; i++) {
+        rows.push({ type: 'del', aNo: pre + i + 1, bNo: '', text: ma[i] });
+        removed++;
+      }
+      for (let j = 0; j < n; j++) {
+        rows.push({ type: 'add', aNo: '', bNo: pre + j + 1, text: mb[j] });
+        added++;
+      }
+    }
+
+    const sufStartA = a.length - suf;
+    const sufStartB = b.length - suf;
+    for (let k = 0; k < suf; k++) {
+      rows.push({ type: 'same', aNo: sufStartA + k + 1, bNo: sufStartB + k + 1, text: a[sufStartA + k] });
+    }
+    return { rows, added, removed, unchanged };
+  }
+
+  function buildUnifiedDiff(rows, labelA, labelB) {
+    const out = [`--- ${labelA || 'Block A'}`, `+++ ${labelB || 'Block B'}`];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const prefix = r.type === 'add' ? '+' : (r.type === 'del' ? '-' : ' ');
+      out.push(`${prefix}${r.text}`);
+    }
+    return out.join('\n');
+  }
+
+  function openDiffComparator(preA) {
+    const prev = document.getElementById(WIDE_ID);
+    if (prev) prev.remove();
+    const { accent } = getActiveAccent();
+    const shell = findActiveShell();
+    const blocks = [];
+    if (shell) {
+      const pres = shell.querySelectorAll('[data-testid="agent-response"] pre, [data-side-panel-body="true"] pre');
+      for (let i = 0; i < pres.length; i++) {
+        const pre = pres[i];
+        if (pre.closest('.agy-mini-toc')) continue;
+        const raw = ((pre.querySelector('code') || pre).textContent || '').replace(/\n$/, '');
+        if (!raw.trim()) continue;
+        const lang = detectCodeLang(pre) || 'text';
+        const firstLine = (raw.split('\n').find((l) => l.trim()) || '').trim().slice(0, 38);
+        const lineCount = raw.split('\n').length;
+        blocks.push({
+          el: pre,
+          lang,
+          text: raw,
+          label: `#${blocks.length + 1} · ${lang.toUpperCase()} (${lineCount}L) — ${firstLine || 'block'}`
+        });
+      }
+    }
+
+    let selA = 'custom';
+    let selB = 'custom';
+    const matchIdx = preA ? blocks.findIndex((b) => b.el === preA) : -1;
+    if (matchIdx >= 0) {
+      selA = String(matchIdx);
+      if (blocks.length >= 2) selB = String(matchIdx === blocks.length - 1 ? matchIdx - 1 : matchIdx + 1);
+    } else if (blocks.length >= 2) {
+      selA = String(blocks.length - 2);
+      selB = String(blocks.length - 1);
+    } else if (blocks.length === 1) {
+      selA = '0';
+    }
+
+    let customA = '';
+    let customB = '';
+    let diffOnly = false;
+    let lastRows = [];
+    let debounceT = 0;
+
+    const wrap = document.createElement('div');
+    wrap.id = WIDE_ID;
+    const box = document.createElement('div');
+    box.className = 'agy-wide-box';
+
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,0.09);background:rgba(12,16,26,0.72);flex-wrap:wrap;';
+    const title = document.createElement('div');
+    title.style.cssText = 'display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;color:#f8fafc;';
+    title.innerHTML = `<span style="color:${accent};">⇄</span><span>Code Diff Comparator</span><span class="agy-diff-stats"><b class="agy-diff-stat-add" data-diff-add>+0</b><b class="agy-diff-stat-del" data-diff-del>-0</b></span>`;
+
+    const acts = document.createElement('div');
+    acts.style.cssText = 'display:flex;align-items:center;gap:6px;';
+    const mkBtn = (label, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'agy-code-pill';
+      b.textContent = label;
+      b.addEventListener('click', (e) => { e.stopPropagation(); onClick(b); });
+      return b;
+    };
+
+    const optHtml = () => blocks.map((b, i) => `<option value="${i}">${escapeHtml(b.label)}</option>`).join('')
+      + '<option value="custom">✎ Dán code tùy chỉnh...</option>';
+
+    const bar = document.createElement('div');
+    bar.className = 'agy-diff-bar';
+    bar.innerHTML = `
+      <label class="agy-diff-pick"><span class="agy-diff-tag is-a">A</span><select class="agy-diff-select" data-diff-sel="a">${optHtml()}</select></label>
+      <label class="agy-diff-pick"><span class="agy-diff-tag is-b">B</span><select class="agy-diff-select" data-diff-sel="b">${optHtml()}</select></label>
+    `;
+    const selElA = bar.querySelector('[data-diff-sel="a"]');
+    const selElB = bar.querySelector('[data-diff-sel="b"]');
+    selElA.value = selA;
+    selElB.value = selB;
+
+    const pasteWrap = document.createElement('div');
+    pasteWrap.className = 'agy-diff-paste-wrap';
+    pasteWrap.innerHTML = `
+      <textarea class="agy-diff-paste" data-diff-ta="a" rows="4" placeholder="Dán code nguồn A vào đây..." spellcheck="false"></textarea>
+      <textarea class="agy-diff-paste" data-diff-ta="b" rows="4" placeholder="Dán code đích B vào đây..." spellcheck="false"></textarea>
+    `;
+    const taA = pasteWrap.querySelector('[data-diff-ta="a"]');
+    const taB = pasteWrap.querySelector('[data-diff-ta="b"]');
+
+    const body = document.createElement('div');
+    body.className = 'agy-wide-body';
+    const diffView = document.createElement('div');
+    diffView.className = 'agy-diff-view';
+    body.appendChild(diffView);
+
+    const addBadge = title.querySelector('[data-diff-add]');
+    const delBadge = title.querySelector('[data-diff-del]');
+
+    const getSideText = (side) => {
+      const k = side === 'a' ? selA : selB;
+      if (k === 'custom') return side === 'a' ? customA : customB;
+      const idx = parseInt(k, 10);
+      return blocks[idx] ? blocks[idx].text : '';
+    };
+    const getSideLabel = (side) => {
+      const k = side === 'a' ? selA : selB;
+      if (k === 'custom') return side === 'a' ? 'Custom A' : 'Custom B';
+      const idx = parseInt(k, 10);
+      return blocks[idx] ? blocks[idx].label : (side === 'a' ? 'Block A' : 'Block B');
+    };
+
+    const renderDiff = () => {
+      const showPaste = selA === 'custom' || selB === 'custom';
+      pasteWrap.style.display = showPaste ? 'grid' : 'none';
+      taA.style.display = selA === 'custom' ? 'block' : 'none';
+      taB.style.display = selB === 'custom' ? 'block' : 'none';
+
+      const txtA = getSideText('a');
+      const txtB = getSideText('b');
+      const res = computeLineDiff(txtA, txtB);
+      lastRows = res.rows;
+      if (addBadge) addBadge.textContent = `+${res.added}`;
+      if (delBadge) delBadge.textContent = `-${res.removed}`;
+
+      if (!txtA && !txtB) {
+        diffView.innerHTML = '<div class="agy-diff-same-banner">Chọn 2 khối code ở trên hoặc dán code để bắt đầu so sánh</div>';
+        return;
+      }
+      if (res.added === 0 && res.removed === 0) {
+        diffView.innerHTML = `<div class="agy-diff-same-banner">✓ Hai khối code giống nhau hoàn toàn (${res.unchanged} dòng)</div>`;
+        return;
+      }
+
+      let outHtml = '';
+      if (!diffOnly) {
+        for (let i = 0; i < res.rows.length; i++) {
+          const r = res.rows[i];
+          const cls = r.type === 'add' ? 'is-add' : (r.type === 'del' ? 'is-del' : 'is-same');
+          const sig = r.type === 'add' ? '+' : (r.type === 'del' ? '-' : ' ');
+          outHtml += `<div class="agy-diff-row ${cls}"><span class="agy-diff-no">${r.aNo}</span><span class="agy-diff-no">${r.bNo}</span><span class="agy-diff-sign">${sig}</span><span class="agy-diff-txt">${escapeHtml(r.text)}</span></div>`;
+        }
+      } else {
+        let skipped = 0;
+        for (let i = 0; i < res.rows.length; i++) {
+          const r = res.rows[i];
+          if (r.type === 'same') {
+            skipped++;
+            continue;
+          }
+          if (skipped > 0) {
+            outHtml += `<div class="agy-diff-row is-sep"><span class="agy-diff-no">···</span><span class="agy-diff-no">···</span><span class="agy-diff-sign"></span><span class="agy-diff-txt">${skipped} dòng giống nhau đã thu gọn</span></div>`;
+            skipped = 0;
+          }
+          const cls = r.type === 'add' ? 'is-add' : 'is-del';
+          const sig = r.type === 'add' ? '+' : '-';
+          outHtml += `<div class="agy-diff-row ${cls}"><span class="agy-diff-no">${r.aNo}</span><span class="agy-diff-no">${r.bNo}</span><span class="agy-diff-sign">${sig}</span><span class="agy-diff-txt">${escapeHtml(r.text)}</span></div>`;
+        }
+        if (skipped > 0) {
+          outHtml += `<div class="agy-diff-row is-sep"><span class="agy-diff-no">···</span><span class="agy-diff-no">···</span><span class="agy-diff-sign"></span><span class="agy-diff-txt">${skipped} dòng giống nhau đã thu gọn</span></div>`;
+        }
+      }
+      diffView.innerHTML = outHtml;
+    };
+
+    acts.appendChild(mkBtn('Chỉ dòng đổi', (b) => {
+      diffOnly = !diffOnly;
+      b.classList.toggle('active', diffOnly);
+      renderDiff();
+    }));
+    acts.appendChild(mkBtn('⇄ Đảo A/B', () => {
+      const tmpS = selA; selA = selB; selB = tmpS;
+      const tmpC = customA; customA = customB; customB = tmpC;
+      selElA.value = selA;
+      selElB.value = selB;
+      taA.value = customA;
+      taB.value = customB;
+      renderDiff();
+    }));
+    acts.appendChild(mkBtn('Copy Diff', (b) => {
+      const patch = buildUnifiedDiff(lastRows, getSideLabel('a'), getSideLabel('b'));
+      if (typeof recordCopyRing === 'function') recordCopyRing(patch, 'DIFF');
+      copyText(patch).then(() => {
+        b.textContent = 'Copied Diff ✓'; b.classList.add('active');
+        setTimeout(() => { b.textContent = 'Copy Diff'; b.classList.remove('active'); }, 1200);
+      });
+    }));
+
+    selElA.addEventListener('change', () => { selA = selElA.value; renderDiff(); });
+    selElB.addEventListener('change', () => { selB = selElB.value; renderDiff(); });
+    const schedInput = () => {
+      if (debounceT) clearTimeout(debounceT);
+      debounceT = setTimeout(() => { debounceT = 0; renderDiff(); }, 120);
+    };
+    taA.addEventListener('input', () => { customA = taA.value; schedInput(); });
+    taB.addEventListener('input', () => { customB = taB.value; schedInput(); });
+
+    const wideAc = new AbortController();
+    const close = () => {
+      if (debounceT) { clearTimeout(debounceT); debounceT = 0; }
+      try { wideAc.abort(); } catch (e) {}
+      if (window.__AGY_WIDE_CLOSE__ === close) window.__AGY_WIDE_CLOSE__ = null;
+      wrap.remove();
+      if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
+      scheduleInspectGc();
+    };
+    window.__AGY_WIDE_CLOSE__ = close;
+    acts.appendChild(mkBtn('ESC ✕', close));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    }, { capture: true, signal: wideAc.signal });
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+
+    hdr.appendChild(title);
+    hdr.appendChild(acts);
+    box.appendChild(hdr);
+    box.appendChild(bar);
+    box.appendChild(pasteWrap);
+    box.appendChild(body);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    renderDiff();
+  }
+
+  return { openWideInspector, openChatFinder, exportConversationMarkdown, exportCodeBundle, openDiffComparator, openImageLightbox };
 };

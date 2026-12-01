@@ -21,7 +21,7 @@ const ASSET_KEYS: &[&str] = &[
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
-const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js"];
+const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js", "extras.js"];
 const STATIC_CSS_MODULES: &[&str] = &["base.css", "reader.css", "studio.css", "jarvis.css", "pet.css", "overlays.css", "home.css"];
 
 /// Compact pure CSS stylesheet while preserving `calc(...)`, strings, and media queries.
@@ -710,7 +710,7 @@ mod tests {
         let compiled = fs::read_to_string(&tmp_out).unwrap();
         let jsc_path = Path::new("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc");
         let use_node = std::process::Command::new("node").arg("--version").output().is_ok();
-        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"] {
+        for js_file in ["theme_payload.js", "studio.js", "boot.js", "reveal.js", "palette.js", "reader.js", "jarvis.js", "tools.js", "ambient.js", "inspect.js", "pet.js", "extras.js"] {
             let fp = tmp_dir.join(js_file);
             assert!(fp.is_file(), "Missing emitted JS module: {}", fp.display());
             if use_node {

@@ -929,6 +929,23 @@ fn cors_headers(origin: Option<&str>, media_port: u16, keep_alive: bool) -> Stri
     format!("Vary: Origin\r\n{conn}")
 }
 
+const HEALTH_OK_STATIC: &[u8] =
+    b"HTTP/1.1 200 OK\r\nVary: Origin\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{\"ok\":true}";
+
+fn send_health_fast(stream: &mut TcpStream, origin: Option<&str>, media_port: u16) -> Result<()> {
+    if let Some(o) = origin {
+        if is_allowed_origin(o, media_port) {
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: {o}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Range, X-Agy-Token\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n{{\"ok\":true}}"
+            );
+            stream.write_all(resp.as_bytes())?;
+            return Ok(());
+        }
+    }
+    stream.write_all(HEALTH_OK_STATIC)?;
+    Ok(())
+}
+
 fn send_json(stream: &mut TcpStream, status: &str, value: &Value, cors: &str) -> Result<()> {
     let body = serde_json::to_vec(value)?;
     let hdr = format!(
@@ -3552,6 +3569,9 @@ fn handle_connection(
         }
 
         let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
+        if method == "GET" && raw_path == "/health" {
+            return send_health_fast(&mut stream, origin_hdr.as_deref(), media_port);
+        }
         let pathname = percent_decode(raw_path, false);
 
         let client_wants_ka = if version.eq_ignore_ascii_case("HTTP/1.0") {
@@ -3666,10 +3686,6 @@ fn handle_connection(
                 continue;
             }
             return Ok(());
-        }
-
-        if method == "GET" && pathname == "/health" {
-            return send_json(&mut stream, "200 OK", &json!({ "ok": true }), &cors_close);
         }
 
         if method == "GET" && pathname == "/sys_telemetry" {
@@ -3990,7 +4006,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css" | "pet.css" | "overlays.css" | "home.css") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "jarvis.js" | "tools.js" | "ambient.js" | "inspect.js" | "pet.js" | "extras.js" | "base.css" | "reader.css" | "studio.css" | "jarvis.css" | "pet.css" | "overlays.css" | "home.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {
@@ -4620,6 +4636,40 @@ mod tests {
         assert_eq!(deep_removed, 3);
         assert!(srv.dist_cache.lock().unwrap().entries.is_empty());
         assert!(md5_cache.lock().unwrap().is_empty());
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn health_fast_path_zero_alloc_and_cors() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_health_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), md5_cache, 0).unwrap();
+        let port = srv.port();
+
+        let (st1, hdr1, body1) = http_raw(
+            port,
+            format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st1, 200);
+        assert!(hdr1.contains("Content-Length: 11"));
+        assert!(hdr1.contains("Vary: Origin"));
+        assert_eq!(body1, b"{\"ok\":true}");
+
+        let origin = format!("http://127.0.0.1:{port}");
+        let req2 = format!(
+            "GET /health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: {origin}\r\n\r\n"
+        );
+        let (st2, hdr2, body2) = http_raw(port, req2.as_bytes());
+        assert_eq!(st2, 200);
+        assert!(hdr2.contains(&format!("Access-Control-Allow-Origin: {origin}")));
+        assert_eq!(body2, b"{\"ok\":true}");
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

@@ -21,12 +21,13 @@
     window.__AGY_STUDIO_INST__ = null;
     window.__AGY_INSPECT_INST__ = null;
     window.__AGY_PET_INST__ = null;
+    window.__AGY_EXTRAS_INST__ = null;
     window.__AGY_TOOLS_INST__ = null;
     window.__AGY_AMBIENT_INST__ = null;
-    ['READER', 'JARVIS', 'STUDIO', 'PALETTE', 'BOOT', 'REVEAL', 'TOOLS', 'AMBIENT', 'INSPECT', 'PET'].forEach((k) => {
+    ['READER', 'JARVIS', 'STUDIO', 'PALETTE', 'BOOT', 'REVEAL', 'TOOLS', 'AMBIENT', 'INSPECT', 'PET', 'EXTRAS'].forEach((k) => {
       try { delete window[`__AGY_LAZY_${k}__`]; } catch (e) {}
     });
-    ['agy-reader-styles', 'agy-jarvis-styles', 'agy-studio-styles'].forEach((id) => {
+    ['agy-reader-styles', 'agy-jarvis-styles', 'agy-studio-styles', 'agy-overlays-styles', 'agy-home-styles', 'agy-pet-styles'].forEach((id) => {
       const staleCss = $id(id);
       if (staleCss) staleCss.remove();
     });
@@ -506,6 +507,7 @@
     const safeRelease = (name, openIds) => {
       if (openIds.some((id) => Boolean($id(id)))) return;
       if (name === 'inspect') window.__AGY_INSPECT_INST__ = null;
+      if (name === 'extras') window.__AGY_EXTRAS_INST__ = null;
       if (name === 'tools') window.__AGY_TOOLS_INST__ = null;
       releaseOneShotModule(name);
       released.push(name);
@@ -515,6 +517,9 @@
     safeRelease('studio', ['agy-custom-theme-modal-backdrop']);
     safeRelease('palette', ['agy-quick-palette-backdrop', 'agy-shortcut-sheet-backdrop']);
     safeRelease('inspect', ['agy-wide-inspector', 'agy-chat-finder', 'agy-img-lightbox']);
+    if (document.documentElement?.dataset.agyRedact !== '1') {
+      safeRelease('extras', ['agy-filmstrip-bar', 'agy-prompt-menu', 'agy-sel-toolbar']);
+    }
     safeRelease('tools', ['agy-scratch-drawer', 'agy-radial-menu']);
     window.__AGY_VOICE_CUE_CACHE__ = null;
     if (window.__AGY_SFX_CTX__ && window.__AGY_SFX_CTX__.state !== 'running') {
@@ -2702,6 +2707,7 @@
       if (!$id('agy-custom-theme-modal-backdrop')) { window.__AGY_STUDIO_INST__ = null; idleMods.push('studio'); }
       if (!$id('agy-quick-palette-backdrop')) idleMods.push('palette');
       if (!$id('agy-wide-inspector') && !$id('agy-chat-finder') && !$id('agy-img-lightbox')) { window.__AGY_INSPECT_INST__ = null; idleMods.push('inspect'); }
+      if (document.documentElement?.dataset.agyRedact !== '1' && !$id('agy-filmstrip-bar') && !$id('agy-prompt-menu') && !$id('agy-sel-toolbar')) { window.__AGY_EXTRAS_INST__ = null; idleMods.push('extras'); }
       const ambBusy = Boolean((st.ambientSound && st.ambientSound !== 'off') || (window.__AGY_POMO__ && window.__AGY_POMO__.active));
       if (!ambBusy && !$id('agy-sys-inspector')) { window.__AGY_AMBIENT_INST__ = null; idleMods.push('ambient'); }
       idleMods.forEach((m) => {
