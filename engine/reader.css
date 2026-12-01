@@ -1092,10 +1092,16 @@ html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="menu"],
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="listbox"],
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [data-radix-menu-content],
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="dialog"] {
-  background: rgba(9, 12, 19, 0.97) !important;
-  border: 1px solid rgba(255, 255, 255, 0.13) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 54px rgba(0, 0, 0, 0.82) !important;
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.97), rgba(6, 9, 16, 0.99)) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 20px 54px rgba(0, 0, 0, 0.84) !important;
   backdrop-filter: none !important;
+}
+html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="tooltip"] {
+  background: rgba(9, 13, 22, 0.97) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 10px 28px rgba(0, 0, 0, 0.72) !important;
+  color: #e2e8f0 !important;
 }
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="menuitem"][data-highlighted],
 html[data-agy-craft="1"] [data-radix-popper-content-wrapper] [role="option"][data-highlighted] {
@@ -2780,4 +2786,77 @@ html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-she
   #agy-conv-map {
     right: 6px;
   }
+}
+
+/* V11: Native Thinking / Tool-Call Accordion, Step-Plan & Changed-Files Cards (Normal Obsidian, 0 live blur) */
+html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"] {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(10, 14, 22, 0.42);
+  border-radius: 9px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"]:hover,
+html[data-agy-craft="1"] .agy-shell [data-testid="worked-for-collapsible"][aria-expanded="true"] {
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.30);
+  background: rgba(12, 16, 26, 0.72);
+  box-shadow: inset 2px 0 0 rgba(var(--agy-accent-rgb, 148, 163, 184), 0.65);
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="step-plan"] {
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.86), rgba(7, 10, 17, 0.92)) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) !important;
+  border-left: 2.5px solid var(--agy-primary, #94a3b8) !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.40) !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"] {
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.12) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"]:hover {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) !important;
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.50) !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card"] {
+  background: linear-gradient(168deg, rgba(11, 15, 24, 0.88), rgba(7, 10, 17, 0.94)) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.42) !important;
+  overflow: hidden;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card-header"] {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.06) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="load-older-messages-button"] {
+  border-radius: 999px !important;
+  background: rgba(11, 15, 24, 0.84) !important;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  transition: border-color 0.15s ease, transform 0.14s ease !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-testid="load-older-messages-button"]:hover {
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.56) !important;
+}
+
+/* V12: Sidebar Top Controls Polish (New Conversation & Project Headers) */
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"] {
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.24) !important;
+  background: linear-gradient(168deg, rgba(16, 22, 34, 0.72), rgba(10, 14, 22, 0.82)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+  border-radius: 10px !important;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease !important;
+}
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"]:hover {
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.52) !important;
+  background: linear-gradient(168deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.16), rgba(12, 17, 28, 0.88)) !important;
+}
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="new-conversation-button"]:active {
+  transform: scale(0.98) !important;
+}
+html[data-agy-craft="1"] .agy-shell .bg-sidebar [data-testid="project-header"] {
+  letter-spacing: 0.02em;
+  border-radius: 8px;
 }
