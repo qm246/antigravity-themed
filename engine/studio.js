@@ -58,16 +58,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
   }
 
   const PALETTE_META = {
-    'auto': { label: 'Theo Preset gốc', desc: 'Giữ màu sidebar & viền của preset nền hiện tại', swatch: '#64748b' },
-    'obsidian_ash': { label: 'Obsidian Ash', desc: 'Đen than & viền bạc mảnh tối giản', swatch: '#cbd5e1' },
-    'gothic_mist': { label: 'Gothic Mist', desc: 'Sương mù lạnh & ánh trăng xám thép (hợp rừng thông/mưa)', swatch: '#94a3b8' },
-    'storm_indigo': { label: 'Storm Indigo', desc: 'Bão đêm chàm lạnh sâu — cực hợp Night Sky 4K & mưa đêm', swatch: '#818cf8' },
-    'amber_dusk': { label: 'Amber Dusk', desc: 'Hoàng hôn trầm cổ điển — ấm mắt khi đọc code khuya', swatch: '#d4a373' },
-    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền pha nhấn đỏ ruby tối kiểu Gothic / Red Team', swatch: '#dc2626' },
-    'abyssal_pitch': { label: 'Abyssal Pitch', desc: 'Siêu tối gần OLED đen sâu, giảm chói tối đa', swatch: '#52525b' },
-    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối kèm nhấn xanh terminal dịu mắt', swatch: '#34d399' },
-    'adaptive': { label: 'Auto-Video Accent', desc: 'Tự lấy tông màu trầm hài hòa từ khung hình video', swatch: '#94a3b8' },
-    'custom': { label: 'Màu tự chọn', desc: 'Phối màu nhấn tùy chỉnh từ Color Picker', swatch: '#94a3b8' }
+    'auto': { label: 'Theo Preset gốc', desc: 'Giữ màu của preset nền', swatch: '#64748b', sec: '#94a3b8', bg: '#0c1018' },
+    'obsidian_ash': { label: 'Obsidian Ash', desc: 'Đen than & viền bạc mảnh', swatch: '#cbd5e1', sec: '#64748b', bg: '#080a0f' },
+    'gothic_mist': { label: 'Gothic Mist', desc: 'Sương lạnh & ánh trăng thép', swatch: '#94a3b8', sec: '#60a5fa', bg: '#090d15' },
+    'storm_indigo': { label: 'Storm Indigo', desc: 'Bão đêm chàm lạnh Night Sky', swatch: '#818cf8', sec: '#38bdf8', bg: '#080b16' },
+    'amber_dusk': { label: 'Amber Dusk', desc: 'Hoàng hôn trầm dịu mắt khuya', swatch: '#d4a373', sec: '#b45309', bg: '#0f0b09' },
+    'crimson_noir': { label: 'Crimson Noir', desc: 'Đen tuyền nhấn đỏ ruby Gothic', swatch: '#dc2626', sec: '#991b1b', bg: '#0d070a' },
+    'abyssal_pitch': { label: 'Abyssal Pitch', desc: 'OLED đen sâu giảm chói tối đa', swatch: '#a1a1aa', sec: '#3f3f46', bg: '#050609' },
+    'emerald_term': { label: 'Emerald Terminal', desc: 'Than tối nhấn xanh terminal dịu', swatch: '#34d399', sec: '#059669', bg: '#070d0c' },
+    'adaptive': { label: 'Auto-Video Accent', desc: 'Trích màu hài hòa từ video', swatch: '#94a3b8', sec: '#64748b', bg: '#0a0e16' },
+    'custom': { label: 'Màu tự chọn', desc: 'Phối màu từ Color Picker', swatch: '#cbd5e1', sec: '#94a3b8', bg: '#0a0d14' }
   };
 
   const BUBBLE_DESC = {
@@ -751,15 +751,24 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 </button>
               </div>
             </div>
-            <div style="display: flex; flex-wrap: wrap; gap: 7px;">
+            <div class="agy-pal-grid">
               ${UI_PALETTE_KEYS.map((key) => {
-                const pal = PALETTE_META[key] || { label: key, desc: '', swatch: '#94a3b8' };
+                const pal = PALETTE_META[key] || { label: key, desc: '', swatch: '#94a3b8', sec: '#64748b', bg: '#080b12' };
                 const isSel = st.uiPalette === key;
                 const dotColor = key === 'adaptive' ? (st.adaptiveHex || '#94a3b8') : (key === 'custom' ? curCustomHex : pal.swatch);
+                const secColor = pal.sec || dotColor;
                 return `
-                  <button type="button" class="agy-palette-chip" data-palette="${key}" title="${escapeHtml(pal.desc)}" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9999px; cursor: pointer; font-size: 11.5px; font-weight: ${isSel ? '600' : '400'}; border: ${isSel ? '1.5px solid #f8fafc' : '1px solid rgba(255,255,255,0.14)'}; background: ${isSel ? cardActiveBg : 'rgba(0,0,0,0.34)'}; color: ${isSel ? '#ffffff' : '#d4d4d8'};">
-                    <span style="width: 9px; height: 9px; border-radius: 50%; background: ${dotColor}; border: 1px solid rgba(255,255,255,0.35); flex-shrink: 0;"></span>
-                    <span>${escapeHtml(pal.label)}</span>
+                  <button type="button" class="agy-palette-chip agy-pal-card${isSel ? ' is-selected' : ''}" data-palette="${key}" title="${escapeHtml(pal.desc)}">
+                    <div class="agy-pal-strip" style="background: linear-gradient(135deg, ${pal.bg || '#080b12'}, rgba(255,255,255,0.035)); border-top: 2px solid ${dotColor};">
+                      <span class="agy-pal-dots">
+                        <i style="background: ${dotColor};"></i>
+                        <i style="background: ${secColor};"></i>
+                      </span>
+                    </div>
+                    <div class="agy-pal-info">
+                      <span class="agy-pal-name">${escapeHtml(pal.label)}</span>
+                      <span class="agy-pal-sub">${escapeHtml(pal.desc || '')}</span>
+                    </div>
                   </button>
                 `;
               }).join('')}
@@ -893,7 +902,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         ${activeTab === 'ux' ? `<div class="agy-tab-pane" data-pane="ux" style="display: block;">
           <div class="agy-st-card">
             <div class="agy-st-sec-title">Đọc văn bản &amp; Hiển thị Code</div>
-            <div class="agy-st-sec-sub">Tối ưu bố cục cột chat, font monospace và độ thoáng khi đọc tài liệu dài.</div>
+            <div class="agy-st-sec-sub">3 chế độ đọc nhanh 1 chạm hoặc tinh chỉnh cột chat, font monospace và độ thoáng.</div>
+            <div class="agy-read-preset-grid">
+              <button type="button" class="agy-read-preset-card${st.msgSpacing === 'compact' ? ' is-selected' : ''}" data-rpreset="compact">
+                <span class="agy-rp-title">⌨ Compact Code</span>
+                <span class="agy-rp-sub">94% · 1.50 · Wide · JetBrains</span>
+              </button>
+              <button type="button" class="agy-read-preset-card${(st.msgSpacing !== 'compact' && st.msgSpacing !== 'relaxed') ? ' is-selected' : ''}" data-rpreset="balanced">
+                <span class="agy-rp-title">◈ Balanced Craft</span>
+                <span class="agy-rp-sub">100% · 1.60 · Balanced · SF Mono</span>
+              </button>
+              <button type="button" class="agy-read-preset-card${st.msgSpacing === 'relaxed' ? ' is-selected' : ''}" data-rpreset="editorial">
+                <span class="agy-rp-title">📖 Wide Editorial</span>
+                <span class="agy-rp-sub">106% · 1.72 · Thoáng · Write-up</span>
+              </button>
+            </div>
             <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                 Khung đọc:
@@ -990,6 +1013,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <option value="subtle" ${st.jarvisGlow === 'subtle' ? 'selected' : ''}>◐ Viền Dịu</option>
                   <option value="normal" ${(st.jarvisGlow !== 'subtle' && st.jarvisGlow !== 'vivid') ? 'selected' : ''}>◈ Viền Chuẩn</option>
                   <option value="vivid" ${st.jarvisGlow === 'vivid' ? 'selected' : ''}>✦ Viền Rực</option>
+                </select>
+                <select id="agy-jarvis-hud-select" title="Mật độ khung HUD J.A.R.V.I.S. (Stealth / Tactical / Full)" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="stealth" ${st.jarvisHud === 'stealth' ? 'selected' : ''}>◎ HUD Stealth</option>
+                  <option value="tactical" ${(st.jarvisHud !== 'stealth' && st.jarvisHud !== 'full') ? 'selected' : ''}>◈ HUD Tactical</option>
+                  <option value="full" ${st.jarvisHud === 'full' ? 'selected' : ''}>⊞ HUD Full</option>
                 </select>
                 <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1;" title="Độ rực & ánh sáng 3D WebGL2 J.A.R.V.I.S. (70%–140%, 0-recalc)">
                   Rực
@@ -1809,6 +1837,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const jarvisHudSel = container.querySelector('#agy-jarvis-hud-select');
+    if (jarvisHudSel) {
+      jarvisHudSel.addEventListener('change', (e) => {
+        const hv = (e.target.value === 'stealth' || e.target.value === 'full') ? e.target.value : 'tactical';
+        applyTheme(getState().jarvisMode ? { jarvisHud: hv } : { jarvisMode: true, jarvisHud: hv });
+        if (showQuickToast) {
+          const m = { stealth: '◎ HUD Stealth (Ẩn khung thừa)', tactical: '◈ HUD Tactical (Cân đối)', full: '⊞ HUD Full (Telemetry tối đa)' };
+          showQuickToast(m[hv]);
+        }
+      });
+    }
+
     const jarvisChromaSl = container.querySelector('#agy-jarvis-chroma-slider');
     const jarvisChromaVal = container.querySelector('#agy-jarvis-chroma-val');
     if (jarvisChromaSl) {
@@ -1997,6 +2037,23 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ lineHeight: v }, { debounceSave: true });
       });
     }
+    const READING_PRESET_MAP = {
+      compact: { fontScale: 94, lineHeight: 150, msgSpacing: 'compact', chatWidth: 'wide', codeFont: 'jetbrains', label: '⌨ Compact Code (Wide)' },
+      balanced: { fontScale: 100, lineHeight: 160, msgSpacing: 'normal', chatWidth: 'balanced', codeFont: 'sf_mono', label: '◈ Balanced Craft' },
+      editorial: { fontScale: 106, lineHeight: 172, msgSpacing: 'relaxed', chatWidth: 'balanced', codeFont: 'sf_mono', label: '📖 Wide Editorial (1.72)' },
+    };
+    container.querySelectorAll('.agy-read-preset-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const key = card.dataset.rpreset || 'balanced';
+        const rp = READING_PRESET_MAP[key];
+        if (!rp) return;
+        const { label, ...cfg } = rp;
+        applyTheme(cfg);
+        if (showQuickToast) showQuickToast(label);
+        renderThemePanels(container);
+      });
+    });
+
     const spacingSel = container.querySelector('#agy-spacing-select');
     if (spacingSel) {
       spacingSel.addEventListener('change', (e) => {

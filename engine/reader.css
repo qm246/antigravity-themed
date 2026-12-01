@@ -1336,17 +1336,22 @@ html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .bg-sidebar {
 /* N9: Quick Prompt Templates Pill & Popover */
 #agy-prompt-pill {
   position: absolute;
-  top: -24px;
+  top: -26px;
   left: 14px;
   z-index: 12;
-  padding: 2.5px 9px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
   border-radius: 999px;
-  background: rgba(9, 13, 22, 0.86);
+  background: rgba(9, 13, 22, 0.88);
   border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
-  color: rgba(226, 232, 240, 0.78);
-  font: 500 10.5px/1.2 'SF Pro Text', -apple-system, sans-serif;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.82);
+  font: 500 10.5px/1 'SF Pro Text', -apple-system, sans-serif;
   cursor: pointer;
-  opacity: 0.58;
+  opacity: 0.66;
   transition: opacity 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 #agy-prompt-pill:hover {
@@ -1837,7 +1842,8 @@ html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"] {
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="step-plan-chip"]:hover {
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.22) !important;
-  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.50) !important;
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.52) !important;
+  transform: translateY(-0.5px);
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="changed-files-card"] {
   background: linear-gradient(168deg, rgba(11, 15, 24, 0.88), rgba(7, 10, 17, 0.94)) !important;
@@ -1897,14 +1903,21 @@ html[data-agy-craft="1"] .agy-shell [data-testid="revert-button"]:hover {
   color: #fda4af !important;
   background: rgba(244, 63, 94, 0.16) !important;
 }
+html[data-agy-craft="1"] .agy-shell [data-testid="user-message-media-scroll"] {
+  display: flex;
+  gap: 8px;
+  padding: 4px 2px;
+}
 html[data-agy-craft="1"] .agy-shell [data-testid="user-message-media-scroll"] img {
   border-radius: 10px;
-  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.26);
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  border: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.44);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="user-message-media-scroll"] img:hover {
   transform: translateY(-1px);
-  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.58);
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.62);
+  box-shadow: 0 0 0 1px rgba(var(--agy-accent-rgb, 148, 163, 184), 0.30), 0 8px 20px rgba(0, 0, 0, 0.56);
 }
 
 /* V16: Dual-Mode Context Chips (@file) & Composer Selector Pills (Normal Obsidian, 0 live blur) */
@@ -2237,4 +2250,33 @@ html[data-agy-craft="1"] .agy-shell [data-testid="cascade-system-message-toolbar
 }
 html[data-agy-craft="1"] .agy-shell [data-testid="status-loading-spinner"] {
   color: var(--agy-primary, #94a3b8) !important;
+}
+
+/* V23 & V26: Editorial / Compact Reading Modes & Composer Micro-Action Strip (Normal Obsidian, 0 live blur) */
+html[data-agy-craft="1"][data-agy-spacing="compact"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) :is(h2, h3) {
+  margin-top: 0.72em !important;
+  margin-bottom: 0.34em !important;
+}
+html[data-agy-craft="1"][data-agy-spacing="compact"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) pre {
+  margin-block: 0.45em !important;
+}
+html[data-agy-craft="1"][data-agy-spacing="relaxed"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) h2 {
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(var(--agy-accent-rgb, 148, 163, 184), 0.16);
+}
+html[data-agy-craft="1"][data-agy-spacing="relaxed"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) blockquote {
+  padding: 9px 14px !important;
+  margin-block: 0.78em !important;
+}
+html[data-agy-craft="1"][data-agy-spacing="relaxed"] :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) p {
+  margin-block: 0.68em !important;
+}
+html[data-agy-craft="1"] .agy-shell .surface-composer :is(button[aria-label="Add context"], button[aria-label="Record voice memo"]) {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease !important;
+}
+html[data-agy-craft="1"] .agy-shell .surface-composer :is(button[aria-label="Add context"], button[aria-label="Record voice memo"]):hover {
+  background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14) !important;
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }

@@ -1179,3 +1179,42 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="changed-files-card-revie
   background: rgba(var(--agy-j-sec-rgb), 0.16) !important;
   border-color: var(--agy-j-sec) !important;
 }
+
+/* V23, V24 & V26: J.A.R.V.I.S. HUD Density Presets (Stealth / Tactical / Full), Editorial Hairlines & Composer/Media Tri-Color (0 live blur) */
+html[data-agy-jarvis="1"][data-agy-jarvis-hud="stealth"] body :is(#agy-jarvis-frame, .agy-j-resp-hdr, .agy-j-resp-telem) {
+  display: none !important;
+}
+html[data-agy-jarvis="1"][data-agy-jarvis-hud="full"] body #agy-jarvis-frame .agy-jf-c {
+  opacity: 0.64 !important;
+}
+html[data-agy-jarvis="1"][data-agy-jarvis-hud="full"] body #agy-jarvis-hdr-ticker {
+  border-color: rgba(var(--agy-j-rgb), 0.52) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.16), 0 0 16px rgba(var(--agy-j-rgb), 0.22) !important;
+}
+html[data-agy-jarvis="1"][data-agy-jarvis-hud="full"] body .agy-j-resp-hdr {
+  border-bottom-color: rgba(var(--agy-j-rgb), 0.24) !important;
+}
+html[data-agy-jarvis="1"][data-agy-spacing="relaxed"] body :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) h2 {
+  border-bottom-color: rgba(var(--agy-j-rgb), 0.24) !important;
+}
+html[data-agy-jarvis="1"] body #agy-prompt-pill {
+  background: rgba(6, 11, 22, 0.90) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.34) !important;
+  color: var(--agy-j-hi, #e2f6ff) !important;
+}
+html[data-agy-jarvis="1"] body #agy-prompt-pill:hover {
+  border-color: var(--agy-j-accent) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-j-hi-rgb, 255, 255, 255), 0.14), 0 0 12px rgba(var(--agy-j-rgb), 0.20) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell .surface-composer :is(button[aria-label="Add context"], button[aria-label="Record voice memo"]):hover {
+  background: rgba(var(--agy-j-rgb), 0.16) !important;
+  border-color: var(--agy-j-accent) !important;
+  box-shadow: 0 0 10px rgba(var(--agy-j-rgb), 0.18) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="user-message-media-scroll"] img {
+  border-color: rgba(var(--agy-j-rgb), 0.34) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="user-message-media-scroll"] img:hover {
+  border-color: var(--agy-j-accent) !important;
+  box-shadow: 0 0 0 1px rgba(var(--agy-j-rgb), 0.45), 0 8px 20px rgba(0, 0, 0, 0.58) !important;
+}

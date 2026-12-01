@@ -129,6 +129,7 @@ pub fn cold_boot_preload_assets(jarvis_mode: bool) -> &'static [(&'static str, &
         &[
             ("base.css", "text/css; charset=utf-8"),
             ("reader.css", "text/css; charset=utf-8"),
+            ("reader.js", "application/javascript; charset=utf-8"),
             ("jarvis.css", "text/css; charset=utf-8"),
             ("jarvis.js", "application/javascript; charset=utf-8"),
         ]
@@ -136,6 +137,7 @@ pub fn cold_boot_preload_assets(jarvis_mode: bool) -> &'static [(&'static str, &
         &[
             ("base.css", "text/css; charset=utf-8"),
             ("reader.css", "text/css; charset=utf-8"),
+            ("reader.js", "application/javascript; charset=utf-8"),
         ]
     }
 }
@@ -4573,12 +4575,14 @@ mod tests {
     #[test]
     fn cold_boot_preload_adapts_to_jarvis_mode() {
         let normal = cold_boot_preload_assets(false);
-        assert_eq!(normal.len(), 2);
+        assert_eq!(normal.len(), 3);
         assert!(normal.contains(&("base.css", "text/css; charset=utf-8")));
         assert!(normal.contains(&("reader.css", "text/css; charset=utf-8")));
+        assert!(normal.contains(&("reader.js", "application/javascript; charset=utf-8")));
 
         let jarvis = cold_boot_preload_assets(true);
-        assert_eq!(jarvis.len(), 4);
+        assert_eq!(jarvis.len(), 5);
+        assert!(jarvis.contains(&("reader.js", "application/javascript; charset=utf-8")));
         assert!(jarvis.contains(&("jarvis.css", "text/css; charset=utf-8")));
         assert!(jarvis.contains(&("jarvis.js", "application/javascript; charset=utf-8")));
     }

@@ -1209,6 +1209,18 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         }
       },
       {
+        icon: '⊞',
+        title: 'Đổi mật độ HUD J.A.R.V.I.S. (Stealth ↔ Tactical ↔ Full)',
+        meta: (cur.jarvisHud || 'tactical').toUpperCase(),
+        kw: 'jarvis hud density stealth tactical full an khung minimal telemetry',
+        run: () => {
+          const order = ['stealth', 'tactical', 'full'];
+          const next = order[(order.indexOf(cur.jarvisHud || 'tactical') + 1) % order.length];
+          applyTheme(cur.jarvisMode ? { jarvisHud: next } : { jarvisMode: true, jarvisHud: next });
+          showQuickToast(`⊞ J.A.R.V.I.S. HUD: ${next.toUpperCase()}`);
+        }
+      },
+      {
         icon: '◆',
         title: 'J.A.R.V.I.S. Tri-Color: JP-2 Malibu Arc Palladium',
         meta: cur.jarvisStyle === 'malibu' && cur.jarvisMode ? 'Active' : 'JP-2',
