@@ -594,14 +594,31 @@ html[data-agy-idle="1"] #agy-aurora-bar > i {
   .agy-shell .surface-composer-card::before,
   #agy-ambient-clock .agy-clk-scan,
   #agy-home-reticles i,
-  #agy-aurora-bar > i {
+  #agy-aurora-bar > i,
+  #agy-composer-pet,
+  .agy-bg-ripple {
     animation: none !important;
+  }
+  #agy-cursor-aura,
+  .agy-bg-ripple,
+  html[data-agy-xfade]::after {
+    display: none !important;
+  }
+  #agy-read-progress > i,
+  #agy-ambient-clock,
+  #agy-conv-map button,
+  #agy-composer-pet,
+  .agy-shell .bg-sidebar {
+    transition: none !important;
   }
 }
 
 /* Crisp Keyboard Focus Accessibility */
 .agy-shell :is(button, a, [role="button"]):focus-visible,
 #agy-custom-theme-modal-dialog :is(button, input, select):focus-visible,
+#agy-studio-tabs .agy-st-tab:focus-visible,
+#agy-quick-palette-backdrop :is(input, button):focus-visible,
+#agy-conv-map button:focus-visible,
 #agy-sb-filter input:focus-visible,
 #agy-stats-pop button:focus-visible,
 #agy-wide-inspector button:focus-visible,

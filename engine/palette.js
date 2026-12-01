@@ -1773,15 +1773,24 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
   const input = box.querySelector('#agy-pal-input');
   const previewEl = box.querySelector('#agy-pal-preview');
   const listEl = box.querySelector('#agy-pal-list');
+  const prevFocusEl = (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected)
+    ? document.activeElement
+    : null;
+  backdrop.setAttribute('role', 'dialog');
+  backdrop.setAttribute('aria-modal', 'true');
+  backdrop.setAttribute('aria-label', 'Quick Command Palette');
   let filtered = [];
   let listButtons = [];
   let selIdx = 0;
 
   const palAc = new AbortController();
-  function close() {
+  function close(restoreFocus = true) {
     try { palAc.abort(); } catch (e) {}
     if (window.__AGY_PALETTE_CLOSE__ === close) window.__AGY_PALETTE_CLOSE__ = null;
     backdrop.remove();
+    if (restoreFocus && prevFocusEl && prevFocusEl.isConnected && typeof prevFocusEl.focus === 'function') {
+      try { prevFocusEl.focus({ preventScroll: true }); } catch (e) {}
+    }
     // P16: Auto-release lazy palette factory 8s after closing to keep V8 heap slim
     if (window.__AGY_PALETTE_GC_T__) clearTimeout(window.__AGY_PALETTE_GC_T__);
     window.__AGY_PALETTE_GC_T__ = setTimeout(() => {
@@ -1862,7 +1871,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.dataset.idx, 10) || 0;
         const picked = filtered[idx];
-        close();
+        close(false);
         if (picked && typeof picked.run === 'function') picked.run();
       });
     }
@@ -1891,7 +1900,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const picked = filtered[selIdx];
-      close();
+      close(false);
       if (picked && typeof picked.run === 'function') picked.run();
     }
   });

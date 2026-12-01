@@ -95,6 +95,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
     let mx = 0, my = 0, smx = 0, smy = 0;
     let ptrU = 0.5, ptrV = 0.5, ptrAct = 0, sPtrU = 0.5, sPtrV = 0.5, sPtrAct = 0, lastPtrActTs = 0;
+    let prevPtrU = 0.5, prevPtrV = 0.5, smoothVel = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
     let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
     let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
@@ -566,6 +567,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       sPtrU += (ptrU - sPtrU) * pLerp;
       sPtrV += (ptrV - sPtrV) * pLerp;
       sPtrAct += (targetAct - sPtrAct) * Math.min(1, dt * 5.0);
+      const du = sPtrU - prevPtrU, dv = sPtrV - prevPtrV;
+      prevPtrU = sPtrU;
+      prevPtrV = sPtrV;
+      const rawVel = step && dt > 0.001
+        ? Math.min(1.4, Math.hypot(du, dv) / Math.max(0.008, dt) * 0.45) * sPtrAct
+        : 0;
+      smoothVel += (rawVel - smoothVel) * Math.min(1, dt * 8.0);
       scxFrac += (cxFrac - scxFrac) * Math.min(1, dt * 8);
       scyFrac += (cyFrac - scyFrac) * Math.min(1, dt * 8);
       sClockRad += (clockRad - sClockRad) * Math.min(1, dt * 6);
@@ -580,7 +588,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       }
       if (step) {
         const eSpMul = energyMode === 'calm' ? 0.44 : (energyMode === 'overdrive' ? 1.82 : 1.0);
-        const sp = (1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1) * eSpMul;
+        const sp = (1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1 + smoothVel * 0.65) * eSpMul;
         rotY += dt * 0.28 * sp;
         rotX = 0.22 + smy * 0.16 + Math.sin(ts * 0.00042) * 0.06;
         ringA += dt * 0.16 * sp;
@@ -662,7 +670,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else {
         const tSec = ts * 0.001;
         const eWaveMul = energyMode === 'calm' ? 0.52 : (energyMode === 'overdrive' ? 1.50 : 1.0);
-        const wAmp = (0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06) * eWaveMul;
+        const wAmp = (0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06 + smoothVel * 0.045) * eWaveMul;
         rFloats = pushSilkWave(rFloats, 0.82, 0.58 + smy * 0.12, 0.28 + smx * 0.1, tSec * 1.15, 3, wAmp, 0.0, 72);
         rFloats = pushSilkWave(rFloats, 1.00, -0.72 - smy * 0.1, -0.42 + smx * 0.1, -tSec * 1.35, 4, wAmp * 1.1, 1.0, 72);
         rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);

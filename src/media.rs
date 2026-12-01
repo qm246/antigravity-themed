@@ -957,15 +957,19 @@ fn send_health_fast(stream: &mut TcpStream, origin: Option<&str>, media_port: u1
     Ok(())
 }
 
-fn send_json(stream: &mut TcpStream, status: &str, value: &Value, cors: &str) -> Result<()> {
-    let body = serde_json::to_vec(value)?;
-    let hdr = format!(
+fn send_json_bytes(stream: &mut TcpStream, status: &str, body: &[u8], cors: &str) -> Result<()> {
+    write!(
+        stream,
         "HTTP/1.1 {status}\r\n{cors}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         body.len()
-    );
-    stream.write_all(hdr.as_bytes())?;
-    stream.write_all(&body)?;
+    )?;
+    stream.write_all(body)?;
     Ok(())
+}
+
+fn send_json(stream: &mut TcpStream, status: &str, value: &Value, cors: &str) -> Result<()> {
+    let body = serde_json::to_vec(value)?;
+    send_json_bytes(stream, status, &body, cors)
 }
 
 fn send_text(stream: &mut TcpStream, status: &str, body: &str, cors: &str) -> Result<()> {
@@ -3351,22 +3355,43 @@ fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64
     Ok(())
 }
 
-fn telemetry_to_json(t: crate::sys::SystemTelemetry) -> Value {
-    json!({
-        "ok": true,
-        "cpuPct": t.cpu_pct,
-        "memUsedMb": t.mem_used_mb,
-        "memTotalMb": t.mem_total_mb,
-        "batteryPct": t.battery_pct,
-        "charging": t.charging,
-        "lowPower": t.low_power,
-        "thermalLevel": t.thermal_level,
-        "netRxKbps": t.net_rx_kbps,
-        "netTxKbps": t.net_tx_kbps,
-        "agyRamMb": t.agy_ram_mb,
-        "agyProcCount": t.agy_proc_count,
-        "daemonRamKb": t.daemon_ram_kb
-    })
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TelemetryPayload {
+    ok: bool,
+    cpu_pct: Option<u8>,
+    mem_used_mb: u64,
+    mem_total_mb: u64,
+    battery_pct: Option<u8>,
+    charging: bool,
+    low_power: bool,
+    thermal_level: u8,
+    net_rx_kbps: Option<u32>,
+    net_tx_kbps: Option<u32>,
+    agy_ram_mb: u64,
+    agy_proc_count: u16,
+    daemon_ram_kb: u64,
+}
+
+impl TelemetryPayload {
+    #[inline]
+    fn from_sys(t: crate::sys::SystemTelemetry) -> Self {
+        Self {
+            ok: true,
+            cpu_pct: t.cpu_pct,
+            mem_used_mb: t.mem_used_mb,
+            mem_total_mb: t.mem_total_mb,
+            battery_pct: t.battery_pct,
+            charging: t.charging,
+            low_power: t.low_power,
+            thermal_level: t.thermal_level,
+            net_rx_kbps: t.net_rx_kbps,
+            net_tx_kbps: t.net_tx_kbps,
+            agy_ram_mb: t.agy_ram_mb,
+            agy_proc_count: t.agy_proc_count,
+            daemon_ram_kb: t.daemon_ram_kb,
+        }
+    }
 }
 
 fn user_media_dir_signature(dir: &Path) -> String {
@@ -3425,10 +3450,19 @@ impl Drop for SseSlotGuard {
     }
 }
 
-fn write_sse_event(stream: &mut TcpStream, event_name: &str, data: &Value) -> std::io::Result<()> {
-    let payload = serde_json::to_string(data).unwrap_or_else(|_| "{}".into());
-    let frame = format!("event: {event_name}\ndata: {payload}\n\n");
-    stream.write_all(frame.as_bytes())?;
+fn write_sse_event_buf<T: serde::Serialize + ?Sized>(
+    stream: &mut TcpStream,
+    buf: &mut Vec<u8>,
+    event_name: &str,
+    data: &T,
+) -> std::io::Result<()> {
+    buf.clear();
+    let _ = write!(buf, "event: {event_name}\ndata: ");
+    if serde_json::to_writer(&mut *buf, data).is_err() {
+        buf.extend_from_slice(b"{}");
+    }
+    buf.extend_from_slice(b"\n\n");
+    stream.write_all(buf)?;
     stream.flush()
 }
 
@@ -3452,8 +3486,9 @@ fn handle_sse_events(
     stream.write_all(hdr.as_bytes())?;
     stream.flush()?;
 
+    let mut sse_buf: Vec<u8> = Vec::with_capacity(512);
     let mut last_t = crate::sys::system_telemetry();
-    if write_sse_event(stream, "telemetry", &telemetry_to_json(last_t)).is_err() {
+    if write_sse_event_buf(stream, &mut sse_buf, "telemetry", &TelemetryPayload::from_sys(last_t)).is_err() {
         return Ok(());
     }
     let mut last_media_sig = user_media_dir_signature(&paths.user_media_dir);
@@ -3481,7 +3516,7 @@ fn handle_sse_events(
             if cur_media_sig != last_media_sig {
                 last_media_sig = cur_media_sig;
                 let media = scan_user_media(paths, md5_cache);
-                if write_sse_event(stream, "media", &media).is_err() {
+                if write_sse_event_buf(stream, &mut sse_buf, "media", &media).is_err() {
                     return Ok(());
                 }
             }
@@ -3503,7 +3538,7 @@ fn handle_sse_events(
         if urgent || cpu_delta || ram_delta || heartbeat {
             last_t = cur_t;
             last_push = std::time::Instant::now();
-            if write_sse_event(stream, "telemetry", &telemetry_to_json(cur_t)).is_err() {
+            if write_sse_event_buf(stream, &mut sse_buf, "telemetry", &TelemetryPayload::from_sys(cur_t)).is_err() {
                 return Ok(());
             }
         }
@@ -3535,12 +3570,14 @@ fn handle_connection(
         if shutdown.load(Ordering::Relaxed) {
             return Ok(());
         }
-        let read_timeout = if req_idx == 0 {
-            Duration::from_secs(15)
-        } else {
-            Duration::from_millis(250)
-        };
-        stream.set_read_timeout(Some(read_timeout))?;
+        if req_idx <= 1 {
+            let read_timeout = if req_idx == 0 {
+                Duration::from_secs(15)
+            } else {
+                Duration::from_millis(250)
+            };
+            stream.set_read_timeout(Some(read_timeout))?;
+        }
 
         let header_end = loop {
             if let Some(pos) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
@@ -3570,7 +3607,11 @@ fn handle_connection(
         };
 
         let header_str = String::from_utf8_lossy(&pending[..header_end]).into_owned();
-        let leftover = pending.split_off(header_end + 4);
+        let leftover = if pending.len() > header_end + 4 {
+            pending.split_off(header_end + 4)
+        } else {
+            Vec::new()
+        };
         pending.clear();
 
         let mut lines = header_str.lines();
@@ -3738,10 +3779,14 @@ fn handle_connection(
         }
 
         if method == "GET" && pathname == "/sys_telemetry" {
-            let t = crate::sys::system_telemetry();
-            send_json(&mut stream, "200 OK", &telemetry_to_json(t), &cors)?;
+            let payload = TelemetryPayload::from_sys(crate::sys::system_telemetry());
+            let mut body = Vec::with_capacity(256);
+            serde_json::to_writer(&mut body, &payload)?;
+            send_json_bytes(&mut stream, "200 OK", &body, &cors)?;
             if keep_alive {
-                pending = leftover;
+                if !leftover.is_empty() {
+                    pending = leftover;
+                }
                 continue;
             }
             return Ok(());
@@ -4869,6 +4914,47 @@ mod tests {
             hdr2.contains("Cache-Control: public, max-age=86400\r\n"),
             "unexpected headers for unversioned asset: {hdr2}"
         );
+
+        srv.stop();
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn sys_telemetry_returns_camel_case_json() {
+        let root = std::env::temp_dir().join(format!(
+            "agy_tel_{}_{}",
+            std::process::id(),
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let paths = Arc::new(AppPaths::discover(Some(&root)));
+        let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
+        let mut srv = MediaServer::start(Arc::clone(&paths), md5_cache, 0).unwrap();
+        let port = srv.port();
+
+        let (st, hdr, body) = http_raw(
+            port,
+            format!("GET /sys_telemetry HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st, 200, "hdr={hdr}");
+        assert!(hdr.contains("Content-Type: application/json"), "hdr={hdr}");
+        let v: Value = serde_json::from_slice(&body).expect("valid sys_telemetry json");
+        assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(true));
+        for key in [
+            "cpuPct",
+            "memUsedMb",
+            "memTotalMb",
+            "batteryPct",
+            "charging",
+            "lowPower",
+            "thermalLevel",
+            "netRxKbps",
+            "netTxKbps",
+            "agyRamMb",
+            "agyProcCount",
+            "daemonRamKb",
+        ] {
+            assert!(v.get(key).is_some(), "missing key {key} in {v}");
+        }
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

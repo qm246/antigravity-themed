@@ -682,6 +682,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     if (rt && rt.style.transform) rt.style.transform = '';
   }
 
+  function syncCursorAuraDom(st) {
+    const root = document.documentElement;
+    const hide = !st || st.jarvisMode || !st.wpEnabled || st.focusMode || (root && root.dataset.agyIdle === '1');
+    if (!hide) return;
+    const aura = document.getElementById('agy-cursor-aura');
+    if (aura && aura.style.opacity !== '0') aura.style.opacity = '0';
+    if (!window.__AGY_PARALLAX_AC__) {
+      const mw = document.getElementById('agy-live-media-wrap');
+      if (mw && mw.style.transform) mw.style.transform = '';
+    }
+  }
+
   function syncHomeParallax(onHome, st) {
     const active = Boolean(onHome && st && st.homeParallax && st.wpEnabled && !st.focusMode && !document.hidden);
     if (!active) {
@@ -3586,6 +3598,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         else cachedUserMsgs.push(el);
       }
       msgCnt = allTurnEls.length;
+      window.__AGY_LAST_USER_CNT__ = cachedUserMsgs.length;
     }
     const hasChat = msgCnt > 0;
     syncHidePromo(shell, Boolean(st.hidePromo));
@@ -3615,6 +3628,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncAmbientClock(shell, Boolean(st.ambientClock), Boolean(st.focusMode));
       updateClockPomoSub();
     }
+    syncCursorAuraDom(st);
     const onHomeNow = !hasChat && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
     syncHomeParallax(onHomeNow, st);
     const staleHomePill = document.getElementById('agy-home-quick-pill');
@@ -3712,7 +3726,13 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       syncCodeBlocks(shell, Boolean(st.codeTools));
       if (contentChanged) syncTableTools(shell, Boolean(st.codeTools));
     }
-    syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode), cachedUserMsgs);
+    const wantMap = Boolean(st.convMap) && !st.focusMode;
+    const userCnt = cachedUserMsgs ? cachedUserMsgs.length : (window.__AGY_LAST_USER_CNT__ || 0);
+    const mapSig = wantMap ? `${curPath}|${msgCnt}|${window.__AGY_PIN_VER__ || 0}` : '0';
+    if (window.__AGY_SYNC_MAP_SIG__ !== mapSig || (wantMap && userCnt >= 3 && !document.getElementById(MAP_ID))) {
+      window.__AGY_SYNC_MAP_SIG__ = mapSig;
+      syncConvMap(shell, Boolean(st.convMap), Boolean(st.focusMode), cachedUserMsgs);
+    }
   }
 
   function cleanup() {
@@ -3731,6 +3751,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     window.__AGY_DOM_SCAN_TS__ = 0;
     window.__AGY_DOM_SCAN_CNT__ = -1;
+    window.__AGY_LAST_USER_CNT__ = 0;
+    window.__AGY_SYNC_MAP_SIG__ = '';
     clearTurnFilterDom();
     removePinBar();
     unwrapRedactions();

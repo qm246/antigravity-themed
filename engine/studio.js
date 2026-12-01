@@ -271,10 +271,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
   function openCustomThemeModal() {
     ensureStudioStyles();
+    const activeEl = document.activeElement;
+    if (activeEl && activeEl !== document.body && activeEl.isConnected && (!activeEl.closest || !activeEl.closest('#agy-custom-theme-modal-backdrop'))) {
+      window.__AGY_STUDIO_PREV_FOCUS__ = activeEl;
+    }
     let backdrop = document.getElementById('agy-custom-theme-modal-backdrop');
     if (!backdrop) {
       backdrop = document.createElement('div');
       backdrop.id = 'agy-custom-theme-modal-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.setAttribute('aria-label', 'Custom Theme Studio');
       backdrop.style.cssText = `
         position: fixed;
         inset: 0;
@@ -438,6 +445,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
         });
         backdrop.remove();
+        const prevFocus = window.__AGY_STUDIO_PREV_FOCUS__;
+        window.__AGY_STUDIO_PREV_FOCUS__ = null;
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+          try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
+        }
         // P9: Reclaim 142KB Studio closure RAM 15s after closing (reloads from daemon RAM Gzip cache in <3ms)
         if (window.__AGY_STUDIO_GC_T__) clearTimeout(window.__AGY_STUDIO_GC_T__);
         window.__AGY_STUDIO_GC_T__ = setTimeout(() => {
@@ -623,10 +635,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const pvOvRgb = mainTheme.overlayRgb || '7, 10, 16';
 
     container.innerHTML = `
-      <div id="agy-studio-tabs" class="agy-st-tabs">
-        <button type="button" class="agy-st-tab${activeTab === 'media' ? ' active' : ''}" data-tab="media">🎬 Nền &amp; Video</button>
-        <button type="button" class="agy-st-tab${activeTab === 'style' ? ' active' : ''}" data-tab="style">🎨 Màu &amp; Khung</button>
-        <button type="button" class="agy-st-tab${activeTab === 'ux' ? ' active' : ''}" data-tab="ux">✨ Trải nghiệm</button>
+      <div id="agy-studio-tabs" class="agy-st-tabs" role="tablist" aria-label="Studio Sections">
+        <button type="button" role="tab" aria-selected="${activeTab === 'media' ? 'true' : 'false'}" tabindex="${activeTab === 'media' ? '0' : '-1'}" class="agy-st-tab${activeTab === 'media' ? ' active' : ''}" data-tab="media">🎬 Nền &amp; Video</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'style' ? 'true' : 'false'}" tabindex="${activeTab === 'style' ? '0' : '-1'}" class="agy-st-tab${activeTab === 'style' ? ' active' : ''}" data-tab="style">🎨 Màu &amp; Khung</button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'ux' ? 'true' : 'false'}" tabindex="${activeTab === 'ux' ? '0' : '-1'}" class="agy-st-tab${activeTab === 'ux' ? ' active' : ''}" data-tab="ux">✨ Trải nghiệm</button>
         <div style="margin-left: auto; display: flex; align-items: center; gap: 6px;">
           <button id="agy-focus-mode-btn" type="button" title="Ẩn/hiện nhanh nền sang đen trơn (⌘⇧B)" style="padding: 4.5px 10px; border-radius: 8px; background: ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.focusMode ? mainTheme.primary : 'rgba(255,255,255,0.15)'}; color: ${st.focusMode ? '#090b10' : '#e4e4e7'}; font-size: 11.5px; font-weight: ${st.focusMode ? '600' : '500'}; cursor: pointer; white-space: nowrap;">
             ${st.focusMode ? '● Focus: ON' : 'Focus (⌘⇧B)'}
@@ -1396,13 +1408,29 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }, 95);
     }
 
-    container.querySelectorAll('.agy-st-tab').forEach((tabBtn) => {
-      tabBtn.addEventListener('click', () => {
+    const tabButtons = Array.from(container.querySelectorAll('.agy-st-tab'));
+    tabButtons.forEach((tabBtn, tIdx) => {
+      const activateTab = (target, focusAfter) => {
         cancelHoverPreview(true);
-        const target = tabBtn.dataset.tab || 'media';
         if (window.__AGY_STUDIO_TAB__ === target) return;
         window.__AGY_STUDIO_TAB__ = target;
         renderThemePanels(container);
+        if (focusAfter) {
+          const nextBtn = container.querySelector(`.agy-st-tab[data-tab="${target}"]`);
+          if (nextBtn) nextBtn.focus({ preventScroll: true });
+        }
+      };
+      tabBtn.addEventListener('click', () => activateTab(tabBtn.dataset.tab || 'media', false));
+      tabBtn.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+        e.preventDefault();
+        let nextIdx = tIdx;
+        if (e.key === 'ArrowRight') nextIdx = (tIdx + 1) % tabButtons.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (tIdx - 1 + tabButtons.length) % tabButtons.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabButtons.length - 1;
+        const nextBtn = tabButtons[nextIdx];
+        if (nextBtn) activateTab(nextBtn.dataset.tab || 'media', true);
       });
     });
 

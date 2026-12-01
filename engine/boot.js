@@ -507,7 +507,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
 
   function mountBootSequence(isReplay = false, modeArg = '') {
     const st = getState();
-    if (!isReplay && !st.bootIntro) {
+    const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (!isReplay && (!st.bootIntro || prefersReducedMotion)) {
       const pre = document.getElementById('agy-boot-precurtain');
       if (pre) pre.remove();
       return;
@@ -1529,7 +1530,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
 
     const m0 = getMetrics();
     let usedWorker = false;
-    if (fxCanvas && typeof fxCanvas.transferControlToOffscreen === 'function' && typeof Worker !== 'undefined') {
+    if (!prefersReducedMotion && fxCanvas && typeof fxCanvas.transferControlToOffscreen === 'function' && typeof Worker !== 'undefined') {
       try {
         const off = fxCanvas.transferControlToOffscreen();
         const blob = new Blob([`(${bootWorkerMain.toString()})();`], { type: 'application/javascript' });

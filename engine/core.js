@@ -2270,10 +2270,10 @@
         if (window.__AGY_JARVIS_DEFER_RAF__) cancelAnimationFrame(window.__AGY_JARVIS_DEFER_RAF__);
         window.__AGY_JARVIS_DEFER_RAF__ = requestAnimationFrame(() => {
           window.__AGY_JARVIS_DEFER_RAF__ = 0;
-          syncJarvisMode(getState());
+          syncJarvisMode(getState(), true);
         });
       } else {
-        syncJarvisMode(st);
+        syncJarvisMode(st, true);
       }
       if (overrides.focusMode !== undefined || overrides.microHud !== undefined || overrides.jarvisMode !== undefined || overrides.masterMute !== undefined || overrides.composerPet !== undefined) {
         syncReaderTools();
@@ -2383,6 +2383,7 @@
     if (window.__AGY_GREET_T__) { clearTimeout(window.__AGY_GREET_T__); window.__AGY_GREET_T__ = 0; }
     window.__AGY_SHELL_EL__ = window.__AGY_HOLE_EL__ = window.__AGY_SIDE_EL__ = window.__AGY_SIDE_WRAP_EL__ = window.__AGY_LAST_SIDE_OPEN__ = window.__AGY_GREET_EL__ = window.__AGY_SB_SCROLLER__ = window.__AGY_INTERCEPT_GREETING__ = null;
     window.__AGY_TBO_SIG__ = '';
+    window.__AGY_JARVIS_SYNC_SIG__ = '';
     window.__AGY_HIBERNATED_VID__ = null;
     window.__AGY_USE_BAKED_GLASS__ = false;
     invalidateStateCache();
@@ -3043,9 +3044,10 @@
   window.__AGY_SYNC_DOCKED_SETTINGS__ = syncDockedSettings;
   window.__AGY_OPEN_NATIVE_SETTINGS__ = openNativeSettings;
 
-  function syncJarvisMode(stOverride) {
+  function syncJarvisMode(stOverride, force = false) {
     const st = stOverride || getState();
     if (!st.jarvisMode) {
+      window.__AGY_JARVIS_SYNC_SIG__ = '';
       if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
         if (typeof window.__AGY_SFX__ === 'function') window.__AGY_SFX__('mode_off', { jarvis: true });
         try { window.__AGY_JARVIS_CLEANUP__(); } catch (e) {}
@@ -3057,6 +3059,30 @@
       window.__AGY_JARVIS_VOICE_CUE__('online');
     }
     if (typeof window.__AGY_JARVIS_SYNC__ === 'function') {
+      const rootEl = document.documentElement;
+      const jSig = [
+        st.jarvisStyle || 'malibu',
+        st.jarvisBackdrop ? 1 : 0,
+        st.jarvisHud ? 1 : 0,
+        st.jarvisCore || 'sphere',
+        st.jarvisEnergy || 'normal',
+        st.jarvisChroma ?? 94,
+        st.jarvisTelemetry !== false ? 1 : 0,
+        st.focusMode ? 1 : 0,
+        st.wpEnabled ? 1 : 0,
+        st.ambientClock ? 1 : 0,
+        st.dimming ?? 28,
+        window.__AGY_LAST_SIDE_OPEN__ ? 1 : 0,
+        rootEl && rootEl.dataset.agyThink === '1' ? 1 : 0,
+        rootEl && rootEl.dataset.agyIdle === '1' ? 1 : 0,
+        window.__AGY_DOM_SCAN_CNT__ ?? -1,
+        location.pathname + location.search,
+        $id('agy-jarvis-frame') ? 1 : 0,
+        $id('agy-jarvis-hdr-ticker') ? 1 : 0,
+        $id('agy-jarvis-backdrop-canvas') ? 1 : 0,
+      ].join('|');
+      if (!force && window.__AGY_JARVIS_SYNC_SIG__ === jSig) return;
+      window.__AGY_JARVIS_SYNC_SIG__ = jSig;
       window.__AGY_JARVIS_SYNC__();
       return;
     }
@@ -3065,6 +3091,7 @@
     loadLazyModule('jarvis')
       .then((fn) => {
         window.__AGY_JARVIS_LOADING__ = false;
+        window.__AGY_JARVIS_SYNC_SIG__ = '';
         if (typeof fn === 'function' && getState().jarvisMode) fn(window.__AGY_INTERNAL__);
       })
       .catch(() => { window.__AGY_JARVIS_LOADING__ = false; });

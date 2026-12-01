@@ -191,10 +191,17 @@ html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"] {
   transition: border-color 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"]:hover {
-  border-color: rgba(var(--agy-j-rgb), 0.28) !important;
+  border-color: rgba(var(--agy-j-rgb), 0.32) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 10px 26px rgba(0, 0, 0, 0.40) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 26px rgba(0, 0, 0, 0.40),
+    0 0 0 0.5px rgba(var(--agy-j-rgb), 0.16) !important;
+}
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"] :is(p, li, td, th, h1, h2, h3, h4, blockquote) {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.52);
+}
+html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"] :is(pre, code) {
+  text-shadow: none;
 }
 html[data-agy-jarvis="1"] body .agy-shell [data-testid="agent-response"]::before {
   content: "";
