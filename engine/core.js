@@ -2000,7 +2000,7 @@
     cleanupOutgoingVideo();
     rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-studio-craft-style', 'agy-aurora-bar', 'agy-scroll-pill', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
     document.documentElement.removeAttribute('data-agy-safe-mode');
-    ['agyCleanShot', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyCraft', 'agyIdle', 'agyJarvis', 'agyJarvisStyle'].forEach((k) => {
+    ['agyCleanShot', 'agyRedact', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyCraft', 'agyIdle', 'agyJarvis', 'agyJarvisStyle'].forEach((k) => {
       delete document.documentElement.dataset[k];
     });
     ['--agy-primary', '--agy-sec-color', '--agy-sec-glow', '--agy-accent-rgb', '--agy-react-base-rgb', '--agy-border', '--agy-main-glow', '--agy-raw-glow', '--agy-sb-outer-bg', '--agy-sb-hover', '--agy-ui-ink', '--agy-ui-muted', '--agy-hdr-bg', '--agy-hdr-border', '--agy-ug-bg', '--agy-bg-pos', '--agy-av-sz', '--agy-uav-pad', '--agy-aav-sz', '--agy-aav-pad', '--agy-aav-min', '--agy-av-rad', '--agy-uav-url', '--agy-aav-url', '--agy-btn-bg', '--agy-modal-bg', '--agy-modal-hdr-bg', '--agy-ai-bg', '--agy-ai-border', '--agy-pad-card', '--agy-bub-bg', '--agy-bub-fg', '--agy-bub-frame', '--agy-bub-shadow', '--agy-bub-pad', '--agy-bub-inner-border', '--agy-bub-txt-shadow', '--agy-comp-bg', '--agy-comp-pad', '--agy-comp-shadow', '--agy-comp-card-bg', '--agy-comp-inner-border', '--agy-pill-bg', '--agy-pill-fg', '--agy-pill-border', '--agy-pill-hover-bg', '--agy-stealth-op', '--agy-stealth-svg', '--agy-rad', '--agy-rad-sm', '--agy-rad-bub', '--agy-rad-bub-in', '--agy-rad-comp', '--agy-rad-card', '--agy-lh', '--agy-font-scale'].forEach((p) => {
@@ -2729,6 +2729,9 @@
         const next = !cur.jarvisMode;
         applyTheme({ jarvisMode: next }, { crossfade: true });
         showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J để thoát)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT (Đã về Obsidian Craft)');
+      } else if (code === 'KeyR') {
+        e.preventDefault();
+        if (typeof window.__AGY_TOGGLE_REDACT__ === 'function') window.__AGY_TOGGLE_REDACT__();
       } else if (code === 'ArrowUp' || code === 'ArrowDown') {
         e.preventDefault();
         const curDim = Number(getState().dimming) || 69;

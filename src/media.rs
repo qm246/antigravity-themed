@@ -14,7 +14,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -113,6 +113,7 @@ pub struct MediaServer {
     port: u16,
     auth_token: Option<String>,
     shutdown: Arc<AtomicBool>,
+    sse_wake: Arc<(Mutex<bool>, Condvar)>,
     dist_cache: DistCache,
     handle: Option<JoinHandle<()>>,
 }
@@ -138,6 +139,8 @@ impl MediaServer {
 
         let shutdown = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&shutdown);
+        let sse_wake = Arc::new((Mutex::new(false), Condvar::new()));
+        let sse_wake_srv = Arc::clone(&sse_wake);
         let sse_clients = Arc::new(AtomicUsize::new(0));
         let mut init_entries = HashMap::new();
         for css_name in ["base.css", "reader.css", "studio.css", "jarvis.css"] {
@@ -171,7 +174,7 @@ impl MediaServer {
             .name("agy-media-http".into())
             .stack_size(256 * 1024)
             .spawn(move || {
-                const POOL_WORKERS: usize = 4;
+                const POOL_WORKERS: usize = 6;
                 let (tx, rx) = mpsc::channel::<TcpStream>();
                 let shared_rx = Arc::new(Mutex::new(rx));
                 let mut workers: Vec<JoinHandle<()>> = Vec::with_capacity(POOL_WORKERS);
@@ -183,6 +186,7 @@ impl MediaServer {
                     let dc = Arc::clone(&dist_cache_srv);
                     let t = Arc::clone(&token_arc);
                     let sh = Arc::clone(&flag);
+                    let sw = Arc::clone(&sse_wake_srv);
                     let sc = Arc::clone(&sse_clients);
                     if let Ok(jh) = thread::Builder::new()
                         .name(format!("agy-media-w{idx}"))
@@ -203,6 +207,7 @@ impl MediaServer {
                                             port,
                                             t.as_deref(),
                                             &sh,
+                                            &sw,
                                             &sc,
                                         );
                                     }
@@ -244,6 +249,7 @@ impl MediaServer {
             port,
             auth_token,
             shutdown,
+            sse_wake,
             dist_cache,
             handle: Some(handle),
         })
@@ -265,6 +271,10 @@ impl MediaServer {
 
     pub fn stop(&mut self) {
         self.shutdown.store(true, Ordering::SeqCst);
+        if let Ok(mut stopped) = self.sse_wake.0.lock() {
+            *stopped = true;
+            self.sse_wake.1.notify_all();
+        }
         let _ = TcpStream::connect_timeout(
             &SocketAddr::from(([127, 0, 0, 1], self.port)),
             Duration::from_millis(200),
@@ -3052,8 +3062,7 @@ fn serve_file(
             );
             stream.write_all(hdr.as_bytes())?;
             if !head_only {
-                file.seek(SeekFrom::Start(start))?;
-                stream_copy_exact(&mut file, stream, len)?;
+                stream_file_range(&mut file, stream, start, len)?;
             }
             return Ok(());
         }
@@ -3064,9 +3073,84 @@ fn serve_file(
     );
     stream.write_all(hdr.as_bytes())?;
     if !head_only {
-        stream_copy_exact(&mut file, stream, size)?;
+        stream_file_range(&mut file, stream, 0, size)?;
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn sendfile_macos_exact(
+    file: &File,
+    stream: &TcpStream,
+    mut offset: u64,
+    mut remaining: u64,
+) -> std::io::Result<u64> {
+    use std::os::unix::io::AsRawFd;
+    extern "C" {
+        fn sendfile(
+            fd: std::ffi::c_int,
+            s: std::ffi::c_int,
+            offset: i64,
+            len: *mut i64,
+            hdtr: *mut std::ffi::c_void,
+            flags: std::ffi::c_int,
+        ) -> std::ffi::c_int;
+    }
+    let fd = file.as_raw_fd();
+    let sock = stream.as_raw_fd();
+    let mut total_sent = 0u64;
+    while remaining > 0 {
+        let mut chunk = remaining.min(16 * 1024 * 1024) as i64;
+        let rc = unsafe { sendfile(fd, sock, offset as i64, &mut chunk, std::ptr::null_mut(), 0) };
+        if chunk > 0 {
+            let sent = chunk as u64;
+            offset += sent;
+            remaining = remaining.saturating_sub(sent);
+            total_sent += sent;
+        }
+        if rc == 0 {
+            if chunk == 0 {
+                break;
+            }
+            continue;
+        }
+        let err = std::io::Error::last_os_error();
+        match err.raw_os_error() {
+            Some(4) => continue, // EINTR
+            Some(35) => {
+                // EAGAIN: retry if partial progress was made
+                if chunk == 0 {
+                    return Err(err);
+                }
+                continue;
+            }
+            _ => return Err(err),
+        }
+    }
+    Ok(total_sent)
+}
+
+fn stream_file_range(
+    file: &mut File,
+    stream: &mut TcpStream,
+    start: u64,
+    len: u64,
+) -> Result<()> {
+    if len == 0 {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        match sendfile_macos_exact(file, stream, start, len) {
+            Ok(_) => return Ok(()),
+            Err(e) if matches!(e.raw_os_error(), Some(22 | 38 | 45)) => {
+                // EINVAL / ENOTSOCK / ENOTSUP: fallback cleanly to buffered stream copy
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    file.seek(SeekFrom::Start(start))?;
+    stream_copy_exact(file, stream, len)
 }
 
 fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64) -> Result<()> {
@@ -3170,6 +3254,7 @@ fn handle_sse_events(
     md5_cache: &Md5Cache,
     cors: &str,
     shutdown: &AtomicBool,
+    sse_wake: &(Mutex<bool>, Condvar),
     _slot: SseSlotGuard,
 ) -> Result<()> {
     let sse_cors = cors
@@ -3193,18 +3278,18 @@ fn handle_sse_events(
 
     while !shutdown.load(Ordering::Relaxed) {
         let mut media_dirty = false;
-        for _ in 0..10 {
-            if shutdown.load(Ordering::Relaxed) {
-                return Ok(());
+        if let Some(ref w) = media_watcher {
+            // Single 2.5s kqueue wait (10x fewer wakeups than 250ms polling; 0ms latency on media change)
+            if w.wait_changed(Duration::from_millis(2500)) {
+                media_dirty = true;
             }
-            if let Some(ref w) = media_watcher {
-                if w.wait_changed(Duration::from_millis(250)) {
-                    media_dirty = true;
-                    break;
-                }
-            } else {
-                thread::sleep(Duration::from_millis(250));
+        } else if let Ok(guard) = sse_wake.0.lock() {
+            if !*guard {
+                let _ = sse_wake.1.wait_timeout(guard, Duration::from_millis(2500));
             }
+        }
+        if shutdown.load(Ordering::Relaxed) {
+            return Ok(());
         }
 
         if media_dirty || media_watcher.is_none() {
@@ -3250,6 +3335,7 @@ fn handle_connection(
     media_port: u16,
     auth_token: Option<&str>,
     shutdown: &Arc<AtomicBool>,
+    sse_wake: &Arc<(Mutex<bool>, Condvar)>,
     sse_clients: &Arc<AtomicUsize>,
 ) -> Result<()> {
     const MAX_KEEPALIVE_REQS: usize = 16;
@@ -3431,11 +3517,12 @@ fn handle_connection(
             let p_sse = Arc::clone(paths);
             let c_sse = Arc::clone(md5_cache);
             let sh_sse = Arc::clone(shutdown);
+            let sw_sse = Arc::clone(sse_wake);
             let _ = thread::Builder::new()
                 .name("agy-media-sse".into())
                 .stack_size(256 * 1024)
                 .spawn(move || {
-                    let _ = handle_sse_events(&mut stream, &p_sse, &c_sse, &cors_close, &sh_sse, slot);
+                    let _ = handle_sse_events(&mut stream, &p_sse, &c_sse, &cors_close, &sh_sse, &sw_sse, slot);
                 });
             return Ok(());
         }
@@ -4230,6 +4317,23 @@ mod tests {
         );
         assert_eq!(st_c2, 200);
         assert_eq!(body_c2, b"body{color:#000;opacity:1}");
+
+        // Zero-copy sendfile(2) verification: full 200 OK & mid-file 206 Range on 12 KiB binary
+        let big_bin: Vec<u8> = (0..12288usize).map(|i| ((i * 37 + 13) & 0xff) as u8).collect();
+        fs::write(paths.user_media_dir.join("sendfile_check.mp4"), &big_bin).unwrap();
+        let (st_sf1, _, body_sf1) = http_raw(
+            port,
+            format!("GET /user_media/sendfile_check.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_sf1, 200);
+        assert_eq!(body_sf1, big_bin);
+        let (st_sf2, hdr_sf2, body_sf2) = http_raw(
+            port,
+            format!("GET /user_media/sendfile_check.mp4 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nRange: bytes=1024-5119\r\nConnection: close\r\n\r\n").as_bytes(),
+        );
+        assert_eq!(st_sf2, 206);
+        assert!(hdr_sf2.contains("Content-Range: bytes 1024-5119/12288"));
+        assert_eq!(body_sf2, &big_bin[1024..5120]);
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);

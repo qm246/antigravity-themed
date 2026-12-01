@@ -1998,7 +1998,115 @@ window.__AGY_LAZY_READER__ = function(ctx) {
         foldBtn.textContent = collapsed ? `Mở (${lineCount}L)` : `Gọn (${lineCount}L)`;
         foldBtn.classList.toggle('active', collapsed);
       }
+
+      // Smart Diff & Terminal Log Enhancer (plain finalized blocks <= 400L; byte-identical textContent!)
+      if (!isRunning && lineCount > 0 && lineCount <= 400 && !codeEl.dataset.agyRichDone && codeEl.children.length === 0) {
+        const isDiff = lang === 'diff' || lang === 'patch' || (/^(?:@@\s-\d|diff --git |\+\+\+ |--- )/m.test(text) && /^[+-][^+-]/m.test(text));
+        const isLog = !isDiff && /(?:^|\n)\s*(?:\[(?:OK|WARN|ERR|ERROR|INFO|PASS|FAIL)\]|(?:ERROR|WARN(?:ING)?|FATAL|Traceback|Exception)\b)/m.test(text);
+        if (isDiff || isLog) {
+          codeEl.dataset.agyRichDone = '1';
+          const lines = text.split('\n');
+          const frag = document.createDocumentFragment();
+          for (let li = 0; li < lines.length; li++) {
+            const ln = lines[li];
+            let cls = '';
+            if (isDiff) {
+              if (/^\+(?!\+\+)/.test(ln)) cls = 'agy-ln agy-diff-add';
+              else if (/^-(?!--)/.test(ln)) cls = 'agy-ln agy-diff-del';
+              else if (/^@@\s/.test(ln)) cls = 'agy-ln agy-diff-hunk';
+            } else {
+              if (/\b(?:ERROR|FATAL|FAIL|Traceback|Exception)\b|\[(?:ERR|ERROR|FAIL)\]/i.test(ln)) cls = 'agy-ln agy-log-err';
+              else if (/\bWARN(?:ING)?\b|\[WARN\]/i.test(ln)) cls = 'agy-ln agy-log-warn';
+              else if (/\[OK\]|\bPASS(?:ED)?\b|^\s*✓/.test(ln)) cls = 'agy-ln agy-log-ok';
+            }
+            if (cls) {
+              const sp = document.createElement('span');
+              sp.className = cls;
+              sp.textContent = ln;
+              frag.appendChild(sp);
+            } else {
+              frag.appendChild(document.createTextNode(ln));
+            }
+            if (li < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
+          }
+          codeEl.textContent = '';
+          codeEl.appendChild(frag);
+        }
+      }
     });
+  }
+
+  // Clean Shot Pro: Non-destructive Privacy Redaction (JWT, API Keys, Bearer, Private IPv4, /Users/*)
+  const REDACT_RE = /(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*|Bearer\s+[A-Za-z0-9._~+/-]{14,}=*|\b(?:AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{18,}|AKIA[0-9A-Z]{16})\b|\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b|\/Users\/[A-Za-z0-9._-]+)/g;
+
+  function unwrapRedactions() {
+    document.querySelectorAll('span.agy-redact-hit').forEach((sp) => {
+      const parent = sp.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(sp.textContent || ''), sp);
+      parent.normalize();
+    });
+  }
+
+  function applyRedactions(shell) {
+    if (!shell) return 0;
+    const roots = shell.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"], [data-side-panel-body="true"]');
+    let hits = 0;
+    roots.forEach((rootEl) => {
+      const tw = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          const p = n.parentElement;
+          if (!p || p.classList.contains('agy-redact-hit') || p.closest('.agy-code-bar, .agy-tbl-bar, button, style, script')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return n.nodeValue && n.nodeValue.length >= 8 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        }
+      });
+      const textNodes = [];
+      let cur;
+      while ((cur = tw.nextNode())) textNodes.push(cur);
+      for (let i = 0; i < textNodes.length; i++) {
+        const tn = textNodes[i];
+        const val = tn.nodeValue || '';
+        REDACT_RE.lastIndex = 0;
+        if (!REDACT_RE.test(val)) continue;
+        REDACT_RE.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let lastIdx = 0;
+        let m;
+        while ((m = REDACT_RE.exec(val)) !== null) {
+          if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+          const sp = document.createElement('span');
+          sp.className = 'agy-redact-hit';
+          sp.title = 'REDACTED (⌃⌥R để hiện lại)';
+          sp.textContent = m[0];
+          frag.appendChild(sp);
+          lastIdx = m.index + m[0].length;
+          hits++;
+        }
+        if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+        if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+      }
+    });
+    return hits;
+  }
+
+  function toggleRedactMode(forceState) {
+    const root = document.documentElement;
+    if (!root) return false;
+    const next = forceState !== undefined ? Boolean(forceState) : (root.dataset.agyRedact !== '1');
+    if (next) {
+      root.dataset.agyRedact = '1';
+      const cnt = applyRedactions(findActiveShell());
+      if (typeof showQuickToast === 'function') {
+        showQuickToast(`🛡 Privacy Redact: BẬT (Đã che ${cnt} chuỗi nhạy cảm · ⌃⌥R để tắt)`);
+      }
+    } else {
+      delete root.dataset.agyRedact;
+      unwrapRedactions();
+      if (typeof showQuickToast === 'function') showQuickToast('🛡 Privacy Redact: TẮT (Đã khôi phục nguyên bản)');
+    }
+    return next;
   }
 
   function extractUserPreview(msgEl, fallbackNum) {
@@ -2260,6 +2368,12 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
     const master = ac.createGain();
     master.gain.value = 0.0001;
+    const analyser = ac.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.smoothingTimeConstant = 0.82;
+    const freqBins = new Uint8Array(analyser.frequencyBinCount);
+    master.connect(analyser);
+    analyser.connect(ac.destination);
     let lfo = null;
 
     if (mode === 'rain') {
@@ -2278,14 +2392,14 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const lfoGain = ac.createGain();
       lfoGain.gain.value = 420;
       lfo.connect(lfoGain).connect(lp.frequency);
-      src.connect(hp).connect(lp).connect(shelf).connect(master).connect(ac.destination);
+      src.connect(hp).connect(lp).connect(shelf).connect(master);
       lfo.start();
     } else if (mode === 'brown') {
       const lp = ac.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 380;
       lp.Q.value = 0.6;
-      src.connect(lp).connect(master).connect(ac.destination);
+      src.connect(lp).connect(master);
     } else {
       const bp = ac.createBiquadFilter();
       bp.type = 'bandpass';
@@ -2299,7 +2413,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       const lfoGain = ac.createGain();
       lfoGain.gain.value = 145;
       lfo.connect(lfoGain).connect(bp.frequency);
-      src.connect(bp).connect(lp).connect(master).connect(ac.destination);
+      src.connect(bp).connect(lp).connect(master);
       lfo.start();
     }
     src.start();
@@ -2308,6 +2422,18 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const api = {
       mode,
       ac,
+      getBassLevel() {
+        if (ac.state !== 'running') return 0;
+        try {
+          analyser.getByteFrequencyData(freqBins);
+          let sum = 0;
+          const n = Math.min(8, freqBins.length);
+          for (let i = 0; i < n; i++) sum += freqBins[i];
+          return Math.min(1, (sum / (n * 255)) * 1.65);
+        } catch (e) {
+          return 0;
+        }
+      },
       setTargetGain(v) {
         if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
         const target = Math.max(0.0001, Math.min(0.45, v));
@@ -2819,6 +2945,9 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     }
     const onHomeNow = !hasChat && Boolean(shell.querySelector('[data-testid="home-greeting"], .agy-home'));
     syncHomeParallax(onHomeNow, st);
+    if (document.documentElement && document.documentElement.dataset.agyRedact === '1') {
+      applyRedactions(shell);
+    }
     if (needHeavyScan || window.__AGY_DOM_SCAN_CNT__ !== msgCnt) {
       window.__AGY_DOM_SCAN_TS__ = now;
       window.__AGY_DOM_SCAN_CNT__ = msgCnt;
@@ -2831,6 +2960,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function cleanup() {
+    unwrapRedactions();
+    if (document.documentElement) delete document.documentElement.dataset.agyRedact;
     unbindAutoCalm();
     unbindHomeParallax();
     closeSystemInspector();
@@ -2916,6 +3047,10 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       }
     }
   };
+  window.__AGY_AUDIO_LEVEL__ = () => {
+    const eng = window.__AGY_AMBIENT_AUDIO__;
+    return (eng && typeof eng.getBassLevel === 'function') ? eng.getBassLevel() : 0;
+  };
   window.__AGY_SET_AMBIENT_SOUND__ = setAmbientSound;
   window.__AGY_CYCLE_AMBIENT__ = cycleAmbientSound;
   window.__AGY_POMO_TOGGLE__ = togglePomo;
@@ -2927,5 +3062,6 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_JUMP_PIN__ = jumpNextPin;
   window.__AGY_OPEN_FINDER__ = openChatFinder;
   window.__AGY_EXPORT_MD__ = exportConversationMarkdown;
+  window.__AGY_TOGGLE_REDACT__ = toggleRedactMode;
   syncAll();
 };

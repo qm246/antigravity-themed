@@ -447,12 +447,196 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
       }
     }
 
+    // ── Offline CIDR Subnet Calculator (`cidr 192.168.1.42/24`) ──
+    const cidrM = trimmed.match(/^cidr(?:\s+([\s\S]*))?$/i);
+    if (cidrM) {
+      const arg = (cidrM[1] || '').trim();
+      const ipM = arg.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/);
+      if (!ipM) {
+        return [{ icon: '🌐', title: 'CIDR Calculator — ví dụ: cidr 192.168.1.42/24 hoặc cidr 10.0.0.1/28', meta: 'Offline Net', run: () => {} }];
+      }
+      const oct = [1, 2, 3, 4].map((i) => parseInt(ipM[i], 10));
+      const pfx = ipM[5] !== undefined ? parseInt(ipM[5], 10) : 24;
+      if (oct.some((o) => o < 0 || o > 255) || pfx < 0 || pfx > 32) {
+        return [{ icon: '⚠', title: 'Địa chỉ IPv4 hoặc Prefix (/0../32) không hợp lệ', meta: 'Error', run: () => {} }];
+      }
+      const ipInt = (((oct[0] << 24) | (oct[1] << 16) | (oct[2] << 8) | oct[3]) >>> 0);
+      const mask = pfx === 0 ? 0 : ((0xFFFFFFFF << (32 - pfx)) >>> 0);
+      const wild = (~mask) >>> 0;
+      const net = (ipInt & mask) >>> 0;
+      const bcast = (net | wild) >>> 0;
+      const toIp = (n) => `${(n >>> 24) & 255}.${(n >>> 16) & 255}.${(n >>> 8) & 255}.${n & 255}`;
+      const total = Math.pow(2, 32 - pfx);
+      const usable = pfx >= 31 ? total : Math.max(0, total - 2);
+      const firstH = pfx >= 31 ? toIp(net) : toIp((net + 1) >>> 0);
+      const lastH = pfx >= 31 ? toIp(bcast) : toIp((bcast - 1) >>> 0);
+      const hexIp = '0x' + ipInt.toString(16).padStart(8, '0').toUpperCase();
+      const summary = `${toIp(net)}/${pfx} | Mask ${toIp(mask)} | Range ${firstH} - ${lastH} (${usable} hosts)`;
+      previewHtml = `
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-size:11px;line-height:1.45;color:#e2e8f0;">
+          <div><span style="color:#64748b;">Network:</span> <b style="color:${accent};">${toIp(net)}/${pfx}</b></div>
+          <div><span style="color:#64748b;">Broadcast:</span> <b>${toIp(bcast)}</b></div>
+          <div><span style="color:#64748b;">Netmask:</span> ${toIp(mask)}</div>
+          <div><span style="color:#64748b;">Wildcard:</span> ${toIp(wild)}</div>
+          <div><span style="color:#64748b;">Host Range:</span> ${firstH} – ${lastH}</div>
+          <div><span style="color:#64748b;">Usable / Hex:</span> ${usable.toLocaleString()} · ${hexIp}</div>
+        </div>
+      `;
+      return [
+        mkCopy('🌐', 'CIDR Summary', summary, `${usable} hosts`),
+        mkCopy('🌐', 'Network/Prefix', `${toIp(net)}/${pfx}`, 'Subnet'),
+        mkCopy('0x', 'IPv4 Hex / Int', `${hexIp} (${ipInt})`, '32-bit')
+      ];
+    }
+
+    // ── Offline Unix Chmod Converter (`chmod 755` / `chmod 4755` / `chmod rwxr-xr-x`) ──
+    const chmM = trimmed.match(/^chmod(?:\s+([\s\S]*))?$/i);
+    if (chmM) {
+      const arg = (chmM[1] || '').trim();
+      if (!arg) return [{ icon: '🔐', title: 'Unix Chmod — ví dụ: chmod 755, chmod 4755, hoặc chmod rwxr-xr-x', meta: 'Offline POSIX', run: () => {} }];
+      let octNum = -1;
+      if (/^[0-7]{3,4}$/.test(arg)) {
+        octNum = parseInt(arg, 8);
+      } else if (/^[-dlcbps]?([r-][w-][xsStT-]){3}$/.test(arg)) {
+        const s = arg.length === 10 ? arg.slice(1) : arg;
+        let sp = 0;
+        const tri = (off, spBit, lo, hi) => {
+          let v = 0;
+          if (s[off] === 'r') v |= 4;
+          if (s[off + 1] === 'w') v |= 2;
+          const c = s[off + 2];
+          if (c === 'x' || c === lo) v |= 1;
+          if (c === lo || c === hi) sp |= spBit;
+          return v;
+        };
+        octNum = (sp << 9) | (tri(0, 4, 's', 'S') << 6) | (tri(3, 2, 's', 'S') << 3) | tri(6, 1, 't', 'T');
+      }
+      if (octNum < 0) return [{ icon: '⚠', title: 'Định dạng chmod không hợp lệ (thử 755, 0644, 4755, rwxr-xr-x)', meta: 'Error', run: () => {} }];
+      const sp = (octNum >> 9) & 7, u = (octNum >> 6) & 7, g = (octNum >> 3) & 7, o = octNum & 7;
+      const fmtTri = (v, spBit, lo, hi) =>
+        (v & 4 ? 'r' : '-') + (v & 2 ? 'w' : '-') + ((sp & spBit) ? (v & 1 ? lo : hi) : (v & 1 ? 'x' : '-'));
+      const sym = fmtTri(u, 4, 's', 'S') + fmtTri(g, 2, 's', 'S') + fmtTri(o, 1, 't', 'T');
+      const octStr = sp ? `${sp}${u}${g}${o}` : `${u}${g}${o}`;
+      const flags = [sp & 4 ? 'SUID' : '', sp & 2 ? 'SGID' : '', sp & 1 ? 'Sticky' : ''].filter(Boolean).join(' + ') || 'Standard';
+      previewHtml = `<div style="font-size:11px;color:#e2e8f0;line-height:1.5;"><b style="color:${accent};font-size:13px;">${octStr}</b> ↔ <b style="color:#6ee7b7;font-size:13px;">${sym}</b> · <span style="color:#94a3b8;">${flags}</span><div style="color:#94a3b8;font-size:10.5px;margin-top:3px;">Owner(${u}): ${fmtTri(u,4,'s','S')} · Group(${g}): ${fmtTri(g,2,'s','S')} · Other(${o}): ${fmtTri(o,1,'t','T')}</div></div>`;
+      return [
+        mkCopy('🔐', 'chmod command', `chmod ${octStr}`, flags),
+        mkCopy('🔐', 'Symbolic', sym, 'POSIX')
+      ];
+    }
+
+    // ── Offline HTTP Status & OWASP Security Header Reference (`http 403` / `http csp`) ──
+    const httpM = trimmed.match(/^http(?:\s+([\s\S]*))?$/i);
+    if (httpM) {
+      const qh = (httpM[1] || '').trim().toLowerCase();
+      const HTTP_REF = [
+        ['200', 'OK — Request succeeded', '200 OK'],
+        ['204', 'No Content — Success, empty body (CORS preflight/DELETE)', '204 No Content'],
+        ['206', 'Partial Content — Byte-range streaming (video/download)', '206 Partial Content'],
+        ['301', 'Moved Permanently — Permanent redirect (cached)', '301 Moved Permanently'],
+        ['302', 'Found — Temporary redirect (often POST->GET)', '302 Found'],
+        ['304', 'Not Modified — Client ETag/Cache valid (0 body bytes)', '304 Not Modified'],
+        ['307', 'Temporary Redirect — Preserves HTTP method & body', '307 Temporary Redirect'],
+        ['400', 'Bad Request — Malformed syntax/validation error', '400 Bad Request'],
+        ['401', 'Unauthorized — Missing/invalid auth credentials (JWT/Session)', '401 Unauthorized'],
+        ['403', 'Forbidden — Authenticated but lacks permission / WAF block', '403 Forbidden'],
+        ['404', 'Not Found — Resource does not exist (or hidden)', '404 Not Found'],
+        ['405', 'Method Not Allowed — Check Allow header (GET/POST/PUT)', '405 Method Not Allowed'],
+        ['429', 'Too Many Requests — Rate limit hit (check Retry-After)', '429 Too Many Requests'],
+        ['500', 'Internal Server Error — Unhandled exception (check stack/SQLi)', '500 Internal Server Error'],
+        ['502', 'Bad Gateway — Upstream proxy/backend down', '502 Bad Gateway'],
+        ['503', 'Service Unavailable — Overloaded/maintenance', '503 Service Unavailable'],
+        ['csp', 'Content-Security-Policy — Chặn XSS & inline script injection', "Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'"],
+        ['hsts', 'Strict-Transport-Security — Ép HTTPS chống downgrade/MITM', 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'],
+        ['cors', 'Access-Control-Allow-Origin — Kiểm soát chia sẻ chéo nguồn (tránh * + Credentials)', 'Access-Control-Allow-Origin: https://trusted.example'],
+        ['cookie', 'Set-Cookie Secure Flags — Chống XSS/CSRF đánh cắp session', 'Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax; Path=/'],
+        ['xcto', 'X-Content-Type-Options — Chặn MIME sniffing', 'X-Content-Type-Options: nosniff'],
+        ['xfo', 'X-Frame-Options — Chống Clickjacking iframe', 'X-Frame-Options: DENY'],
+      ];
+      const matched = qh ? HTTP_REF.filter(([k, d]) => k.includes(qh) || d.toLowerCase().includes(qh)) : HTTP_REF.slice(0, 8);
+      if (!matched.length) return [{ icon: '⚠', title: `Không thấy mục HTTP/Header khớp "${qh}" (thử: 403, 304, csp, cors, cookie)`, meta: 'HTTP Ref', run: () => {} }];
+      return matched.slice(0, 8).map(([k, desc, val]) => ({
+        icon: '⚡',
+        title: `${k.toUpperCase()} — ${desc}`,
+        meta: 'Copy',
+        run: () => copyClip(val, `⚡ Đã copy: ${k.toUpperCase()}`)
+      }));
+    }
+
+    // ── Personal InfoSec & Dev Snippet Vault (`vault` or `>` prefix) ──
+    const vaultM = trimmed.match(/^(?:vault|>)(?:\s+([\s\S]*))?$/i);
+    if (vaultM) {
+      const VAULT_KEY = 'agy_snippet_vault_v1';
+      const DEFAULT_VAULT = [
+        { name: 'SQLi Auth Bypass Probe', tag: 'CTF', body: "' OR 1=1-- -" },
+        { name: 'SQLi Union Column Probe', tag: 'CTF', body: "' ORDER BY 1-- -" },
+        { name: 'ffuf Dir Fuzzing', tag: 'Recon', body: 'ffuf -u https://TARGET/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt -mc 200,301,302,403' },
+        { name: 'nmap Fast Service Scan', tag: 'Recon', body: 'nmap -sC -sV -T4 --min-rate 1000 -oN scan.txt TARGET' },
+        { name: 'curl Inspect Security Headers', tag: 'Web', body: 'curl -sSI https://TARGET | grep -iE "strict-transport|content-security|x-frame|set-cookie|server"' },
+        { name: 'Python Requests CTF Skeleton', tag: 'Python', body: 'import requests\ns = requests.Session()\nr = s.get("http://TARGET/", timeout=5)\nprint(r.status_code, len(r.text))' },
+      ];
+      const readVault = () => {
+        try {
+          const raw = localStorage.getItem(VAULT_KEY);
+          const arr = raw ? JSON.parse(raw) : null;
+          return Array.isArray(arr) && arr.length ? arr : DEFAULT_VAULT.slice();
+        } catch (e) { return DEFAULT_VAULT.slice(); }
+      };
+      const saveVault = (arr) => { try { localStorage.setItem(VAULT_KEY, JSON.stringify(arr)); } catch (e) {} };
+      const vArg = (vaultM[1] || '').trim();
+      const addM = vArg.match(/^add\s+([^:]+?)\s*::\s*([\s\S]+)$/i);
+      if (addM) {
+        const sName = addM[1].trim().slice(0, 48);
+        const sBody = addM[2].trim();
+        return [{
+          icon: '＋',
+          title: `Lưu vào Vault: "${sName}"`,
+          meta: 'Enter để lưu',
+          run: () => {
+            const list = readVault();
+            list.unshift({ name: sName, tag: 'Custom', body: sBody });
+            saveVault(list.slice(0, 40));
+            showQuickToast(`🗄 Đã lưu snippet "${sName}" vào Vault`);
+          }
+        }];
+      }
+      const delM = vArg.match(/^del\s+([\s\S]+)$/i);
+      if (delM) {
+        const qd = delM[1].trim().toLowerCase();
+        const list = readVault();
+        const found = list.filter((it) => it.name.toLowerCase().includes(qd));
+        if (!found.length) return [{ icon: '⚠', title: `Không tìm thấy snippet "${qd}" để xóa`, meta: 'Vault', run: () => {} }];
+        return found.slice(0, 6).map((it) => ({
+          icon: '🗑',
+          title: `Xóa khỏi Vault: ${it.name}`,
+          meta: it.tag || 'Snippet',
+          run: () => {
+            saveVault(list.filter((x) => x.name !== it.name));
+            showQuickToast(`🗑 Đã xóa "${it.name}" khỏi Vault`);
+          }
+        }));
+      }
+      const list = readVault();
+      const ql = vArg.toLowerCase();
+      const hits = ql ? list.filter((it) => `${it.name} ${it.tag} ${it.body}`.toLowerCase().includes(ql)) : list;
+      if (!hits.length) {
+        return [{ icon: '🗄', title: 'Chưa có snippet khớp — thêm mới: vault add Tên :: Nội dung', meta: 'Vault', run: () => {} }];
+      }
+      previewHtml = `<div style="font-size:10px;color:#94a3b8;">🗄 InfoSec/Dev Vault (${list.length} mục) · Thêm mới: <code style="color:${accent};">vault add Tên :: Nội dung</code> · Xóa: <code style="color:${accent};">vault del Tên</code></div>`;
+      return hits.slice(0, 10).map((it) => ({
+        icon: '🗄',
+        title: `${it.name} — ${it.body.length > 48 ? it.body.slice(0, 48) + '…' : it.body}`,
+        meta: it.tag || 'Copy',
+        run: () => copyClip(it.body, `🗄 Đã copy snippet: ${it.name}`)
+      }));
+    }
+
     const m = trimmed.match(/^(b64u|b64d|b64|url2|urld|url|hexd|hex|htmld|html|hash)\s+([\s\S]+)$/i);
     if (!m) {
       if (/^(codec|b64|b64u|b64d|url|url2|urld|hex|hexd|html|htmld|hash)$/i.test(trimmed)) {
         return [{
           icon: '⇄',
-          title: 'Offline Tools: b64 / url / hex / html / hash / jwt / ts / json <dữ liệu>',
+          title: 'Offline Tools: b64 / url / hex / html / hash / jwt / ts / json / cidr / chmod / http / vault',
           meta: 'Nhập thêm dữ liệu',
           run: () => {}
         }];
@@ -867,6 +1051,15 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
           applyTheme({ videoPaused: next });
           showQuickToast(next ? '⏸ Đã tạm dừng video' : '▶ Tiếp tục phát video');
         }
+      },
+      {
+        icon: '🛡',
+        title: document.documentElement.dataset.agyRedact === '1'
+          ? 'Tắt Privacy Redaction (Hiện lại Token, API Key, IP, Path)'
+          : 'Bật Privacy Redaction (Che tự động JWT, API Key, Bearer, IP, /Users)',
+        meta: '⌃⌥R',
+        kw: 'redact privacy mask token jwt api key ip che bi mat chup anh clean shot pro',
+        run: () => { if (typeof window.__AGY_TOGGLE_REDACT__ === 'function') window.__AGY_TOGGLE_REDACT__(); }
       },
       {
         icon: '📷',

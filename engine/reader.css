@@ -1208,3 +1208,57 @@ html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-done .agy-pill-dot {
 html[data-agy-idle="1"] #agy-scroll-pill.agy-pill-live .agy-pill-dot {
   animation-play-state: paused;
 }
+
+/* Smart Diff & Terminal Log Line Enhancer (0 live blur) */
+.agy-ln {
+  display: inline-block;
+  min-width: 100%;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.agy-diff-add {
+  background: rgba(52, 211, 153, 0.13);
+  border-left: 2px solid #34d399;
+  color: #a7f3d0;
+}
+.agy-diff-del {
+  background: rgba(244, 63, 94, 0.13);
+  border-left: 2px solid #f43f5e;
+  color: #fecdd3;
+}
+.agy-diff-hunk {
+  background: rgba(56, 189, 248, 0.11);
+  border-left: 2px solid #38bdf8;
+  color: #7dd3fc;
+}
+.agy-log-ok {
+  color: #6ee7b7;
+}
+.agy-log-warn {
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.08);
+}
+.agy-log-err {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.11);
+  border-left: 2px solid #f43f5e;
+}
+
+/* Clean Shot Pro — Privacy Redaction Masks (0 live blur, crisp obsidian bars) */
+html[data-agy-redact="1"] .agy-redact-hit {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: transparent !important;
+  text-shadow: none !important;
+  user-select: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(24, 30, 44, 0.98) 0px,
+    rgba(24, 30, 44, 0.98) 4px,
+    rgba(40, 48, 66, 0.98) 4px,
+    rgba(40, 48, 66, 0.98) 8px
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  vertical-align: baseline;
+}
