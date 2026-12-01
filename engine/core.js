@@ -68,7 +68,7 @@
     const [f, k, d, lo, hi] = s.split(':');
     return [f, k, +d, +lo, +hi];
   });
-  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset'.split(',').map((s) => {
+  const EXTRA_KEYS = 'customWp:custom_wp,customVideo:custom_video,savedImages:saved_images!,savedVideos:saved_videos!,customGreetings:custom_greetings!,userAvatar:user_avatar,agentAvatar:agent_avatar,uiPalette:ui_palette,adaptiveHex:adaptive_hex,customAccentHex:custom_accent,videoSpeed:video_speed,bgPos:bg_pos,codeFont:code_font,greetingFont:greeting_font,mediaProfiles:media_profiles!,savedProfiles:saved_profiles!,chatWidth:chat_width,customCss:custom_css,bootOperator:boot_operator,msgSpacing:msg_spacing,ambientSound:ambient_sound,pomoPreset:pomo_preset,sceneRotate:scene_rotate'.split(',').map((s) => {
     const [f, k] = s.split(':');
     return k.endsWith('!') ? [f, k.slice(0, -1), 1] : [f, k, 0];
   });
@@ -711,7 +711,8 @@
       bootOperator: String(ls('boot_operator') ?? init.bootOperator ?? 'MINH').trim().slice(0, 20) || 'MINH',
       msgSpacing: ['compact', 'normal', 'relaxed'].includes(rawSp) ? rawSp : 'normal',
       ambientSound: ['off', 'rain', 'brown', 'wind'].includes(ls('ambient_sound') || init.ambientSound) ? (ls('ambient_sound') || init.ambientSound) : 'off',
-      pomoPreset: ['25/5', '50/10', '15/3'].includes(ls('pomo_preset') || init.pomoPreset) ? (ls('pomo_preset') || init.pomoPreset) : '25/5'
+      pomoPreset: ['25/5', '50/10', '15/3'].includes(ls('pomo_preset') || init.pomoPreset) ? (ls('pomo_preset') || init.pomoPreset) : '25/5',
+      sceneRotate: ['off', 'daynight', '15m', '30m', 'session'].includes(ls('scene_rotate') || init.sceneRotate) ? (ls('scene_rotate') || init.sceneRotate) : 'off'
     };
     for (let i = 0; i < BOOL_SPECS.length; i++) {
       const [f, k, d] = BOOL_SPECS[i];
@@ -986,7 +987,26 @@
     }
   }
 
+  function cleanupOutgoingVideo() {
+    if (window.__AGY_SWAP_TIMER__) {
+      clearTimeout(window.__AGY_SWAP_TIMER__);
+      window.__AGY_SWAP_TIMER__ = 0;
+    }
+    const out = $id('agy-live-bg-video-outgoing');
+    if (out) {
+      try {
+        out.pause();
+        out.removeAttribute('src');
+        out.removeAttribute('data-src');
+        out.removeAttribute('poster');
+        out.load();
+      } catch (e) {}
+      out.remove();
+    }
+  }
+
   function releaseVideoDecoder(videoEl) {
+    cleanupOutgoingVideo();
     const xf = $id('agy-video-xfade');
     if (xf) {
       xf.style.opacity = '0';
@@ -1053,7 +1073,7 @@
     }
 
     const mediaWrap = $id('agy-live-media-wrap');
-    const videoEl = $id('agy-live-bg-video');
+    let videoEl = $id('agy-live-bg-video');
     const imgEl = $id('agy-live-bg-img');
     const scrimEl = $id('agy-live-scrim');
 
@@ -1076,42 +1096,44 @@
     const vSat = Math.max(50, Math.min(130, (Number(st.videoSaturate) || 100) + dnVid.satDelta));
     const vFilter = (vCon !== 100 || vSat !== 100) ? `contrast(${vCon}%) saturate(${vSat}%)` : 'none';
     const pausedEffective = Boolean(st.videoPaused || isVideoBatteryBlocked(st) || isVideoWindowBlocked(st));
-    if (videoEl) {
-      videoEl.muted = true;
-      videoEl.autoplay = false;
-      videoEl.preload = 'metadata';
-      videoEl.disablePictureInPicture = true;
-      videoEl.disableRemotePlayback = true;
-      videoEl.style.objectPosition = bgPosition || 'center center';
-      videoEl.style.transformOrigin = bgPosition || 'center center';
-      videoEl.style.transform = scaleTf;
-      videoEl.style.filter = vFilter;
-      videoEl.defaultPlaybackRate = desiredRate;
-      if (Math.abs((videoEl.playbackRate || 1) - desiredRate) > 0.01) {
-        try { videoEl.playbackRate = desiredRate; } catch (e) {}
+    const configureVideoEl = (v) => {
+      if (!v) return;
+      v.muted = true;
+      v.autoplay = false;
+      v.preload = 'metadata';
+      v.disablePictureInPicture = true;
+      v.disableRemotePlayback = true;
+      v.style.objectPosition = bgPosition || 'center center';
+      v.style.transformOrigin = bgPosition || 'center center';
+      v.style.transform = scaleTf;
+      v.style.filter = vFilter;
+      v.defaultPlaybackRate = desiredRate;
+      if (Math.abs((v.playbackRate || 1) - desiredRate) > 0.01) {
+        try { v.playbackRate = desiredRate; } catch (e) {}
       }
       if (st.smoothLoop) {
-        if (!videoEl.ontimeupdate) {
-          videoEl.ontimeupdate = () => {
-            if (!videoEl.duration || videoEl.duration < 2.5) return;
-            const rem = videoEl.duration - videoEl.currentTime;
-            if (rem <= 0.42 && !videoEl.dataset.agyLoopDim) {
-              videoEl.dataset.agyLoopDim = '1';
-              videoEl.style.opacity = '0.28';
-            } else if (videoEl.currentTime < 0.45 && rem > 0.6 && videoEl.dataset.agyLoopDim) {
-              delete videoEl.dataset.agyLoopDim;
-              videoEl.style.opacity = '1';
+        if (!v.ontimeupdate) {
+          v.ontimeupdate = () => {
+            if (!v.duration || v.duration < 2.5) return;
+            const rem = v.duration - v.currentTime;
+            if (rem <= 0.42 && !v.dataset.agyLoopDim) {
+              v.dataset.agyLoopDim = '1';
+              v.style.opacity = '0.28';
+            } else if (v.currentTime < 0.45 && rem > 0.6 && v.dataset.agyLoopDim) {
+              delete v.dataset.agyLoopDim;
+              v.style.opacity = '1';
             }
           };
         }
       } else {
-        if (videoEl.ontimeupdate) videoEl.ontimeupdate = null;
-        if (videoEl.dataset.agyLoopDim) {
-          delete videoEl.dataset.agyLoopDim;
-          videoEl.style.opacity = '1';
+        if (v.ontimeupdate) v.ontimeupdate = null;
+        if (v.dataset.agyLoopDim) {
+          delete v.dataset.agyLoopDim;
+          v.style.opacity = '1';
         }
       }
-    }
+    };
+    configureVideoEl(videoEl);
     if (imgEl) {
       imgEl.style.objectPosition = bgPosition || 'center center';
       imgEl.style.transformOrigin = bgPosition || 'center center';
@@ -1123,7 +1145,36 @@
       const switchingVid = Boolean(videoEl && videoEl.getAttribute('data-src') !== wpVideoUrl);
       const prevPosterUrl = videoEl ? (videoEl.getAttribute('poster') || '') : '';
       const prevImgReady = Boolean(switchingVid && imgEl && imgEl.style.display !== 'none' && imgEl.complete && imgEl.naturalWidth > 0);
-      if (switchingVid && videoEl) {
+      let usedDoubleBuffer = false;
+      if (switchingVid && videoEl && mediaWrap && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.style.display !== 'none') {
+        // True Double-Buffer A/B Swap: keep outgoing video alive underneath while incoming 4K HEVC decodes
+        cleanupOutgoingVideo();
+        const outgoing = videoEl;
+        outgoing.id = 'agy-live-bg-video-outgoing';
+        outgoing.ontimeupdate = null;
+        outgoing.onloadeddata = null;
+        outgoing.onplaying = null;
+        outgoing.onerror = null;
+        outgoing.style.zIndex = '0';
+        outgoing.style.transition = 'none';
+        outgoing.style.opacity = '1';
+
+        const incoming = document.createElement('video');
+        incoming.id = 'agy-live-bg-video';
+        incoming.muted = true;
+        incoming.loop = true;
+        incoming.playsInline = true;
+        incoming.preload = 'metadata';
+        incoming.disablePictureInPicture = true;
+        incoming.disableRemotePlayback = true;
+        incoming.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;opacity:0;transition:opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);';
+        mediaWrap.insertBefore(incoming, outgoing.nextSibling);
+        videoEl = incoming;
+        configureVideoEl(videoEl);
+        usedDoubleBuffer = true;
+        if (scrimEl) scrimEl.style.opacity = '1';
+      } else if (switchingVid && videoEl) {
+        cleanupOutgoingVideo();
         let xf = $id('agy-video-xfade');
         if (!xf && mediaWrap) {
           xf = document.createElement('canvas');
@@ -1135,11 +1186,11 @@
         }
         if (xf) {
           let captured = false;
-          const snapEl = (videoEl.readyState >= 2 && videoEl.videoWidth > 0) ? videoEl : (prevImgReady ? imgEl : null);
+          const snapEl = prevImgReady ? imgEl : null;
           if (snapEl) {
             try {
-              const sw = snapEl.videoWidth || snapEl.naturalWidth;
-              const sh = snapEl.videoHeight || snapEl.naturalHeight;
+              const sw = snapEl.naturalWidth;
+              const sh = snapEl.naturalHeight;
               const fw = Math.min(960, sw);
               const fh = Math.max(180, Math.round(fw * (sh / Math.max(1, sw))));
               xf.width = fw;
@@ -1202,6 +1253,13 @@
           videoEl.removeAttribute('poster');
         }
         const clearCrossfade = () => {
+          if ($id('agy-live-bg-video-outgoing')) {
+            if (window.__AGY_SWAP_TIMER__) clearTimeout(window.__AGY_SWAP_TIMER__);
+            window.__AGY_SWAP_TIMER__ = setTimeout(() => {
+              cleanupOutgoingVideo();
+              if (videoEl && videoEl.isConnected) videoEl.style.zIndex = '0';
+            }, 380);
+          }
           const xf = $id('agy-video-xfade');
           if (!xf || xf.style.opacity === '0') return;
           delete xf.dataset.agyXfActive;
@@ -1215,7 +1273,10 @@
             window.__AGY_XFADE_TIMER__ = 0;
           }, 380);
         };
+        let swapReadyDone = false;
         const markVideoReady = () => {
+          if (swapReadyDone) return;
+          swapReadyDone = true;
           videoEl.style.opacity = '1';
           if (scrimEl) scrimEl.style.opacity = '1';
           clearCrossfade();
@@ -1230,12 +1291,19 @@
         if (switchingVid) {
           const xf = $id('agy-video-xfade');
           const hasXfade = Boolean(xf && xf.dataset.agyXfActive === '1');
-          if (hasXfade) {
+          if (usedDoubleBuffer) {
+            if (window.__AGY_SWAP_TIMER__) clearTimeout(window.__AGY_SWAP_TIMER__);
+            window.__AGY_SWAP_TIMER__ = setTimeout(() => {
+              markVideoReady();
+            }, 950);
+          } else if (hasXfade) {
             if (window.__AGY_XFADE_TIMER__) clearTimeout(window.__AGY_XFADE_TIMER__);
             window.__AGY_XFADE_TIMER__ = setTimeout(clearCrossfade, 950);
           }
           videoEl.removeAttribute('data-fallback-tried');
-          if (!hasXfade) {
+          if (usedDoubleBuffer) {
+            videoEl.style.opacity = '0';
+          } else if (!hasXfade) {
             videoEl.style.opacity = '0';
             if (scrimEl) scrimEl.style.opacity = '0';
           } else {
@@ -1298,11 +1366,14 @@
             videoEl.style.opacity = '0';
             if (scrimEl) scrimEl.style.opacity = '0';
           };
+          if (pausedEffective && usedDoubleBuffer) {
+            videoEl.preload = 'auto';
+          }
           videoEl.src = wpVideoUrl;
           videoEl.load();
-          if (pausedEffective) {
+          if (pausedEffective && !usedDoubleBuffer) {
             markVideoReady();
-          } else if (!document.hidden) {
+          } else if (!pausedEffective && !document.hidden) {
             delete videoEl.dataset.agyPausedByHidden;
             videoEl.play().catch(() => {});
           } else {
@@ -1510,34 +1581,37 @@
   }
 
   function applyTheme(overrides = {}, opts = {}) {
+    const previewOnly = Boolean(opts.previewOnly);
     const wantXfade = Boolean(
-      opts.crossfade || (!opts.debounceSave && !opts.skipSave && (
+      !previewOnly && (opts.crossfade || (!opts.debounceSave && !opts.skipSave && (
         overrides.uiPalette !== undefined || overrides.themeName !== undefined || overrides.customWp !== undefined || overrides.focusMode !== undefined
-      ))
+      )))
     );
     const st = { ...getState(), ...overrides };
-    try {
-      localStorage.setItem(SK('theme'), st.themeName);
-      localStorage.setItem(SK('bubble'), st.bubbleName);
-      localStorage.setItem(SK('input'), st.inputStyle);
-      localStorage.setItem(SK('dimming'), String(st.dimming));
-      localStorage.setItem(SK('wp_enabled'), String(st.wpEnabled));
-      localStorage.setItem(SK('wp_mode'), st.wpMode);
-      for (let i = 0; i < OVERRIDE_KEYS.length; i++) {
-        const [field, keyName, isJson] = OVERRIDE_KEYS[i];
-        if (overrides[field] !== undefined) {
-          localStorage.setItem(SK(keyName), isJson ? JSON.stringify(st[field]) : String(st[field]));
+    if (!previewOnly) {
+      try {
+        localStorage.setItem(SK('theme'), st.themeName);
+        localStorage.setItem(SK('bubble'), st.bubbleName);
+        localStorage.setItem(SK('input'), st.inputStyle);
+        localStorage.setItem(SK('dimming'), String(st.dimming));
+        localStorage.setItem(SK('wp_enabled'), String(st.wpEnabled));
+        localStorage.setItem(SK('wp_mode'), st.wpMode);
+        for (let i = 0; i < OVERRIDE_KEYS.length; i++) {
+          const [field, keyName, isJson] = OVERRIDE_KEYS[i];
+          if (overrides[field] !== undefined) {
+            localStorage.setItem(SK(keyName), isJson ? JSON.stringify(st[field]) : String(st[field]));
+          }
         }
-      }
-    } catch (e) {}
-    window.__AGY_STATE_CACHE__ = st;
-    if (wantXfade) triggerThemeCrossfade();
+      } catch (e) {}
+      window.__AGY_STATE_CACHE__ = st;
+      if (wantXfade) triggerThemeCrossfade();
 
-    if (!opts.skipSave) {
-      persistThemeConfig(st, Boolean(opts.debounceSave));
+      if (!opts.skipSave) {
+        persistThemeConfig(st, Boolean(opts.debounceSave));
+      }
     }
 
-    if (overrides.customVideo !== undefined || overrides.wpMode !== undefined || overrides.focusMode !== undefined || overrides.wpEnabled !== undefined) {
+    if (!previewOnly && (overrides.customVideo !== undefined || overrides.wpMode !== undefined || overrides.focusMode !== undefined || overrides.wpEnabled !== undefined)) {
       cancelVideoHibernationTimer();
       window.__AGY_HIBERNATED_VID__ = null;
     }
@@ -1812,11 +1886,19 @@
 
     syncUserCustomCss(st.customCss);
     const tboSig = `${st.wpEnabled ? 1 : 0}`;
-    if (!opts.debounceSave && window.__AGY_TBO_SIG__ !== tboSig) {
+    if (!previewOnly && !opts.debounceSave && window.__AGY_TBO_SIG__ !== tboSig) {
       window.__AGY_TBO_SIG__ = tboSig;
       scheduleTitleBarSync(st);
     }
-    syncEmptyGreeting(st);
+    if (!previewOnly) {
+      syncEmptyGreeting(st);
+      if (overrides.sceneRotate !== undefined) {
+        syncSceneRotationTimer(st);
+      }
+      if (!opts.fromAccentSync && (overrides.customVideo !== undefined || overrides.customWp !== undefined || overrides.wpMode !== undefined || overrides.uiPalette === 'adaptive')) {
+        syncLiveMediaAccent(st, false);
+      }
+    }
   }
 
   function syncUserCustomCss(rawCss) {
@@ -1869,9 +1951,10 @@
 
   function clearWinTimers(full = false) {
     if (window.__AGY_TICK_RAF__) { cancelAnimationFrame(window.__AGY_TICK_RAF__); window.__AGY_TICK_RAF__ = 0; }
-    ['__AGY_TASK_COMPLETE_TIMER__', '__AGY_SAVE_TIMER__', '__AGY_BLUR_TIMER__', '__AGY_TICK_TIMER__', '__AGY_TOAST_TIMER__', '__AGY_WIN_BLUR_TIMER__', '__AGY_HIBERNATE_TIMER__', '__AGY_XFADE_TIMER__', '__AGY_THEME_XFADE_T__'].forEach((k) => {
+    ['__AGY_TASK_COMPLETE_TIMER__', '__AGY_SAVE_TIMER__', '__AGY_BLUR_TIMER__', '__AGY_TICK_TIMER__', '__AGY_TOAST_TIMER__', '__AGY_WIN_BLUR_TIMER__', '__AGY_HIBERNATE_TIMER__', '__AGY_XFADE_TIMER__', '__AGY_SWAP_TIMER__', '__AGY_THEME_XFADE_T__'].forEach((k) => {
       if (window[k]) { clearTimeout(window[k]); window[k] = 0; }
     });
+    if (window.__AGY_SCENE_ROT_TIMER__) { clearInterval(window.__AGY_SCENE_ROT_TIMER__); window.__AGY_SCENE_ROT_TIMER__ = 0; }
     if (window.__AGY_SHELL_RO__) { try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {} window.__AGY_SHELL_RO__ = null; }
     if (window.__AGY_SCROLL_AC__) { try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {} }
     if (window.__AGY_MODAL_AC__) { try { window.__AGY_MODAL_AC__.abort(); } catch (e) {} window.__AGY_MODAL_AC__ = null; }
@@ -1900,7 +1983,8 @@
     window.__AGY_LAST_METRICS_CSS__ = '';
     document.querySelectorAll('.agy-table-scroll-wrap').forEach((el) => el.classList.remove('agy-table-scroll-wrap'));
     document.querySelectorAll('[data-agy-tbl-wrapped],[data-agy-has-hole]').forEach((el) => { delete el.dataset.agyTblWrapped; delete el.dataset.agyHasHole; });
-    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
+    cleanupOutgoingVideo();
+    rmIds(['agy-live-bg-layer', 'antigravity-custom-theme-base-css', 'antigravity-custom-theme-active', 'antigravity-custom-theme-dyn', 'antigravity-custom-theme-user-css', 'antigravity-custom-theme-metrics', 'agy-studio-craft-style', 'agy-aurora-bar', 'agy-scroll-pill', 'agy-greeting-font-style', 'agy-custom-theme-sidebar-btn', 'agy-custom-theme-settings-btn', 'agy-custom-theme-modal-backdrop', 'agy-quick-toast', 'agy-theme-xfade', 'agy-drift-pill']);
     document.documentElement.removeAttribute('data-agy-safe-mode');
     ['agyCleanShot', 'agyStageHold', 'agyGreetHold', 'agyWp', 'agyHdr', 'agyUg', 'agyBaked', 'agySbEnh', 'agyZen', 'agyZebra', 'agySpacing', 'agyInput', 'agyGreet', 'agyGreetFont', 'agyUav', 'agyAav', 'agyCraft', 'agyIdle'].forEach((k) => {
       delete document.documentElement.dataset[k];
@@ -2382,6 +2466,164 @@
     }
   }
 
+  function syncLiveMediaAccent(stOverride, forceAnalyze = false) {
+    const st = stOverride || getState();
+    if (!st.wpEnabled || st.focusMode) return;
+    if (!forceAnalyze && !st.autoMediaProfile && st.uiPalette !== 'adaptive') return;
+    const targetUrl = st.wpMode === 'video' ? (st.customVideo || '') : (st.customWp || '');
+    if (!targetUrl) return;
+    const key = canonicalMediaKey(targetUrl);
+    if (!key) return;
+    if (!forceAnalyze && window.__AGY_LAST_ACCENT_SYNC_KEY__ === `${key}|${st.uiPalette}`) return;
+    window.__AGY_LAST_ACCENT_SYNC_KEY__ = `${key}|${st.uiPalette}`;
+
+    const profiles = st.mediaProfiles || {};
+    const saved = profiles[key];
+    if (!forceAnalyze && saved && typeof saved === 'object') {
+      const patch = {};
+      if (st.autoMediaProfile) {
+        for (let i = 0; i < PROFILE_FIELDS.length; i++) {
+          const f = PROFILE_FIELDS[i];
+          if (saved[f] !== undefined && saved[f] !== st[f]) patch[f] = saved[f];
+        }
+      }
+      if (st.uiPalette === 'adaptive' && saved.adaptiveHex && saved.adaptiveHex !== st.adaptiveHex) {
+        patch.adaptiveHex = saved.adaptiveHex;
+      }
+      if (Object.keys(patch).length > 0) {
+        applyTheme(patch, { fromAccentSync: true, debounceSave: true });
+      }
+      return;
+    }
+
+    const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
+    if (!base || window.__AGY_ANALYZING_KEY__ === key) return;
+    window.__AGY_ANALYZING_KEY__ = key;
+    const hdrs = { 'Content-Type': 'application/json' };
+    if (window.__AGY_MEDIA_TOKEN__) hdrs['X-Agy-Token'] = String(window.__AGY_MEDIA_TOKEN__);
+    fetch(`${base}/analyze_media`, {
+      method: 'POST',
+      headers: hdrs,
+      body: JSON.stringify({ url: targetUrl })
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (window.__AGY_ANALYZING_KEY__ === key) window.__AGY_ANALYZING_KEY__ = '';
+        if (!d || !d.ok || !d.profile) return;
+        const latest = getState();
+        const curUrl = latest.wpMode === 'video' ? (latest.customVideo || '') : (latest.customWp || '');
+        if (canonicalMediaKey(curUrl) !== key) return;
+        const nextProfiles = { ...(latest.mediaProfiles || {}), [key]: d.profile };
+        const patch = { mediaProfiles: nextProfiles };
+        if (d.profile.adaptiveHex && d.profile.adaptiveHex !== latest.adaptiveHex) {
+          patch.adaptiveHex = d.profile.adaptiveHex;
+        }
+        if (forceAnalyze) {
+          Object.assign(patch, d.profile);
+        } else if (latest.uiPalette === 'adaptive' && d.profile.adaptiveHex) {
+          patch.adaptiveHex = d.profile.adaptiveHex;
+        }
+        applyTheme(patch, { fromAccentSync: true, debounceSave: true });
+      })
+      .catch(() => {
+        if (window.__AGY_ANALYZING_KEY__ === key) window.__AGY_ANALYZING_KEY__ = '';
+      });
+  }
+
+  function pickDayNightSceneItem(list, hour) {
+    if (!Array.isArray(list) || !list.length) return null;
+    const h = Number.isFinite(hour) ? hour : new Date().getHours();
+    const pattern = (h >= 6 && h < 17)
+      ? /(mist|pine|forest|valley|mountain|day|morning|coastal)/i
+      : (h >= 17 && h < 21)
+        ? /(tram|row|dusk|sunset|evening|rain|tokyo)/i
+        : /(moon|night|sky|star|dark|castle|midnight)/i;
+    const matched = list.find((it) => pattern.test(String(it.name || it.url || '')));
+    if (matched) return matched;
+    if (h >= 6 && h < 17) return list[0];
+    if (h >= 17 && h < 21) return list[Math.min(1, list.length - 1)];
+    return list[list.length - 1];
+  }
+
+  function cycleNextScene(direction = 1, notify = true) {
+    const st = getState();
+    const isVid = st.wpMode === 'video';
+    const kind = isVid ? 'video' : 'image';
+    const list = getMediaLibrary(kind, null, isVid ? st.customVideo : st.customWp);
+    if (!list || list.length < 2) {
+      if (notify) showQuickToast(isVid ? 'Cần ít nhất 2 video trong thư viện để chuyển cảnh' : 'Cần ít nhất 2 ảnh trong thư viện để chuyển cảnh');
+      return false;
+    }
+    const curUrl = isVid ? (st.customVideo || '') : (st.customWp || '');
+    const curIdx = list.findIndex((it) => isSameMediaUrl(it.url, curUrl));
+    const step = direction < 0 ? -1 : 1;
+    const nextIdx = curIdx >= 0 ? (curIdx + step + list.length) % list.length : 0;
+    const nextItem = list[nextIdx];
+    if (!nextItem || !nextItem.url) return false;
+    const patch = isVid
+      ? { wpMode: 'video', customVideo: nextItem.url, wpEnabled: true, focusMode: false }
+      : { wpMode: 'image', customWp: nextItem.url, wpEnabled: true, focusMode: false };
+    applyTheme(patch, { crossfade: !isVid });
+    if (notify) {
+      const label = deriveMediaName(nextItem.name || nextItem.url, isVid ? 'Video' : 'Ảnh');
+      showQuickToast(`⏭ Cảnh nền (${nextIdx + 1}/${list.length}): ${label}`);
+    }
+    return true;
+  }
+
+  function runDayNightSceneCheck(notify = false) {
+    const st = getState();
+    if (st.sceneRotate !== 'daynight' || !st.wpEnabled || st.focusMode) return false;
+    const isVid = st.wpMode === 'video';
+    const list = getMediaLibrary(isVid ? 'video' : 'image', null, isVid ? st.customVideo : st.customWp);
+    if (!list || list.length < 2) return false;
+    const target = pickDayNightSceneItem(list, new Date().getHours());
+    const curUrl = isVid ? (st.customVideo || '') : (st.customWp || '');
+    if (!target || !target.url || isSameMediaUrl(target.url, curUrl)) return false;
+    const patch = isVid ? { customVideo: target.url } : { customWp: target.url };
+    applyTheme(patch, { crossfade: !isVid });
+    if (notify) {
+      showQuickToast(`☾ Đổi cảnh theo khung giờ: ${deriveMediaName(target.name || target.url)}`);
+    }
+    return true;
+  }
+
+  function syncSceneRotationTimer(stOverride) {
+    if (window.__AGY_SCENE_ROT_TIMER__) {
+      clearInterval(window.__AGY_SCENE_ROT_TIMER__);
+      window.__AGY_SCENE_ROT_TIMER__ = 0;
+    }
+    const st = stOverride || getState();
+    const mode = st.sceneRotate || 'off';
+    if (mode === 'off') return;
+    if (mode === 'session') {
+      if (!window.__AGY_SESSION_ROTATED__) {
+        window.__AGY_SESSION_ROTATED__ = true;
+        setTimeout(() => {
+          const latest = getState();
+          if (latest.sceneRotate === 'session' && latest.wpEnabled && !latest.focusMode && !latest.videoPaused) {
+            cycleNextScene(1, false);
+          }
+        }, 1200);
+      }
+      return;
+    }
+    if (mode === 'daynight') {
+      runDayNightSceneCheck(false);
+      window.__AGY_SCENE_ROT_TIMER__ = setInterval(() => {
+        if (document.hidden || window.__AGY_WIN_BLURRED__) return;
+        runDayNightSceneCheck(false);
+      }, 600000);
+      return;
+    }
+    const ms = mode === '15m' ? 900000 : 1800000;
+    window.__AGY_SCENE_ROT_TIMER__ = setInterval(() => {
+      const cur = getState();
+      if (document.hidden || window.__AGY_WIN_BLURRED__ || !cur.wpEnabled || cur.focusMode || cur.videoPaused || isVideoBatteryBlocked(cur)) return;
+      cycleNextScene(1, false);
+    }, ms);
+  }
+
   window.__AGY_INTERNAL__ = {
     THEMES, BOOT_ASSETS, THEME_KEYS, DEFAULT_THEME_KEY,
     DARK_BUBBLES, DARK_BUBBLE_KEYS, UI_PALETTE_KEYS, resolveUiTheme,
@@ -2393,7 +2635,7 @@
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
-    syncEmptyGreeting,
+    syncEmptyGreeting, cycleNextScene, syncLiveMediaAccent,
     mountBootSequence, triggerSketchBloomReveal,
     openCustomThemeModal, openQuickPalette
   };
@@ -2441,6 +2683,9 @@
         const next = !getState().videoPaused;
         applyTheme({ videoPaused: next });
         showQuickToast(next ? '⏸ Video nền: Đã tạm dừng (⌃⌥P)' : '▶ Video nền: Đang phát (⌃⌥P)');
+      } else if (code === 'KeyN') {
+        e.preventDefault();
+        cycleNextScene(1, true);
       } else if (code === 'ArrowUp' || code === 'ArrowDown') {
         e.preventDefault();
         const curDim = Number(getState().dimming) || 69;
@@ -2496,6 +2741,9 @@
     if (!woke && curF.nightDim && window.__AGY_LAST_NIGHT_PHASE__ !== undefined && window.__AGY_LAST_NIGHT_PHASE__ !== dnPhase) {
       window.__AGY_LAST_NIGHT_PHASE__ = dnPhase;
       applyTheme({}, { skipSave: true });
+    }
+    if (!woke && curF.sceneRotate === 'daynight') {
+      runDayNightSceneCheck(false);
     }
     window.__AGY_LAST_NIGHT_PHASE__ = dnPhase;
     const vid = $id('agy-live-bg-video');
@@ -2580,6 +2828,7 @@
     });
   }
   tick(true);
+  syncSceneRotationTimer(getState());
   connectAgyEvents();
   checkSysPower(false);
 

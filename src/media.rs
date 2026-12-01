@@ -140,7 +140,7 @@ impl MediaServer {
         let flag = Arc::clone(&shutdown);
         let sse_clients = Arc::new(AtomicUsize::new(0));
         let mut init_entries = HashMap::new();
-        for css_name in ["base.css", "reader.css"] {
+        for css_name in ["base.css", "reader.css", "studio.css"] {
             let css_path = paths.dist_dir.join(css_name);
             if let (Ok(meta), Ok(raw)) = (fs::metadata(&css_path), fs::read(&css_path)) {
                 let size = meta.len();
@@ -3713,7 +3713,7 @@ fn handle_connection(
         if method == "GET" || method == "HEAD" {
             let head_only = method == "HEAD";
             if let Some(rel) = pathname.strip_prefix("/engine/") {
-                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css" | "reader.css") {
+                if matches!(rel, "studio.js" | "boot.js" | "reveal.js" | "palette.js" | "reader.js" | "base.css" | "reader.css" | "studio.css") {
                     let engine_path = resolve_safe_subpath(&paths.dist_dir, rel)
                         .or_else(|| resolve_safe_subpath(&paths.root.join("engine"), rel));
                     if let Some(file_path) = engine_path {

@@ -10,6 +10,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
     extractProfileSnapshot,
     showQuickToast,
     escapeHtml,
+    cycleNextScene,
     mountBootSequence,
     openCustomThemeModal,
   } = ctx;
@@ -780,6 +781,26 @@ window.__AGY_LAZY_PALETTE__ = function(ctx) {
           const next = !cur.focusMode;
           applyTheme({ focusMode: next });
           showQuickToast(next ? 'Focus Mode: BẬT' : 'Focus Mode: TẮT');
+        }
+      },
+      {
+        icon: '⏭',
+        title: 'Chuyển cảnh nền tiếp theo (Next Video / Wallpaper)',
+        meta: '⌃⌥N',
+        kw: 'next scene wallpaper video playlist doi canh chuyen nen',
+        run: () => { if (typeof cycleNextScene === 'function') cycleNextScene(1, true); }
+      },
+      {
+        icon: '🔁',
+        title: cur.sceneRotate === 'daynight'
+          ? 'Tắt Tự xoay cảnh nền (Scene Scheduler)'
+          : 'Bật Tự xoay cảnh theo khung giờ (Sáng / Chiều / Đêm)',
+        meta: cur.sceneRotate || 'off',
+        kw: 'rotate scene schedule daynight playlist tu xoay canh',
+        run: () => {
+          const next = cur.sceneRotate === 'daynight' ? 'off' : 'daynight';
+          applyTheme({ sceneRotate: next });
+          showQuickToast(next === 'daynight' ? '☾ Đã bật Tự xoay cảnh theo khung giờ' : 'Tắt tự xoay cảnh nền');
         }
       },
       {

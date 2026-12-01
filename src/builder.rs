@@ -22,7 +22,7 @@ const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BOOT_ASSETS_PLACEHOLDER: &str = "/*__BOOT_ASSETS_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
 const LAZY_MODULES: &[&str] = &["studio.js", "boot.js", "reveal.js", "palette.js", "reader.js"];
-const STATIC_CSS_MODULES: &[&str] = &["base.css", "reader.css"];
+const STATIC_CSS_MODULES: &[&str] = &["base.css", "reader.css", "studio.css"];
 
 /// Compact pure CSS stylesheet while preserving `calc(...)`, strings, and media queries.
 pub fn compact_css(src: &str) -> String {
@@ -718,7 +718,7 @@ mod tests {
                 assert!(st.success(), "jsc syntax check failed on {js_file}");
             }
         }
-        for css_file in ["base.css", "reader.css"] {
+        for css_file in ["base.css", "reader.css", "studio.css"] {
             let css_fp = tmp_dir.join(css_file);
             assert!(css_fp.is_file(), "Missing emitted static {css_file}");
             let css_txt = fs::read_to_string(&css_fp).unwrap();

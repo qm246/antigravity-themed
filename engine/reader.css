@@ -793,6 +793,15 @@ html[data-agy-craft="1"] .agy-shell [data-agy-cv="1"] {
   content-visibility: auto !important;
   contain-intrinsic-size: auto 240px !important;
 }
+html[data-agy-craft="1"] .agy-shell [data-agy-offscreen="1"] {
+  content-visibility: auto !important;
+  contain-intrinsic-size: auto 240px !important;
+  contain: layout style paint !important;
+  transition: none !important;
+}
+html[data-agy-craft="1"] .agy-shell [data-agy-offscreen="1"]:hover {
+  box-shadow: none !important;
+}
 html[data-agy-craft="1"] .agy-shell .surface-composer-card {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 12px 32px rgba(0, 0, 0, 0.52) !important;
 }
@@ -1090,4 +1099,112 @@ html[data-agy-craft="1"] #agy-read-progress > i {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, rgb(var(--agy-react-rgb, 148, 163, 184)) 74%, #ffffff 100%);
   box-shadow: 0 0 8px rgba(var(--agy-react-rgb, 148, 163, 184), 0.85);
   will-change: transform;
+}
+
+/* Top Aurora Streamline (Pure GPU Transform AI Status Bar) */
+@keyframes agyAuroraSweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(360%); }
+}
+html[data-agy-craft="1"] #agy-aurora-bar {
+  contain: strict;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+html[data-agy-craft="1"] #agy-aurora-bar > i {
+  display: block;
+  width: 34%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.45) 26%, var(--agy-primary, #94a3b8) 64%, #ffffff 90%, transparent 100%);
+  box-shadow: 0 0 10px rgba(var(--agy-accent-rgb, 148, 163, 184), 0.85);
+  transform: translateX(-100%);
+  will-change: transform;
+}
+html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-active {
+  opacity: 1;
+}
+html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-active > i {
+  animation: agyAuroraSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-done {
+  opacity: 1;
+}
+html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-done > i {
+  width: 100%;
+  transform: translateX(0);
+  animation: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.55) 18%, #34d399 50%, rgba(52, 211, 153, 0.55) 82%, transparent 100%);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.85);
+}
+
+/* Floating Smart Scroll-to-Bottom Pill */
+@keyframes agyPillDotPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+html[data-agy-craft="1"] #agy-scroll-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 27;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 11, 19, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 24px rgba(0, 0, 0, 0.62);
+  color: #e2e8f0;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background 0.16s ease;
+  will-change: transform, opacity;
+}
+html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+html[data-agy-craft="1"] #agy-scroll-pill:hover {
+  border-color: var(--agy-primary, #94a3b8);
+  background: rgba(13, 18, 30, 0.96);
+}
+html[data-agy-craft="1"] #agy-scroll-pill .agy-pill-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--agy-primary, #94a3b8);
+  flex-shrink: 0;
+}
+html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-live {
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.42);
+}
+html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-live .agy-pill-dot {
+  animation: agyPillDotPulse 1.2s ease-in-out infinite;
+}
+html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-done {
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #d1fae5;
+}
+html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-done .agy-pill-dot {
+  background: #34d399;
+}
+html[data-agy-idle="1"] #agy-scroll-pill.agy-pill-live .agy-pill-dot {
+  animation-play-state: paused;
 }

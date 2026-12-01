@@ -506,7 +506,7 @@ body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > #agy-l
   visibility: visible !important;
   pointer-events: auto !important;
 }
-html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child, #agy-micro-hud, #agy-conv-map, #agy-sys-inspector, #agy-read-progress, #agy-horizon-glow, #agy-home-reticles, .agy-code-bar, .agy-tbl-bar, #agy-ambient-clock .agy-clk-op, #agy-ambient-clock .agy-clk-telem) {
+html[data-agy-clean-shot="1"] :is(.agy-shell [data-testid="sidebar-split"] > :first-child, #agy-micro-hud, #agy-conv-map, #agy-sys-inspector, #agy-read-progress, #agy-aurora-bar, #agy-scroll-pill, #agy-horizon-glow, #agy-home-reticles, .agy-code-bar, .agy-tbl-bar, #agy-ambient-clock .agy-clk-op, #agy-ambient-clock .agy-clk-telem) {
   display: none !important;
 }
 html[data-agy-clean-shot="1"] .agy-shell::before {
@@ -515,14 +515,16 @@ html[data-agy-clean-shot="1"] .agy-shell::before {
 html[data-agy-idle="1"] .agy-shell .surface-composer::after,
 html[data-agy-idle="1"] .agy-shell .surface-composer-card::before,
 html[data-agy-idle="1"] #agy-ambient-clock .agy-clk-scan,
-html[data-agy-idle="1"] #agy-home-reticles i {
+html[data-agy-idle="1"] #agy-home-reticles i,
+html[data-agy-idle="1"] #agy-aurora-bar > i {
   animation-play-state: paused !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .agy-shell .surface-composer::after,
   .agy-shell .surface-composer-card::before,
   #agy-ambient-clock .agy-clk-scan,
-  #agy-home-reticles i {
+  #agy-home-reticles i,
+  #agy-aurora-bar > i {
     animation: none !important;
   }
 }

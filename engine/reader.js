@@ -11,6 +11,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     escapeHtml,
     showQuickToast,
     applyTheme,
+    cycleNextScene,
     openCustomThemeModal,
   } = ctx;
 
@@ -18,6 +19,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   const MAP_ID = 'agy-conv-map';
   const TIP_ID = 'agy-conv-map-tip';
   const PROG_ID = 'agy-read-progress';
+  const AURORA_ID = 'agy-aurora-bar';
+  const SCROLL_PILL_ID = 'agy-scroll-pill';
   const HORIZON_ID = 'agy-horizon-glow';
   const EDGE_TOP_ID = 'agy-edge-top';
   const EDGE_BOT_ID = 'agy-edge-bot';
@@ -41,13 +44,17 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     cancelAnimationFrame(window.__AGY_PARALLAX_RAF__);
     window.__AGY_PARALLAX_RAF__ = 0;
   }
-  ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__'].forEach((k) => {
+  ['__AGY_CLOCK_TIMER__', '__AGY_TELEM_TIMER__', '__AGY_POMO_TIMER__', '__AGY_AURORA_DONE_T__'].forEach((k) => {
     if (window[k]) {
       clearTimeout(window[k]);
       clearInterval(window[k]);
       window[k] = 0;
     }
   });
+  if (window.__AGY_TURN_IO__) {
+    try { window.__AGY_TURN_IO__.disconnect(); } catch (e) {}
+    window.__AGY_TURN_IO__ = null;
+  }
   if (window.__AGY_AMBIENT_AUDIO__) {
     try { window.__AGY_AMBIENT_AUDIO__.stopNow(); } catch (e) {}
     window.__AGY_AMBIENT_AUDIO__ = null;
@@ -66,7 +73,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   window.__AGY_CLOCK_SIG__ = '';
   window.__AGY_TELEM_SIG__ = '';
   window.__AGY_LAST_MSG_CNT__ = -1;
-  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
+  [STYLE_ID, LB_ID, FINDER_ID, WIDE_ID, AURORA_ID, SCROLL_PILL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, CLOCK_ID, RETICLES_ID, INSPECTOR_ID, HUD_ID].forEach((id) => {
     const n = document.getElementById(id);
     if (n) n.remove();
   });
@@ -1380,18 +1387,27 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       try { window.__AGY_CRAFT_AC__.abort(); } catch (e) {}
       window.__AGY_CRAFT_AC__ = null;
     }
+    if (window.__AGY_TURN_IO__) {
+      try { window.__AGY_TURN_IO__.disconnect(); } catch (e) {}
+      window.__AGY_TURN_IO__ = null;
+    }
+    if (window.__AGY_AURORA_DONE_T__) {
+      clearTimeout(window.__AGY_AURORA_DONE_T__);
+      window.__AGY_AURORA_DONE_T__ = 0;
+    }
     window.__AGY_CRAFT_SCROLLER__ = null;
     window.__AGY_SIDEBAR_SCROLLER__ = null;
     window.__AGY_ACTIVE_PATH__ = '';
     window.__AGY_ACTIVE_ROW__ = null;
     window.__AGY_LAST_MSG_CNT__ = -1;
+    window.__AGY_UNREAD_DONE__ = false;
     if (typeof window.__AGY_WIDE_CLOSE__ === 'function') { try { window.__AGY_WIDE_CLOSE__(); } catch (e) {} }
     if (typeof window.__AGY_LB_CLOSE__ === 'function') { try { window.__AGY_LB_CLOSE__(); } catch (e) {} }
-    [PROG_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
+    [PROG_ID, AURORA_ID, SCROLL_PILL_ID, HORIZON_ID, EDGE_TOP_ID, EDGE_BOT_ID, LB_ID, FINDER_ID, WIDE_ID].forEach((id) => {
       const n = document.getElementById(id);
       if (n) n.remove();
     });
-    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv]').forEach((el) => {
+    document.querySelectorAll('[data-agy-chat-scroller],[data-agy-sidebar-scroller],[data-agy-side-scroller],[data-agy-active-conv],[data-agy-zoomable],[data-agy-img-chk],[data-agy-cv],[data-agy-offscreen],[data-agy-io-obs]').forEach((el) => {
       delete el.dataset.agyChatScroller;
       delete el.dataset.agySidebarScroller;
       delete el.dataset.agySideScroller;
@@ -1400,6 +1416,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       delete el.dataset.agyZoomable;
       delete el.dataset.agyImgChk;
       delete el.dataset.agyCv;
+      delete el.dataset.agyOffscreen;
+      delete el.dataset.agyIoObs;
     });
   }
 
@@ -1464,12 +1482,20 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       bar.innerHTML = '<i></i>';
       mainBody.insertBefore(bar, mainBody.firstChild);
     }
+    let aurora = document.getElementById(AURORA_ID);
+    if (!aurora || aurora.parentElement !== mainBody) {
+      if (aurora) aurora.remove();
+      aurora = document.createElement('div');
+      aurora.id = AURORA_ID;
+      aurora.innerHTML = '<i></i>';
+      mainBody.insertBefore(aurora, bar.nextSibling);
+    }
     let hGlow = document.getElementById(HORIZON_ID);
     if (!hGlow || hGlow.parentElement !== mainBody) {
       if (hGlow) hGlow.remove();
       hGlow = document.createElement('div');
       hGlow.id = HORIZON_ID;
-      mainBody.insertBefore(hGlow, bar.nextSibling);
+      mainBody.insertBefore(hGlow, aurora.nextSibling);
     }
     let edgeTop = document.getElementById(EDGE_TOP_ID);
     if (!edgeTop || edgeTop.parentElement !== mainBody) {
@@ -1485,6 +1511,23 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       edgeBot.id = EDGE_BOT_ID;
       mainBody.appendChild(edgeBot);
     }
+    let scrollPill = document.getElementById(SCROLL_PILL_ID);
+    if (!scrollPill || scrollPill.parentElement !== mainBody) {
+      if (scrollPill) scrollPill.remove();
+      scrollPill = document.createElement('button');
+      scrollPill.type = 'button';
+      scrollPill.id = SCROLL_PILL_ID;
+      scrollPill.setAttribute('aria-label', 'Scroll to latest message');
+      scrollPill.innerHTML = '<span class="agy-pill-dot"></span><span class="agy-pill-txt"></span>';
+      scrollPill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.__AGY_UNREAD_DONE__ = false;
+        const sc = window.__AGY_CRAFT_SCROLLER__ || findPrimaryChatScroller(shell);
+        if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+        scrollPill.classList.remove('agy-pill-show', 'agy-pill-live', 'agy-pill-done');
+      });
+      mainBody.appendChild(scrollPill);
+    }
 
     const fill = bar.firstElementChild;
     const cachedChat = window.__AGY_CRAFT_SCROLLER__;
@@ -1492,17 +1535,47 @@ window.__AGY_LAZY_READER__ = function(ctx) {
     const cachedSide = window.__AGY_SIDEBAR_SCROLLER__;
     const sideSc = (cachedSide && cachedSide.isConnected) ? cachedSide : findSidebarScroller(shell);
 
+    const syncScrollPillState = () => {
+      if (!scrollPill || !chatSc) {
+        if (scrollPill) scrollPill.classList.remove('agy-pill-show', 'agy-pill-live', 'agy-pill-done');
+        return;
+      }
+      const maxS = chatSc.scrollHeight - chatSc.clientHeight;
+      const distBot = maxS - chatSc.scrollTop;
+      if (distBot <= 120) {
+        window.__AGY_UNREAD_DONE__ = false;
+        scrollPill.classList.remove('agy-pill-show', 'agy-pill-live', 'agy-pill-done');
+        return;
+      }
+      const thinking = shell.dataset.agyThinking === '1';
+      const txtEl = scrollPill.querySelector('.agy-pill-txt');
+      if (thinking && maxS >= 200 && distBot > 180) {
+        if (txtEl) txtEl.textContent = 'AI đang phản hồi · ↓ Xuống cuối';
+        scrollPill.classList.add('agy-pill-show', 'agy-pill-live');
+        scrollPill.classList.remove('agy-pill-done');
+      } else if (window.__AGY_UNREAD_DONE__ && maxS >= 200 && distBot > 180) {
+        if (txtEl) txtEl.textContent = '✓ Đã trả lời xong · ↓ Xuống cuối';
+        scrollPill.classList.add('agy-pill-show', 'agy-pill-done');
+        scrollPill.classList.remove('agy-pill-live');
+      } else {
+        scrollPill.classList.remove('agy-pill-show', 'agy-pill-live', 'agy-pill-done');
+      }
+    };
+    window.__AGY_SYNC_SCROLL_PILL__ = syncScrollPillState;
+
     const updateProgress = () => {
       if (!chatSc) {
         bar.classList.remove('agy-prog-on');
         edgeTop.classList.remove('agy-edge-on');
         edgeBot.classList.remove('agy-edge-on');
+        syncScrollPillState();
         return;
       }
       const maxS = chatSc.scrollHeight - chatSc.clientHeight;
       edgeTop.classList.toggle('agy-edge-on', maxS >= 24 && chatSc.scrollTop > 8);
       edgeBot.classList.toggle('agy-edge-on', maxS >= 24 && (maxS - chatSc.scrollTop) > 10);
       syncActiveMapDot(shell);
+      syncScrollPillState();
       if (maxS < 180) {
         bar.classList.remove('agy-prog-on');
         if (fill) fill.style.transform = 'scaleX(0)';
@@ -1560,19 +1633,61 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       updateFadeAttr(sideSc);
     }
     const msgCnt = Number.isFinite(msgCntOverride) ? msgCntOverride : mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]').length;
+    if (boundNew && window.__AGY_TURN_IO__) {
+      try { window.__AGY_TURN_IO__.disconnect(); } catch (e) {}
+      window.__AGY_TURN_IO__ = null;
+      mainBody.querySelectorAll('[data-agy-io-obs]').forEach((el) => { delete el.dataset.agyIoObs; });
+    }
     if (boundNew || msgCnt !== window.__AGY_LAST_MSG_CNT__) {
       window.__AGY_LAST_MSG_CNT__ = msgCnt;
       updateProgress();
       const turns = mainBody.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"]');
-      const keepVisibleTail = 6;
-      const enableCv = turns.length >= 12;
-      for (let i = 0; i < turns.length; i++) {
-        const el = turns[i];
-        const wantCv = enableCv && i < turns.length - keepVisibleTail;
-        if (wantCv) {
-          if (el.dataset.agyCv !== '1') el.dataset.agyCv = '1';
-        } else if (el.dataset.agyCv) {
-          delete el.dataset.agyCv;
+      const keepLiveTail = 3;
+      const enableFreeze = turns.length >= 10 && Boolean(chatSc);
+      if (enableFreeze && typeof IntersectionObserver === 'function') {
+        if (!window.__AGY_TURN_IO__) {
+          window.__AGY_TURN_IO__ = new IntersectionObserver((entries) => {
+            for (let i = 0; i < entries.length; i++) {
+              const entry = entries[i];
+              const target = entry.target;
+              if (!target || !target.isConnected) continue;
+              if (entry.isIntersecting) {
+                if (target.dataset.agyOffscreen) delete target.dataset.agyOffscreen;
+              } else {
+                if (target.dataset.agyOffscreen !== '1') target.dataset.agyOffscreen = '1';
+                if (target.dataset.agyCv !== '1') target.dataset.agyCv = '1';
+              }
+            }
+          }, { root: chatSc, rootMargin: '420px 0px' });
+        }
+        const io = window.__AGY_TURN_IO__;
+        for (let i = 0; i < turns.length; i++) {
+          const el = turns[i];
+          const isHistorical = i < turns.length - keepLiveTail;
+          if (isHistorical) {
+            if (el.dataset.agyIoObs !== '1') {
+              el.dataset.agyIoObs = '1';
+              io.observe(el);
+            }
+          } else {
+            if (el.dataset.agyIoObs === '1') {
+              io.unobserve(el);
+              delete el.dataset.agyIoObs;
+            }
+            if (el.dataset.agyOffscreen) delete el.dataset.agyOffscreen;
+            if (el.dataset.agyCv) delete el.dataset.agyCv;
+          }
+        }
+      } else {
+        for (let i = 0; i < turns.length; i++) {
+          const el = turns[i];
+          const wantCv = turns.length >= 12 && i < turns.length - 6;
+          if (wantCv) {
+            if (el.dataset.agyCv !== '1') el.dataset.agyCv = '1';
+          } else {
+            if (el.dataset.agyCv) delete el.dataset.agyCv;
+            if (el.dataset.agyOffscreen) delete el.dataset.agyOffscreen;
+          }
         }
       }
     }
@@ -2525,6 +2640,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       hud.id = HUD_ID;
       hud.innerHTML = `
         <button type="button" data-hud="play" aria-label="Play or pause video">⏸</button>
+        <button type="button" data-hud="next-scene" title="Chuyển cảnh nền tiếp theo (⌃⌥N)" aria-label="Next wallpaper scene">⏭</button>
         <span class="agy-hud-sep"></span>
         <button type="button" data-hud="sound" aria-label="Cycle ambient soundscape">♪</button>
         <button type="button" data-hud="pomo" aria-label="Toggle Pomodoro focus timer"><span>⏱</span><span class="agy-hud-pomo-txt"></span></button>
@@ -2543,6 +2659,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           applyTheme({ videoPaused: next });
           if (typeof showQuickToast === 'function') showQuickToast(next ? '⏸ Đã tạm dừng video nền' : '▶ Tiếp tục phát video nền');
           updateMicroHud();
+        } else if (act === 'next-scene' && typeof cycleNextScene === 'function') {
+          cycleNextScene(1, true);
         } else if (act === 'sound') {
           cycleAmbientSound();
         } else if (act === 'pomo') {
@@ -2602,16 +2720,45 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function syncThinkingFeedback(shell, st) {
     const thinking = shell.dataset.agyThinking === '1';
     const now = Date.now();
+    const aurora = document.getElementById(AURORA_ID);
     if (thinking) {
       if (!window.__AGY_THINK_START__) window.__AGY_THINK_START__ = now;
+      if (aurora && st.thinkingGlow !== false) {
+        if (window.__AGY_AURORA_DONE_T__) {
+          clearTimeout(window.__AGY_AURORA_DONE_T__);
+          window.__AGY_AURORA_DONE_T__ = 0;
+        }
+        aurora.classList.remove('agy-aurora-done');
+        aurora.classList.add('agy-aurora-active');
+      }
+      if (typeof window.__AGY_SYNC_SCROLL_PILL__ === 'function') window.__AGY_SYNC_SCROLL_PILL__();
     } else if (window.__AGY_THINK_START__) {
       const dur = now - window.__AGY_THINK_START__;
       window.__AGY_THINK_START__ = 0;
+      if (aurora) {
+        aurora.classList.remove('agy-aurora-active');
+        if (dur >= 600 && st.thinkingGlow !== false) {
+          aurora.classList.add('agy-aurora-done');
+          if (window.__AGY_AURORA_DONE_T__) clearTimeout(window.__AGY_AURORA_DONE_T__);
+          window.__AGY_AURORA_DONE_T__ = setTimeout(() => {
+            window.__AGY_AURORA_DONE_T__ = 0;
+            const el = document.getElementById(AURORA_ID);
+            if (el) el.classList.remove('agy-aurora-done');
+          }, 680);
+        }
+      }
+      const sc = window.__AGY_CRAFT_SCROLLER__;
+      if (sc && (sc.scrollHeight - sc.clientHeight - sc.scrollTop) > 180) {
+        window.__AGY_UNREAD_DONE__ = true;
+      }
+      if (typeof window.__AGY_SYNC_SCROLL_PILL__ === 'function') window.__AGY_SYNC_SCROLL_PILL__();
       const lastChime = window.__AGY_LAST_CHIME_TS__ || 0;
       if (dur >= 5000 && (now - lastChime) >= 5000 && st.bootSfx) {
         window.__AGY_LAST_CHIME_TS__ = now;
         playStarkChime();
       }
+    } else if (aurora && aurora.classList.contains('agy-aurora-active')) {
+      aurora.classList.remove('agy-aurora-active');
     }
   }
 
