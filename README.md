@@ -1,8 +1,8 @@
-# Antigravity Themed — Dark Studio Edition
+# Antigravity Themed — Dark Studio & J.A.R.V.I.S. Edition
 
-Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động (`1080p`/`4K`), màn hình khởi động holographic **J.A.R.V.I.S. HUD**, bộ công cụ đọc chuyên sâu **Power Reader** và âm thanh tập trung **0 MB Web Audio** dành cho **Antigravity** — vận hành hoàn toàn ngoài nhân ứng dụng (không sửa `app.asar`) thông qua daemon native viết bằng **Rust** (`~2,1 MB RAM`).
+Trình tùy biến giao diện **Dark Studio 120Hz**, chế độ **J.A.R.V.I.S. HUD Mode** với lõi 3D **WebGL2 OffscreenCanvas**, hiệu ứng khởi động **V4 Core Ignition + AB-2 S1 Velvet Zap**, thú cưng **Pet Companion 2.0** bắn **tia sét R3 đồng bộ lõi**, nền video động `1080p`/`4K`, bộ công cụ đọc **Power Reader** và âm thanh tập trung **0 MB Web Audio** dành cho **Antigravity** — vận hành hoàn toàn ngoài nhân ứng dụng (không sửa `app.asar`) thông qua daemon native viết bằng **Rust** (`~4–5 MB RSS`).
 
-![Antigravity Themed — J.A.R.V.I.S. Boot HUD, Sketch Reveal, Dark Studio & Quick Palette](docs/demo.webp)
+![Antigravity Themed — J.A.R.V.I.S. V4 Boot HUD & WebGL2 Core Ignition](docs/demo.webp)
 
 > Phát triển và mở rộng chuyên sâu (**Dark Studio Edition**) dựa trên nền tảng mã nguồn mở [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) và [antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (giấy phép MIT).
 
@@ -10,26 +10,36 @@ Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động
 
 ## Tính năng nổi bật
 
-### 1. Màn hình khởi động & Hiệu ứng chuyển cảnh
-- **J.A.R.V.I.S. Holographic Boot HUD (`engine/boot.js`):** Giao diện khởi động ~3 giây lấy cảm hứng Mark LXXXV không cần chạm chuột — 4 vòng Arc-Reactor SVG đồng tâm (la bàn 360°, vòng năng lượng phân đoạn, radar quét, khung khóa mục tiêu), cánh telemetry hai bên, vẽ nét logo Antigravity, xác thực `VERIFYING IDENTITY · <OPERATOR>` rồi bung sóng khóa mục tiêu chào **`Welcome back, Sir.`** kèm dòng trạng thái theo khung giờ và hợp âm Web Audio nhẹ. Nhấn `ESC` / `Enter` để bỏ qua ngay.
-- **Sketch-Bloom Reveal (`engine/reveal.js`):** Tự động trích xuất đường viền đa kênh màu trực tiếp từ khung hình video/ảnh nền hiện tại rồi loang mượt sang hình nền thật sau khi boot hoàn tất.
-- **5 kiểu Font lời chào trang trống (`engine/reader.js`):** `Stark Display (SF Pro Light)` với ánh kim platinum-cyan mặc định, `Editorial Serif (New York)`, `Geometric (Avenir Next)`, `J.A.R.V.I.S. (SF Mono)` và `Viết tay (Mali)`.
-- **Obsidian Crossfade Curtain:** Hiệu ứng chuyển màn mượt `260 ms` khi đổi theme, bảng màu hoặc chế độ tập trung.
+### 1. J.A.R.V.I.S. HUD Mode & WebGL2 OffscreenCanvas (`⌃⌥J`)
+- **Màn hình khởi động J.A.R.V.I.S. Mark LXXXV (`engine/boot.js`):** Chuỗi khởi động HUD đồng tâm 3 giai đoạn (la bàn 360°, vòng năng lượng phân đoạn, telemetry hệ thống M1 Pro/RAM/Daemon, vẽ nét biểu tượng Antigravity, giọng báo tiếng Anh theo khung giờ `Welcome back, Sir.` + Sketch-Bloom Reveal trong `engine/reveal.js`). Nhấn `ESC` để bỏ qua ngay.
+- **V4 Zone Storm Core Ignition & AB-2 S1 Velvet Zap (`engine/jarvis.js`):** Ngay sau khi màn boot tan, lõi 3D kích hoạt sóng xung kích **V4 Zone Storm** (hoặc **V1 Neural Wake**) kèm tổng hợp âm thanh tia sét **AB-2 S1 Velvet Zap** (kênh dry/wet dùng chung `ConvolverNode`, tự ngắt sạch khi Mute).
+- **Lõi 3D WebGL2 OffscreenCanvas Worker:** Hai chế độ hiển thị **JW-4C Silk Neural** (`sphere`) và **JW-4A Malibu Silk** (`reactor`), chạy trong Dedicated Worker riêng với auto-scaling DPR, tương tác theo con trỏ chuột và phóng vòng xung năng lượng khi hoàn tất tác vụ.
+- **6 Stark Tri-Color Signature Skins:** `Malibu`, `MK-85`, `F.R.I.D.A.Y.`, `Bifrost`, `Kimoyo`, `Tungsten` — tinh chỉnh **Glow** (`Dịu` / `Chuẩn` / `Rực`), mật độ khung **HUD** (`Stealth` / `Tactical` / `Full`), độ rực lõi **Chroma** (`70%–140%`), **Golden Amber Eye-Care (`⌃⌥E`)** dịu mắt cho cả hai chế độ.
 
-### 2. Dark Video Studio & Live Wallpaper Engine
-- **Nền động 1080p/4K mượt mà (`engine/core.js`):** Giải mã bằng GPU phần cứng (VideoToolbox trên macOS), hỗ trợ **Smooth Loop Seam**, chỉnh tốc độ (`0.5×` – `1.5×`), căn khung 9 hướng, Zoom (`100%–130%`), độ tương phản & bão hoà màu, **Auto-Rotate Playlist** và tự nhớ **Profile riêng theo từng video**.
-- **Tối ưu tài nguyên thông minh:** Tự tạo và lưu cache poster `.webp` (`themes/user_media/.posters/`), tự động tạm dừng video khi chuyển cửa sổ (`pauseOnBlur`), khi ẩn cửa sổ (`document.hidden`), khi pin yếu hoặc bật **macOS Low Power Mode** (`batterySaver`), và giải phóng hoàn toàn bộ đệm GPU khi bật **Focus Mode (`⌘⇧B`)**.
-- **Hệ thống thẩm mỹ Dark Studio:** 2 base theme đi kèm (`Midnight Obsidian`, `WLOP Cosmic`), **9 bảng màu UI** (`Obsidian Ash`, `Gothic Mist`, `Storm Indigo`, `Amber Dusk`, `Crimson Noir`, `Abyssal Pitch`, `Emerald Terminal`, `Adaptive`, `Custom`), **7 kiểu bong bóng tin nhắn tối** và **5 kiểu khung nhập liệu Obsidian**.
+### 2. Pet Companion 2.0 & Tia sét R3 đồng bộ lõi
+![Pet Companion 2.0 & Core-Synced R3 Lightning](docs/demo-pet-lightning.webp)
 
-### 3. Custom Theme Studio Pro & Quick Palette
-- **Studio Pro 4 tab (`engine/studio.js`):** Phân tách gọn gàng (`Nền & Video`, `Màu & Khung`, `Trải nghiệm`, `Nâng cao`) kèm **Live Stage Preview 60fps**, **Visual Preset Cards** và chế độ **Live Right Side-Dock (`◨ Dock phải` 440 px)** để vừa chỉnh thông số vừa quan sát trực tiếp giao diện chat. Unmount hoàn toàn DOM modal khi đóng (0 node thừa lúc rỗi).
-- **Quick Theme Palette (`engine/palette.js`, `⌃⌥K`):** Bảng lệnh nhanh cho phép đổi preset, chuyển video, chỉnh độ tối (`dim 65`), bật Zen Reader, Focus Mode hoặc chuyển âm thanh nền chỉ bằng bàn phím.
+- **Thú cưng tương tác trên khung chat (`engine/pet.js`, `engine/pet.css`):** Tự chuyển diện mạo giữa **Obsidian Shiba** (chế độ Dark Studio) và **J.A.R.V.I.S. Mini-Drone** (chế độ J.A.R.V.I.S.), hiển thị cấp độ `Lv.x`, trạng thái làm việc và bong bóng phản hồi.
+- **Tia sét Canvas R3 chân thực (Wild Electrostatic Crackle):** Kết xuất hợp nhất trên `<canvas id="agy-pet-arc-stage">` 60fps — bắn tia chính từ Pet xuống viền `.surface-composer` rồi lan các tia phân nhánh dày `1.25×`, tốc độ `0.65×` ôm quanh khung nhập liệu hoặc đánh thẳng lên lõi WebGL2 trung tâm.
+- **Đồng bộ bảng màu động theo lõi (`--agy-j-rgb` / `--agy-j-sec-rgb` / `--agy-j-hi-rgb`):** Mỗi lần đổi skin (`Bifrost` vàng-lam-tím, `Malibu` xanh-vàng, `Kimoyo` tím-lam…), màu tia sét và hào quang quanh khung chat tự động chuyển theo bảng màu lõi đang hoạt động.
 
-### 4. Obsidian Visual Craft, Power Reader & Focus Studio
-- **Obsidian Craft (`engine/reader.js`):** Tinh chỉnh các thẻ tiến trình AI (`worked-for-collapsible`, `step-plan`, `changed-files-card`), đồng bộ giao diện Artifact / Side Panel, **Auto-Calm** làm dịu nền khi đang gõ, viền sáng **Horizon Glow**, thanh tiến độ đọc, Scroll-Spy mục lục và badge liên kết `file://`.
-- **Code Block Pro & Table Pro:** Nút `Copy`, `$ Copy` (tự lọc dấu nhắc shell `$`), `Wrap`, `Fold` khối code dài, `Copy MD`, `CSV` cho bảng Markdown, cùng **Wide Inspector** mở rộng 92% chiều ngang màn hình.
-- **Study Kit:** Tìm kiếm nhanh trong hội thoại (**In-Chat Finder**, `⌃⌥F`), **Conversation Map** hỗ trợ ghim lượt hỏi (`Pin`), **Image Lightbox** xem ảnh phóng to và **Markdown Export** xuất toàn bộ cuộc trò chuyện.
-- **Immersive Focus Studio:** **Ambient Zen Clock** trên màn hình hội thoại mới, **0 MB Procedural Ambient Soundscape** (mưa rừng thông `Rain`, `Brown Noise`, gió đêm `Wind` tổng hợp trực tiếp bằng Web Audio API — 0 byte tệp âm thanh), **Mini Pomodoro Timer** (`25/5`, `50/10`, `15/3`) và **Edge Micro-HUD** kín đáo ở góc phải.
+### 3. Dark Video Studio Pro, Khung chat Matte & Chuyển Mode không đơ
+![Dark Studio 4K Mode Switch, Studio Pro Side-Dock & Quick Palette](docs/demo-studio.webp)
+
+- **Nền động 1080p/4K mượt mà (`engine/core.js`):** Giải mã GPU phần cứng (VideoToolbox trên macOS), **Smooth Loop Seam**, căn khung 9 hướng, Zoom (`100%–130%`), tương phản & bão hòa màu, lưu cache poster `.webp` (`themes/user_media/.posters/`) và tự nhớ **Profile riêng theo từng video**.
+- **Khung chat Matte chống lẫn chữ:** Tăng độ đặc nền `.surface-composer` (`0.88–0.97` trên chuẩn Obsidian & `.surface-composer` matte đặc trong `jarvis.css` / `base.css`) giúp văn bản và điều khiển trong thanh nhập liệu sắc nét tuyệt đối, không bị trộn chữ từ hội thoại bên dưới.
+- **Hệ thống thẩm mỹ Obsidian:** 2 preset gốc (`Midnight Obsidian`, `WLOP Cosmic`), **9 tùy chọn bảng màu** (`Theo preset`, `Obsidian Ash`, `Gothic Mist`, `Storm Indigo`, `Amber Dusk`, `Crimson Noir`, `Abyssal Pitch`, `Emerald Terminal`, `Auto-Video`, `Màu tự chọn`), **7 kiểu bong bóng tối** và **5 kiểu khung nhập liệu Obsidian Dark** (cùng 4 kiểu chuẩn).
+- **Custom Theme Studio Pro (`engine/studio.js`) & Quick Command Deck (`⌃⌥K`):** Studio gồm **3 tab** (`🎬 Nền & Video`, `🎨 Màu & Khung`, `✨ Trải nghiệm`), xem trước trực tiếp 60fps và nút **◨ Dock phải** thu gọn sang cạnh phải để vừa chỉnh vừa quan sát giao diện thật. Unmount toàn bộ DOM modal khi đóng.
+
+### 4. Tối ưu chuyển Mode, Chạy nền & Tiết kiệm RAM tối đa
+- **Chuyển Mode J.A.R.V.I.S. ↔ Normal không khựng:** Gộp batch CSS variables trước crossfade, `xorshift32` `fastRand()` sinh nhiễu âm thanh, chia sẻ 1 `ConvolverNode`, sleep WebGL2 worker ngay khi đỗ nền, giãn nhịp `syncReaderTools` (`48 ms`), trì hoãn gỡ/nạp video qua rAF (`420 ms` teardown) và chuyển Studio sang render deferred `2-rAF`.
+- **Ngủ đông 0% CPU/GPU khi chạy nền hoặc mất focus:**
+  - Khi cửa sổ ẩn (`document.hidden`): thu bề mặt WebGL2 về `1×1` VRAM ngay lập tức, dừng canvas Pet về `0×0`, đóng kết nối SSE (`/events`), tắt các bộ đếm telemetry định kỳ.
+  - Khi mất tiêu điểm (`blur`) hoặc ẩn lâu: tạm dừng vòng lặp WebGL2 giữ khung hình tĩnh, ngắt SSE sau `15 s`, rút ngắn ngủ đông video (`15 s` hidden / `35 s` blur) và kích hoạt **Auto RAM Guard / Idle Diet** giải phóng module một lần.
+
+### 5. Power Reader, Ambient Soundscape & Tiện ích làm việc
+- **Obsidian Craft & Power Reader (`engine/reader.js`, `engine/tools.js`, `engine/extras.js`):** Trang trí thẻ tiến trình AI (`worked-for-collapsible`, `step-plan`, `changed-files-card`), đồng bộ Side Panel, **Auto-Calm** khi gõ, viền sáng **Horizon Glow**, thanh tiến độ đọc, **Conversation Map**, **In-Chat Finder (`⌃⌥F`)**, **Code/Table Pro** (`Copy`, `$ Copy`, `Wrap`, `Fold`, `CSV`), **Wide Inspector**, **Image Lightbox**, **Markdown Export**, **Scratchpad (`⌃⌥D`)**, **Privacy Redact (`⌃⌥R`)**, **Wallpaper Filmstrip (`⌃⌥W`)**, **Clean Screenshot (`⌃⌥S`)**.
+- **0 MB Procedural Ambient Soundscape & Ambient Clock (`engine/ambient.js`):** 3 kênh âm thanh tổng hợp trực tiếp bằng Web Audio API (**AMB-5 Starship Cabin**, **AMB-4 Midnight Rain**, **AMB-6 Crystal Wind** — 0 byte tệp âm thanh) kèm đồng hồ trang trống **Orbital / Classic** với **5 font lời chào**.
 
 ---
 
@@ -37,44 +47,51 @@ Trình tùy biến giao diện **Dark Studio 120fps**, hình nền video động
 
 | Phím tắt | Chức năng |
 | :--- | :--- |
-| `⌃⌥K` | Mở **Quick Theme Palette** (tìm & chạy lệnh nhanh) |
-| `⌘⇧B` *(Win/Linux: `Ctrl+Shift+B`)* | Bật / tắt **Focus Mode** (ẩn nền & giải phóng bộ đệm video GPU) |
-| `⌃⌥Z` | Bật / tắt **Zen Reader Mode** (làm mờ sidebar + header, tối sâu nền) |
-| `⌃⌥P` | Tạm dừng / phát tiếp video nền (giữ nguyên khung hình sắc nét) |
-| `⌃⌥]` | Chuyển sang video tiếp theo trong thư viện |
+| `⌃⌥J` | Bật / tắt **J.A.R.V.I.S. HUD Mode** ↔ Dark Studio (Obsidian) |
+| `⌃⌥K` | Mở **Quick Command Palette** (tìm & chạy lệnh, đổi skin/video/dim) |
+| `⌘⇧B` *(Win/Linux: `Ctrl+Shift+B`)* | Bật / tắt **Focus Mode** (ẩn nền & giải phóng bộ đệm GPU) |
+| `⌃⌥E` | Bật / tắt **Golden Amber Eye-Care** dịu mắt |
+| `⌃⌥Z` | Bật / tắt **Zen Reader Mode** (làm mờ sidebar + header) |
+| `⌃⌥P` | Tạm dừng / phát tiếp video nền (giữ nguyên khung hình tĩnh) |
+| `⌃⌥N` | Chuyển nhanh sang video / ảnh nền kế tiếp |
+| `⌃⌥W` | Mở thanh **Filmstrip** xem & chọn nhanh cảnh nền |
 | `⌃⌥↑` / `⌃⌥↓` | Tăng / giảm độ tối lớp phủ nền (`Dim`) từng bước 5% |
 | `⌃⌥F` | Mở **In-Chat Finder** tìm kiếm trong cuộc trò chuyện |
-| `⌃⌥[` / `⌃⌥'` | Nhảy nhanh giữa các lượt hội thoại |
+| `⌃⌥L` | Đặt con trỏ vào bộ lọc danh sách hội thoại Sidebar |
+| `⌃⌥G` | Nhảy nhanh qua các lượt tin nhắn đã ghim (`★`) |
+| `⌃⌥,` / `⌃⌥.` | Nhảy qua lượt hội thoại trước / sau |
+| `⌃⌥D` | Mở **Scratchpad** ghi chú / nháp nhanh |
+| `⌃⌥R` | Bật / tắt **Privacy Redact Mode** (che thông tin nhạy cảm) |
+| `⌃⌥S` | Bật / tắt **Clean Screenshot Mode** |
+| `⌃⌥/` | Mở / đóng bảng tra cứu tất cả phím tắt |
 
 ---
 
 ## Kiến trúc Rust + Lazy HTTP & Bảo mật
 
-Hệ thống gồm hai lớp độc lập giúp tương thích bền vững khi Antigravity cập nhật phiên bản mới:
+Hệ thống gồm hai lớp tách biệt giúp vận hành độc lập khi Antigravity cập nhật:
 
 1. **Daemon nền & HTTP Media Server thuần Rust (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon`):**
-   - Biên dịch native (`opt-level = "s"`, LTO, `strip = true`), chỉ liên kết động `libSystem` trên macOS / Win32 API trên Windows — **không cần Node.js hay Python khi vận hành**.
-   - **Đơn tiến trình tuyệt đối:** dùng khoá kernel POSIX `flock` trên `daemon.lock` (cộng với `launchctl kickstart -k` trên macOS / Scheduled Task trên Windows) để triệt tiêu hoàn toàn tình trạng chạy trùng daemon.
-   - Tự dò `DevToolsActivePort`, chỉ gắn vào trang giao diện hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`), bỏ `Runtime.enable` để tránh giữ heap V8, và giảm nhịp quét rỗi xuống `3 s` (có tín hiệu `SIGUSR1` kích hoạt chế độ sprint `35 ms` khi mở app qua `Antigravity Themed.app`).
-   - HTTP Media Server cục bộ trên `127.0.0.1:47821` hỗ trợ `Range 206` theo luồng 64 KiB, băm MD5 chống tải trùng, lưu cache poster `/save_poster`, đồng bộ trạng thái pin/Low Power `/sys_power`, và **khoá bảo mật `X-Agy-Token` + kiểm tra `Origin` allowlist** (trả `403` cho mọi truy cập trái phép).
-2. **Kiến trúc Lazy HTTP 6 module (`src/builder.rs`, `engine/*.js`):**
-   - `agy-theme build` biên dịch `themes/themes.json` + `engine/core.js` thành `dist/theme_payload.js` gọn nhẹ (**106,2 KB**, dưới ngưỡng `120 KB`), đồng thời đóng gói 5 module tải theo nhu cầu: `studio.js`, `reader.js`, `palette.js`, `boot.js`, `reveal.js`.
-   - Duy trì **0 `:has()`**, **0 live `backdrop-filter: blur(...)`**, **0 selector toàn cục `*`**, cô lập các rule thanh trượt động vào thẻ `<style id="antigravity-custom-theme-dyn">` (~607 B) để kéo thanh trượt đạt 120fps mà không re-parse toàn bộ stylesheet.
+   - Biên dịch native (`opt-level = "s"`, LTO, `strip = true`), không phụ thuộc Node.js hay Python khi chạy.
+   - **Đơn tiến trình:** dùng khóa POSIX `flock` trên `daemon.lock` (cộng `launchctl` trên macOS / Task Scheduler trên Windows).
+   - Tự dò `DevToolsActivePort`, chỉ gắn vào trang giao diện hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`), bỏ `Runtime.enable` để tránh phình heap V8, dùng cơ chế hot-reload theo `(mtime, size)` và `SIGUSR1` sprint.
+   - HTTP Media Server cục bộ trên `127.0.0.1:47821` hỗ trợ `Range 206`, MIME `.json` / `.webp` / `.mp4` / `.m4a`, MD5 deduplication, cache poster `/save_poster`, đồng bộ pin/nhiệt `/sys_power`, SSE `/events` và **xác thực `X-Agy-Token` + `Origin` allowlist**.
+2. **Kiến trúc Lazy HTTP (`src/builder.rs`, `engine/*.js`, `engine/*.css`):**
+   - `agy-theme build` đóng gói `themes/themes.json` + `engine/core.js` thành `dist/theme_payload.js` (**144,2 KB**, dưới ngân sách `200 KB`), kết hợp **11 lazy JS modules** (`studio.js`, `boot.js`, `reveal.js`, `palette.js`, `reader.js`, `jarvis.js`, `tools.js`, `ambient.js`, `inspect.js`, `pet.js`, `extras.js`) và **7 static CSS modules** (`base.css`, `reader.css`, `studio.css`, `jarvis.css`, `pet.css`, `overlays.css`, `home.css`) nén Gzip tải theo nhu cầu.
+   - Đảm bảo **0 `:has()`** và **0 live `backdrop-filter: blur(...)`**, cô lập biến động vào sheet `<style id="antigravity-custom-theme-dyn">` để không re-parse toàn bộ stylesheet.
 
 ---
 
-## Hiệu năng thực tế (đo trên macOS + Antigravity CDP)
+## Hiệu năng & Kiểm thử thực tế (đo trên macOS + Antigravity CDP)
 
-| Hạng mục đo | Kết quả Dark Studio Edition | Ghi chú |
+| Hạng mục đo | Kết quả hiện tại | Ghi chú |
 | :--- | :--- | :--- |
-| **RAM Rust Daemon (`agy-theme-daemon`)** | **`2,12 MB RSS`** (`0,0% CPU` lúc rỗi) | 1 tiến trình duy nhất qua POSIX `flock` |
-| **Payload cốt lõi (`dist/theme_payload.js`)** | **`106,2 KB`** (`108,7 KB` / giới hạn `120 KB`) | Giảm **62%** so với bản `278,6 KB` cũ nhờ tách 5 lazy module |
-| **Active `<style>` / Dynamic `<style>`** | **`12,3 KB`** / **`607 B`** | Kéo slider chỉ cập nhật sheet 607 B, không re-parse CSS chính |
-| **Thời gian `applyTheme()` (kéo slider / no-op)** | **`0,14 – 2,0 ms`** *(no-op `0,23 ms`)* | Giảm từ `28,6 – 51,4 ms` |
-| **Thời gian `syncAll()` vòng đọc DOM** | **`0,05 ms`** (`0` layout, `0` recalc) | Cache shell & mainBody, bỏ toàn bộ forced reflow |
-| **CSS `:has()` / Live `blur()` / Universal `*`** | **`0` / `0` / `0`** | Không làm tụt khung hình khi cuộn hội thoại dài |
-| **Idle Canvas & Hidden Texture (Video Mode)** | **`0×0` px** · `shellBgHasUrl: false` | Không cấp phát bitmap canvas thừa hay texture ảnh tĩnh ẩn sau video |
-| **Dung lượng cài đặt (2 binary Rust + launcher)** | **`1,2 MB`** (`target/`) · **`256 KB`** (`.app`) | Không nhân bản `Antigravity.app` |
+| **Payload cốt lõi (`dist/theme_payload.js`)** | **`144,2 KB`** *(ngân sách `200 KB`)* | Biên dịch trong `~22 ms` |
+| **RAM Rust Daemon (`agy-theme-daemon`)** | **`~4,6–5,2 MB RSS`** (`0,0% CPU` lúc rỗi) | Đơn tiến trình qua POSIX `flock` |
+| **CSS `:has()` / Live `backdrop-filter: blur()`** | **`0` / `0`** | Xác minh trực tiếp qua `agy-theme verify` |
+| **Kiểm toán Selector UI (`agy-theme doctor`)** | **`10/10 [OK]` · `11/11` selector (`0` drift)** | Đủ mọi thành phần `.surface-composer`, `.bg-sidebar`, titlebar |
+| **Idle Canvas / WebGL2 Background** | **Pet `0×0` px · WebGL2 `1×1` VRAM** | Tự ngắt RAF, SSE & timers khi ẩn cửa sổ |
+| **Bộ kiểm thử Rust (`cargo test`)** | **`43/43 PASSED`** (`36` unit + `7` integration) | CLI, builder, auth/Range HTTP, CDP & MD5 |
 
 ---
 
@@ -82,7 +99,7 @@ Hệ thống gồm hai lớp độc lập giúp tương thích bền vững khi 
 
 ### Yêu cầu
 - **Antigravity** khởi chạy với cờ `--remote-debugging-port=0` (trên macOS dùng `Antigravity Themed.app`, trên Windows lệnh `install` tự gắn cờ vào shortcut).
-- **Rust toolchain (`cargo` / `rustc`)** chỉ cần khi tự biên dịch lần đầu từ mã nguồn. Sau khi có 2 tệp thực thi trong `target/release/`, có thể dọn tệp build trung gian và vận hành hoàn toàn không cần Cargo/Node/Python.
+- **Rust toolchain (`cargo` / `rustc`)** chỉ cần khi tự biên dịch từ mã nguồn.
 
 ### 1. Tải mã nguồn & biên dịch
 
@@ -101,7 +118,7 @@ cargo build --release
 bash scripts/install-unix.sh
 ```
 
-Hỗ trợ các lệnh: `install` (đăng ký `LaunchAgent` trên macOS / `systemd --user` trên Linux), `--foreground`, `stop`, `status`, `uninstall`.
+Hỗ trợ các tham số: `install` (đăng ký `LaunchAgent` / `systemd --user`), `--foreground`, `stop`, `status`, `uninstall`.
 
 - **Windows (PowerShell):**
 
@@ -111,7 +128,7 @@ Hỗ trợ các lệnh: `install` (đăng ký `LaunchAgent` trên macOS / `syste
 powershell -ExecutionPolicy Bypass -File ".\scripts\install-win.ps1"
 ```
 
-### 3. Kiểm tra sức khoẻ, tối ưu video & gỡ cài đặt
+### 3. Kiểm tra sức khỏe, tối ưu video & gỡ cài đặt
 
 ```bash
 ./target/release/agy-theme --root . status     # Xem PID, RAM daemon & cổng CDP
@@ -122,10 +139,10 @@ powershell -ExecutionPolicy Bypass -File ".\scripts\install-win.ps1"
 ```
 
 **Tiện ích bổ trợ trên macOS (`scripts/`):**
-- `bash scripts/optimize-video.sh <file.mp4>` — tối ưu video nền sang 1080p H.264/HEVC VideoToolbox gọn nhẹ, giảm tải GPU.
+- `bash scripts/optimize-video.sh <file.mp4>` — tối ưu video nền H.264/HEVC VideoToolbox gọn nhẹ, giảm tải GPU.
 - `bash scripts/backup-theme.sh` — sao lưu cấu hình `theme_config.json` và thư viện media cá nhân.
 
-Mở bảng tuỳ chỉnh trong Antigravity bằng nút **✦ Custom theme** trên thanh bên trái hoặc nhấn `⌃⌥K`.
+Mở bảng tùy chỉnh trong Antigravity bằng nút **✦ Custom theme** trên thanh bên trái hoặc nhấn `⌃⌥K`.
 
 ---
 
@@ -137,36 +154,46 @@ Mở bảng tuỳ chỉnh trong Antigravity bằng nút **✦ Custom theme** tr�
 │   ├── lib.rs                 # Thư viện agy_theme & UTC timestamp helper
 │   ├── main.rs                # CLI agy-theme (build, daemon, start, stop, status, install, uninstall, verify, doctor, themes)
 │   ├── bin/daemon.rs          # Binary chạy ngầm agy-theme-daemon
-│   ├── builder.rs             # Trình đóng gói Lazy HTTP payload + 5 lazy modules (JS/CSS compactor)
-│   ├── media.rs               # HTTP Media Server thuần std::net (Range 206, X-Agy-Token + Origin lock, MD5 dedup, /save_poster, /sys_power)
-│   ├── daemon.rs              # Vòng lặp CDP sessions, POSIX flock đơn tiến trình, hot-reload theo (mtime, size), SIGUSR1 sprint
+│   ├── builder.rs             # Đóng gói theme_payload.js + 11 lazy JS modules + 7 static CSS modules
+│   ├── media.rs               # HTTP Media Server thuần std::net (Range 206, X-Agy-Token + Origin lock, MD5 dedup, /save_poster, /sys_power, SSE /events)
+│   ├── daemon.rs              # Vòng lặp CDP sessions, POSIX flock, hot-reload theo (mtime, size), SIGUSR1 sprint
 │   ├── cdp.rs                 # HTTP /json, filter target Antigravity, verify_live, selector-drift audit
 │   ├── ws.rs                  # RFC 6455 WebSocket client thuần Rust
 │   ├── config.rs              # Ghi/ghép atomic theme_config.json & xoay vòng daemon.log
+│   ├── gzip.rs                # Nén Gzip thuần Rust phục vụ cache lazy module HTTP
 │   ├── installer.rs           # Cài/gỡ LaunchAgent, Windows Task Scheduler, systemd & agy-theme doctor
 │   ├── md5.rs                 # RFC 1321 MD5 streaming 64 KiB
 │   ├── paths.rs               # Tự dò root, DevToolsActivePort và sibling binaries
+│   ├── sketch.rs              # Bộ trích xuất edge sketch server-side
 │   └── sys.rs                 # POSIX flock, SIGUSR1, macOS Low Power check, Win32/Unix PID & memory stats
 ├── engine/
-│   ├── core.js                # Lõi giao diện runtime (106 KB compiled, 0 :has(), 0 live blur, 0 universal *)
-│   ├── studio.js              # Custom Theme Studio Pro (4 tab, Live Stage Preview, Side-Dock 440px)
-│   ├── reader.js              # Obsidian Craft, Code/Table Pro, Wide Inspector, Finder, Lightbox, Soundscape, Pomodoro, Micro-HUD
-│   ├── palette.js             # Quick Theme Palette (Ctrl+Option+K)
-│   ├── boot.js                # J.A.R.V.I.S. Holographic Boot HUD (Arc-Reactor rings, verify Operator → Welcome back, Sir.)
-│   └── reveal.js              # Sketch-Bloom Contour Reveal (edge tracing trực tiếp từ khung hình)
+│   ├── core.js                # Lõi giao diện runtime (video/image bg, opaque matte composer, mode switch, RAM guard & idle diet)
+│   ├── jarvis.js              # WebGL2 OffscreenCanvas Worker Core, V4 Ignition, AB-2 S1 Velvet Zap & telemetry
+│   ├── pet.js                 # Pet Companion 2.0 & hệ thống tia sét R3 đồng bộ màu lõi trên Canvas thống nhất
+│   ├── studio.js              # Custom Theme Studio Pro (3 tab, Live Stage Preview, Side-Dock)
+│   ├── boot.js                # J.A.R.V.I.S. Holographic Boot HUD & Obsidian Boot
+│   ├── reveal.js              # Sketch-Bloom Contour Reveal
+│   ├── palette.js             # Quick Command Palette (⌃⌥K) & Cheat Sheet (⌃⌥/)
+│   ├── reader.js              # Obsidian Craft, Code/Table Pro, Conversation Map, Auto-Calm & Horizon Glow
+│   ├── ambient.js             # Procedural Web Audio Soundscape (AMB-4/5/6), System Inspector & Ambient Clock
+│   ├── tools.js, extras.js, inspect.js  # In-Chat Finder, Filmstrip, Scratchpad, Redact Mode & Lightbox/Export
+│   └── *.css                  # 7 stylesheet tĩnh tách lớp (base, reader, studio, jarvis, pet, overlays, home)
 ├── scripts/
 │   ├── install-unix.sh        # Cài đặt LaunchAgent / systemd cho macOS & Linux
 │   ├── install-win.ps1        # Cài đặt Scheduled Task & shortcut cho Windows
 │   ├── optimize-video.sh      # Tối ưu video live wallpaper cho VideoToolbox / GPU
+│   ├── vt_smooth.m            # Helper làm mượt vòng lặp VideoToolbox trên macOS
 │   └── backup-theme.sh        # Sao lưu cấu hình & thư viện media
 ├── tests/
-│   └── integration_tests.rs   # Kiểm thử tự động CLI, Lazy HTTP builder, HTTP auth/Range/upload, CDP & MD5
+│   └── integration_tests.rs   # 7 kiểm thử tích hợp (CLI, Lazy HTTP builder, HTTP auth/Range/upload, CDP & MD5)
 ├── themes/
 │   ├── themes.json            # 2 base preset (Midnight Obsidian, WLOP Cosmic)
-│   ├── assets/                # Ảnh/icon mặc định, Starfield boot, phông Mali WOFF2, SVG ornament
+│   ├── assets/                # Icon, Starfield boot, giọng báo J.A.R.V.I.S. (.m4a), SVG ornament
 │   └── user_media/            # Thư viện video/ảnh cá nhân người dùng (gitignored) & .posters/ cache
 ├── docs/
-│   └── demo.webp              # Ảnh động minh hoạ Endfield Boot, Sketch Reveal, Studio Pro & Quick Palette
+│   ├── demo.webp              # Demo J.A.R.V.I.S. V4 Boot HUD -> Core Ignition -> Live WebGL2 Core
+│   ├── demo-pet-lightning.webp# Demo Pet Companion 2.0 + tia sét R3 đồng bộ theo 3 skin J.A.R.V.I.S.
+│   └── demo-studio.webp       # Demo chuyển mode mượt ⌃⌥J + Dark Studio 4K + Studio Pro Dock + Quick Palette
 ├── references/
 │   └── theme-schema.md        # Đặc tả cấu trúc themes.json
 ├── agy-theme.bat              # Trình khởi chạy nhanh trên Windows
