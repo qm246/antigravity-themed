@@ -3,8 +3,6 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
 
   const INSPECTOR_ID = 'agy-sys-inspector';
   const CLOCK_ID = 'agy-ambient-clock';
-  const POMO_STORE_KEY = 'agy_pomo_state_v1';
-  const POMO_PRESETS = { '25/5': [25, 5], '50/10': [50, 10], '15/3': [15, 3] };
 
   // Upgraded Audio v2 Ambient Soundscapes (Minh's pick: AMB-5 Starship Cabin as primary!)
   const AMBIENT_META = {
@@ -245,138 +243,6 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
     const idx = AMBIENT_ORDER.indexOf(cur);
     const next = AMBIENT_ORDER[(idx + 1) % AMBIENT_ORDER.length];
     setAmbientSound(next, false);
-  }
-
-  // ==================== POMODORO FOCUS TIMER ====================
-  function fmtMMSS(sec) {
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-  }
-
-  function readPomo() {
-    if (window.__AGY_POMO__) return window.__AGY_POMO__;
-    try {
-      const raw = sessionStorage.getItem(POMO_STORE_KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        if (p && typeof p === 'object') {
-          window.__AGY_POMO__ = p;
-          return p;
-        }
-      }
-    } catch (e) {}
-    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-    const init = { active: false, paused: false, phase: 'focus', totalSec: fm * 60, remSec: fm * 60, endAt: 0, doneCount: 0 };
-    window.__AGY_POMO__ = init;
-    return init;
-  }
-
-  function savePomo(ps) {
-    window.__AGY_POMO__ = ps;
-    try { sessionStorage.setItem(POMO_STORE_KEY, JSON.stringify(ps)); } catch (e) {}
-  }
-
-  function updateClockPomoSub() {
-    const clk = document.getElementById(CLOCK_ID);
-    if (!clk) return;
-    let sub = clk.querySelector('.agy-clk-pomo');
-    const ps = readPomo();
-    if (!ps.active) {
-      if (sub) sub.remove();
-      return;
-    }
-    if (!sub) {
-      sub = document.createElement('div');
-      sub.className = 'agy-clk-pomo';
-      clk.appendChild(sub);
-    }
-    const lbl = ps.phase === 'focus' ? 'FOCUS' : 'BREAK';
-    sub.textContent = `${lbl} · ${fmtMMSS(ps.remSec)}${ps.paused ? ' (PAUSED)' : ''}`;
-  }
-
-  function syncPomoInterval() {
-    const ps = readPomo();
-    if (ps.active && !ps.paused) {
-      if (!window.__AGY_POMO_TIMER__) {
-        window.__AGY_POMO_TIMER__ = setInterval(tickPomo, 1000);
-      }
-    } else if (window.__AGY_POMO_TIMER__) {
-      clearInterval(window.__AGY_POMO_TIMER__);
-      window.__AGY_POMO_TIMER__ = 0;
-    }
-  }
-
-  function tickPomo() {
-    const ps = readPomo();
-    if (!ps.active || ps.paused) { syncPomoInterval(); return; }
-    const rem = Math.max(0, Math.round((ps.endAt - Date.now()) / 1000));
-    ps.remSec = rem;
-    if (rem <= 0) {
-      if (typeof window.__AGY_SFX__ === 'function') window.__AGY_SFX__('task_done', { force: true });
-      if (typeof window.__AGY_JARVIS_VOICE_CUE__ === 'function') window.__AGY_JARVIS_VOICE_CUE__('pomo');
-      const [fm, bm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-      if (ps.phase === 'focus') {
-        ps.doneCount = (ps.doneCount || 0) + 1;
-        ps.phase = 'break';
-        ps.totalSec = bm * 60;
-        ps.remSec = bm * 60;
-        if (typeof showQuickToast === 'function') showQuickToast(`✓ Xong phiên Focus ${fm}p! Nghỉ ${bm}p ☕ (bấm ⏱ để tiếp tục)`);
-      } else {
-        ps.phase = 'focus';
-        ps.totalSec = fm * 60;
-        ps.remSec = fm * 60;
-        if (typeof showQuickToast === 'function') showQuickToast(`⚡ Hết giờ nghỉ! Sẵn sàng phiên Focus ${fm}p mới`);
-      }
-      ps.paused = true;
-      ps.endAt = 0;
-      savePomo(ps);
-      syncPomoInterval();
-    } else {
-      savePomo(ps);
-    }
-    if (typeof window.__AGY_UPDATE_MICRO_HUD__ === 'function') window.__AGY_UPDATE_MICRO_HUD__(false);
-    updateClockPomoSub();
-  }
-
-  function togglePomo() {
-    const ps = readPomo();
-    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-    if (!ps.active) {
-      ps.active = true;
-      ps.paused = false;
-      ps.phase = 'focus';
-      ps.totalSec = fm * 60;
-      ps.remSec = fm * 60;
-      ps.endAt = Date.now() + ps.remSec * 1000;
-      if (typeof showQuickToast === 'function') showQuickToast(`⏱ Bắt đầu phiên Focus ${fm} phút`);
-    } else if (ps.paused) {
-      ps.paused = false;
-      ps.endAt = Date.now() + Math.max(1, ps.remSec) * 1000;
-      if (typeof showQuickToast === 'function') showQuickToast(`▶ Tiếp tục ${ps.phase === 'focus' ? 'Focus' : 'Nghỉ'} (${fmtMMSS(ps.remSec)})`);
-    } else {
-      ps.remSec = Math.max(1, Math.round((ps.endAt - Date.now()) / 1000));
-      ps.paused = true;
-      ps.endAt = 0;
-      if (typeof showQuickToast === 'function') showQuickToast(`⏸ Tạm dừng Pomodoro (${fmtMMSS(ps.remSec)})`);
-    }
-    savePomo(ps);
-    syncPomoInterval();
-    if (typeof window.__AGY_UPDATE_MICRO_HUD__ === 'function') window.__AGY_UPDATE_MICRO_HUD__(true);
-    updateClockPomoSub();
-    return ps;
-  }
-
-  function resetPomo(silent = false) {
-    const [fm] = POMO_PRESETS[getState().pomoPreset] || [25, 5];
-    const ps = { active: false, paused: false, phase: 'focus', totalSec: fm * 60, remSec: fm * 60, endAt: 0, doneCount: readPomo().doneCount || 0 };
-    savePomo(ps);
-    syncPomoInterval();
-    if (typeof window.__AGY_UPDATE_MICRO_HUD__ === 'function') window.__AGY_UPDATE_MICRO_HUD__(true);
-    updateClockPomoSub();
-    if (!silent && typeof showQuickToast === 'function') showQuickToast(`↺ Đã đặt lại Pomodoro (${fm}p)`);
-    return ps;
   }
 
   // ==================== SYSTEM TELEMETRY INSPECTOR MODAL ====================
@@ -632,8 +498,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
 
   const JARVIS_CUE_MAP = {
     online: 'assets/jarvis-cue-online.m4a',
-    done: 'assets/jarvis-cue-done.m4a',
-    pomo: 'assets/jarvis-cue-pomo.m4a'
+    done: 'assets/jarvis-cue-done.m4a'
   };
   function playJarvisVoiceCue(cueKey) {
     const st = getState();
@@ -852,6 +717,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
 
   function cleanupAll() {
     closeSystemInspector();
+    window.__AGY_TOGGLE_POMO__ = null;
     if (window.__AGY_SFX_IDLE_T__) {
       clearTimeout(window.__AGY_SFX_IDLE_T__);
       window.__AGY_SFX_IDLE_T__ = 0;
@@ -880,11 +746,6 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
     syncAmbientAudio,
     setAmbientSound,
     cycleAmbientSound,
-    readPomo,
-    togglePomo,
-    resetPomo,
-    syncPomoInterval,
-    updateClockPomoSub,
     openSystemInspector,
     closeSystemInspector,
     playStageSfx,

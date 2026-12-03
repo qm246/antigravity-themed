@@ -92,25 +92,60 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     let streamAmp = 0, smoothStream = 0, calm = false, smoothCalm = 0;
     let cxFrac = 0.56, cyFrac = 0.50, scxFrac = 0.56, scyFrac = 0.50;
     let clockRad = 0, sClockRad = 0, hibernated = false;
-    let ramPct = 0.45, cpuPct = 0.18, pomoPct = 0;
+    let ramPct = 0.45, cpuPct = 0.18;
     let mx = 0, my = 0, smx = 0, smy = 0;
     let ptrU = 0.5, ptrV = 0.5, ptrAct = 0, sPtrU = 0.5, sPtrV = 0.5, sPtrAct = 0, lastPtrActTs = 0;
     let prevPtrU = 0.5, prevPtrV = 0.5, smoothVel = 0;
     let energy = 0, rotY = 0, rotX = 0.24, ringA = 0, ringB = 0;
     let lastTs = 0, lastDrawTs = 0, lastActiveTs = 0, nextPulseAt = 0;
     let pulseR = 0, pulseAlpha = 0, pulseEmerald = 0;
-    let lastSkinSig = '', lastResSig = '';
+    let igArmed = false;
+    let lastPw = 0, lastPh = 0;
+    let lastSkP10 = -1, lastSkP11 = -1, lastSkP20 = -1, lastSkP30 = -1, lastSkBg10 = -1, lastEcBlend = -1;
+    let bgResDirty = true, bgSkinDirty = true, lineResDirty = true, lineSkinDirty = true;
+    let logoResDirty = true, logoSkinDirty = true, ptsResDirty = true, ptsSkinDirty = true;
+    const SKIN_KEYS = ['bg0', 'bg1', 'p1', 'p2', 'p3'];
+    function markResDirty() {
+      lastPw = 0;
+      lastPh = 0;
+      bgResDirty = lineResDirty = logoResDirty = ptsResDirty = true;
+    }
+    function smStep(e0, e1, x) {
+      const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return u * u * (3 - 2 * u);
+    }
+    let arcsEnabled = true, eyeCareAmber = false, eyeCareBlend = 0;
+    let plasmaHold = false, holdStartTs = 0, chargeLvl = 0;
+    let igType = 0, igStart = 0, igDur = 4400, nextIgBoltAt = 0, v4BloomFired = false, v4LeadStep = 0;
+    let nextAmbientArcAt = 0, flashLvl = 0, flareBoost = 0;
+    let lastCx = 0, lastCy = 0, lastRad = 200;
+    const PAL_AMBER = {
+      bg0: [0.018, 0.010, 0.008],
+      bg1: [0.165, 0.075, 0.025],
+      p1: [0.961, 0.651, 0.137],
+      p2: [1.0, 0.478, 0.271],
+      p3: [1.0, 0.902, 0.702],
+    };
+    const curSkin = {
+      bg0: [skin.bg0[0], skin.bg0[1], skin.bg0[2]],
+      bg1: [skin.bg1[0], skin.bg1[1], skin.bg1[2]],
+      p1: [skin.p1[0], skin.p1[1], skin.p1[2]],
+      p2: [skin.p2[0], skin.p2[1], skin.p2[2]],
+      p3: [skin.p3[0], skin.p3[1], skin.p3[2]],
+    };
 
-    let progBg = null, progPts = null, progLine = null, progLogo = null;
-    let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null;
+    let progBg = null, progPts = null, progLine = null, progLogo = null, progBolt = null;
+    let quadVbo = null, spherePtVbo = null, sphereLineVbo = null, reactorPtVbo = null, reactorLineVbo = null, dynRingVbo = null, boltVbo = null;
     let logoFillVbo = null, logoEdgeVbo = null;
-    let vaoQuad = null, vaoSphereLine = null, vaoReactorLine = null, vaoDynRing = null;
+    let vaoQuad = null, vaoSphereLine = null, vaoReactorLine = null, vaoDynRing = null, vaoBolt = null;
     let vaoLogoFill = null, vaoLogoEdge = null, vaoSpherePt = null, vaoReactorPt = null;
     let spherePtCount = 0, sphereLineVerts = 0, reactorPtCount = 0, reactorLineVerts = 0;
     let logoFillVerts = 0, logoEdgeVerts = 0;
-    let uBg = {}, uPts = {}, uLine = {}, uLogo = {};
+    let uBg = {}, uPts = {}, uLine = {}, uLogo = {}, uBolt = {};
     const RING_MAX_VERTS = 3200;
     const ringBuf = new Float32Array(RING_MAX_VERTS * 4);
+    const BOLT_MAX_VERTS = 42000;
+    const boltBuf = new Float32Array(BOLT_MAX_VERTS * 7);
 
     function compile(type, src) {
       const s = gl.createShader(type);
@@ -292,6 +327,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       logoEdgeVbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, logoEdgeVbo);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(edgeTris), gl.STATIC_DRAW);
+
+      boltVbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, boltVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, boltBuf.byteLength, gl.DYNAMIC_DRAW);
     }
 
     function initGL() {
@@ -308,7 +347,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         'precision highp float;' +
         'in vec2 vUv;out vec4 outColor;' +
         'uniform vec2 uRes,uCenter;uniform vec3 uBg0,uBg1,uP1,uP2,uP3,uMouse;' +
-        'uniform float uTime,uRad,uEnergy,uBass,uVis,uPulseR,uPulseA,uPulseEm;' +
+        'uniform float uTime,uRad,uEnergy,uBass,uVis,uPulseR,uPulseA,uPulseEm,uIgType,uIgP,uFlash,uFlare;' +
         'void main(){' +
           'vec2 px=vUv*uRes;' +
           'vec2 d=(px-uCenter)/max(1.0,uRad);' +
@@ -320,11 +359,25 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'float halo=exp(-dist*dist*0.44)*(0.31+uEnergy*0.18+uBass*0.16)*uVis;' +
           'float secHalo=exp(-pow(max(0.0,dist-0.82),2.0)*1.15)*(0.22+uBass*0.12)*(0.72+sweep*0.45)*uVis;' +
           'float triHalo=exp(-pow(max(0.0,dist-1.32),2.0)*1.45)*(0.145+uEnergy*0.05)*(1.12-sweep*0.42)*uVis;' +
-          'float nuc=exp(-dist*dist*13.0)*(0.54+uEnergy*0.36+uBass*0.20)*uVis;' +
-          'col+=uP1*halo+uP2*secHalo+uP3*triHalo+mix(uP1,uP3,0.58)*nuc;' +
+          'float nuc=exp(-dist*dist*13.0)*(0.54+uEnergy*0.36+uBass*0.20+uFlare*0.45)*uVis;' +
+          'float igBgVis=(uIgType>3.5)?smoothstep(0.36,0.86,uIgP):((uIgType>0.5)?smoothstep(0.18,0.78,uIgP):1.0);' +
+          'col+=(uP1*halo+uP2*secHalo+uP3*triHalo+mix(uP1,uP3,0.58)*nuc)*igBgVis;' +
+          'float yStreak=exp(-abs(d.y)*(15.0-uFlare*7.5));' +
+          'float xDecay=1.0/(1.0+d.x*d.x*(0.24-uFlare*0.14));' +
+          'col+=mix(uP1,uP3,0.55)*(yStreak*xDecay*(uFlare*0.45))*uVis;' +
+          'if(uFlash>0.01){' +
+            'col+=mix(uP1,uP3,0.45)*exp(-dist*dist*2.2)*uFlash*0.36*uVis;' +
+          '}' +
+          'if(uIgType>3.5 && uIgType<4.5 && uIgP<0.82){' +
+            'float zRad=mix(1.22,0.52,smoothstep(0.05,0.60,uIgP));' +
+            'float zEnv=smoothstep(0.02,0.16,uIgP)*(1.0-smoothstep(0.54,0.80,uIgP));' +
+            'float zRing=exp(-pow((dist-zRad)*3.6,2.0));' +
+            'float zPocket=exp(-pow(dist/max(0.35,zRad*1.15),2.0))*(0.5+0.5*sin(ang*3.0-uTime*1.8));' +
+            'col+=(mix(uP1,uP2,0.45)*zPocket*0.22+mix(uP1,uP3,0.58)*zRing*0.36)*zEnv*uVis;' +
+          '}' +
           'float ripple=sin(dist*11.0-uTime*(1.4+uEnergy*2.5))*0.5+0.5;' +
           'float rippleMask=exp(-dist*0.95)*smoothstep(0.14,0.62,dist);' +
-          'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.052+uEnergy*0.042)*uVis);' +
+          'col+=mix(uP1,uP2,clamp(dist*0.65,0.0,1.0))*(ripple*rippleMask*(0.052+uEnergy*0.042)*uVis)*igBgVis;' +
           'if(uPulseA>0.01){float ringDist=abs(dist-uPulseR);float wave=exp(-ringDist*ringDist*115.0)*uPulseA*uVis;vec3 wCol=mix(mix(uP1,uP2,sweep),vec3(0.204,0.827,0.600),uPulseEm);col+=wCol*wave*1.35;}' +
           'if(uMouse.z>0.01){vec2 md=(px-uMouse.xy)/max(1.0,uRad*0.85);float mD2=dot(md,md);float mGlow=exp(-mD2*1.65)*0.14*uMouse.z*uVis;float mCore=exp(-mD2*9.5)*0.08*uMouse.z*uVis;col+=mix(uP1,uP2,0.45)*mGlow+mix(uP3,vec3(1.0),0.35)*mCore;}' +
           'outColor=vec4(col,1.0);' +
@@ -334,14 +387,30 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       progPts = link(
         V300 +
         'in vec3 aPos;in float aCol,aSeed;' +
-        'uniform vec2 uRes,uCenter;uniform vec3 uMouse;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uDpr,uVis;' +
+        'uniform vec2 uRes,uCenter;uniform vec3 uMouse;uniform float uRad,uRotY,uRotX,uTime,uEnergy,uBass,uDpr,uVis,uIgType,uIgP;' +
         'uniform vec3 uP1,uP2,uP3;' +
         'out vec3 vColor;out float vAlpha;' +
+        'float easeOutCub(float t){float f=1.0-clamp(t,0.0,1.0);return 1.0-f*f*f;}' +
         'void main(){' +
           'float cy=cos(uRotY),sy=sin(uRotY),cx=cos(uRotX),sx=sin(uRotX);' +
           'vec3 p=aPos*(1.0+sin(uTime*1.8+aSeed*6.28)*(0.016+uBass*0.04));' +
           'vec3 r1=vec3(p.x*cy-p.z*sy,p.y,p.x*sy+p.z*cy);' +
           'vec3 r2=vec3(r1.x,r1.y*cx-r1.z*sx,r1.y*sx+r1.z*cx);' +
+          'float igBoost=0.0;' +
+          'if(uIgType>0.5 && uIgP<1.0){' +
+            'float ang=aSeed*6.28318+aPos.x*2.1;' +
+            'float distR=1.45+fract(aSeed*7.3+abs(aPos.y))*2.15;' +
+            'vec3 edgeP=vec3(cos(ang)*distR*(uRes.x/max(1.0,uRes.y))*0.88,sin(ang)*distR*0.66,(aSeed-0.5)*1.8);' +
+            'if(uIgType<1.5){' +
+              'float tLoc=easeOutCub(clamp((uIgP-aSeed*0.24)/0.72,0.0,1.0));' +
+              'float curl=(1.0-tLoc)*0.65;' +
+              'vec3 swP=vec3(edgeP.x*cos(curl)-edgeP.y*sin(curl),edgeP.x*sin(curl)+edgeP.y*cos(curl),edgeP.z);' +
+              'r2=mix(swP,r2,tLoc);igBoost=(1.0-tLoc)*0.42;' +
+            '}else if(uIgType>3.5 && uIgType<4.5){' +
+              'float tLoc=smoothstep(0.32,0.92,uIgP);' +
+              'r2=mix(edgeP*0.92,r2,tLoc);igBoost=sin(clamp(uIgP,0.0,1.0)*3.14159)*0.30;' +
+            '}' +
+          '}' +
           'float persp=3.2/(3.2+r2.z);' +
           'vec2 screen=uCenter+r2.xy*uRad*persp;' +
           'float mInf=0.0;' +
@@ -349,9 +418,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           'vec2 ndc=(screen/uRes)*2.0-1.0;' +
           'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
           'float depth=clamp((r2.z+1.0)*0.5,0.0,1.0);' +
-          'gl_PointSize=(2.8+depth*(5.2+uEnergy*2.0+uBass*2.8)+mInf*2.4)*uDpr;' +
+          'gl_PointSize=(2.8+depth*(5.2+uEnergy*2.0+uBass*2.8)+mInf*2.4+igBoost*2.6)*uDpr;' +
           'vColor=(aCol>1.5)?uP3:((aCol>0.5)?uP2:uP1);' +
-          'vAlpha=(0.14+depth*(0.74+uEnergy*0.22)+mInf*0.28)*uVis;' +
+          'float igPtsVis=(uIgType>0.5 && uIgP<=0.002)?0.0:((uIgType>3.5 && uIgP<1.0)?smoothstep(0.28,0.84,uIgP):1.0);' +
+          'vAlpha=(0.14+depth*(0.74+uEnergy*0.22)+mInf*0.28+igBoost*0.24)*uVis*igPtsVis;' +
         '}',
         V300 +
         'precision mediump float;' +
@@ -433,11 +503,43 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         '}'
       );
 
-      if (!progBg || !progPts || !progLine || !progLogo) return false;
-      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uP3','uMouse','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
-      ['uRes','uCenter','uMouse','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
+      progBolt = link(
+        V300 +
+        'in vec3 aPos;in float aSide,aAlpha,aAlong,aCol;' +
+        'uniform vec2 uRes,uCenter;uniform float uRad,uAlpha,uTime;uniform vec3 uP1,uP2,uP3;' +
+        'out float vSide,vAlpha,vAlong;out vec3 vMain,vHot;' +
+        'void main(){' +
+          'float persp=3.2/(3.2+aPos.z);' +
+          'vec2 screen=uCenter+aPos.xy*uRad*persp;' +
+          'vec2 ndc=(screen/uRes)*2.0-1.0;' +
+          'gl_Position=vec4(ndc.x,-ndc.y,0.0,1.0);' +
+          'vSide=aSide;vAlpha=aAlpha*uAlpha;vAlong=aAlong;' +
+          'vMain=mix(uP1,uP2,clamp(aCol*0.48,0.0,1.0));' +
+          'vHot=uP3;' +
+        '}',
+        V300 +
+        'precision mediump float;' +
+        'uniform float uTime;' +
+        'in float vSide,vAlpha,vAlong;in vec3 vMain,vHot;out vec4 outColor;' +
+        'void main(){' +
+          'float d=abs(vSide);' +
+          'float core=exp(-d*17.5)*2.15;' +
+          'float mid=exp(-d*4.4)*0.78;' +
+          'float mist=exp(-d*1.45)*0.26;' +
+          'float edge=smoothstep(1.0,0.16,d);' +
+          'float shimmer=0.86+0.14*sin(uTime*46.0+vAlong*24.0);' +
+          'vec3 hotSpine=mix(vHot,vec3(1.0,0.99,0.98),clamp((vAlpha-0.5)*0.52,0.0,0.52));' +
+          'vec3 col=(hotSpine*core+vMain*(mid+mist))*edge*vAlpha*shimmer;' +
+          'outColor=vec4(col,col.r*0.3+col.g*0.4+col.b*0.3);' +
+        '}'
+      );
+
+      if (!progBg || !progPts || !progLine || !progLogo || !progBolt) return false;
+      ['uRes','uCenter','uBg0','uBg1','uP1','uP2','uP3','uMouse','uTime','uRad','uEnergy','uBass','uVis','uPulseR','uPulseA','uPulseEm','uIgType','uIgP','uFlash','uFlare'].forEach((k) => { uBg[k] = gl.getUniformLocation(progBg, k); });
+      ['uRes','uCenter','uMouse','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uDpr','uP1','uP2','uP3','uVis','uIgType','uIgP'].forEach((k) => { uPts[k] = gl.getUniformLocation(progPts, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uUseModelRot','uP1','uP2','uP3','uBaseAlpha'].forEach((k) => { uLine[k] = gl.getUniformLocation(progLine, k); });
       ['uRes','uCenter','uRad','uRotY','uRotX','uTime','uEnergy','uBass','uVis','uP1','uP2','uP3'].forEach((k) => { uLogo[k] = gl.getUniformLocation(progLogo, k); });
+      ['uRes','uCenter','uRad','uAlpha','uTime','uP1','uP2','uP3'].forEach((k) => { uBolt[k] = gl.getUniformLocation(progBolt, k); });
       buildGeometry();
       const aBgPos = gl.getAttribLocation(progBg, 'aPos');
       const aPtsPos = gl.getAttribLocation(progPts, 'aPos');
@@ -447,6 +549,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const aLineCol = gl.getAttribLocation(progLine, 'aCol');
       const aLogoPos = gl.getAttribLocation(progLogo, 'aPos');
       const aLogoKind = gl.getAttribLocation(progLogo, 'aKind');
+      const aBoltPos = gl.getAttribLocation(progBolt, 'aPos');
+      const aBoltSide = gl.getAttribLocation(progBolt, 'aSide');
+      const aBoltAlpha = gl.getAttribLocation(progBolt, 'aAlpha');
+      const aBoltAlong = gl.getAttribLocation(progBolt, 'aAlong');
+      const aBoltCol = gl.getAttribLocation(progBolt, 'aCol');
       const makeVao = (setup) => {
         const v = gl.createVertexArray();
         if (!v) return null;
@@ -482,18 +589,297 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       });
       vaoSpherePt = setupPtVao(spherePtVbo);
       vaoReactorPt = setupPtVao(reactorPtVbo);
+      vaoBolt = makeVao(() => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, boltVbo);
+        if (aBoltPos >= 0) { gl.enableVertexAttribArray(aBoltPos); gl.vertexAttribPointer(aBoltPos, 3, gl.FLOAT, false, 28, 0); }
+        if (aBoltSide >= 0) { gl.enableVertexAttribArray(aBoltSide); gl.vertexAttribPointer(aBoltSide, 1, gl.FLOAT, false, 28, 12); }
+        if (aBoltAlpha >= 0) { gl.enableVertexAttribArray(aBoltAlpha); gl.vertexAttribPointer(aBoltAlpha, 1, gl.FLOAT, false, 28, 16); }
+        if (aBoltAlong >= 0) { gl.enableVertexAttribArray(aBoltAlong); gl.vertexAttribPointer(aBoltAlong, 1, gl.FLOAT, false, 28, 20); }
+        if (aBoltCol >= 0) { gl.enableVertexAttribArray(aBoltCol); gl.vertexAttribPointer(aBoltCol, 1, gl.FLOAT, false, 28, 24); }
+      });
+      markResDirty();
+      lastSkP10 = -1;
       return true;
+    }
+
+    const activeBolts = [];
+    const ambientArcs = [];
+    let tmpCap = 256;
+    let tmpPx = new Float32Array(tmpCap), tmpPy = new Float32Array(tmpCap), tmpPz = new Float32Array(tmpCap);
+    let tmpLx = new Float32Array(tmpCap), tmpLy = new Float32Array(tmpCap), tmpLz = new Float32Array(tmpCap);
+    let tmpRx = new Float32Array(tmpCap), tmpRy = new Float32Array(tmpCap);
+    let tmpAl = new Float32Array(tmpCap), tmpU = new Float32Array(tmpCap);
+    function ensureTmpCap(n) {
+      if (n <= tmpCap) return;
+      while (tmpCap < n) tmpCap *= 2;
+      tmpPx = new Float32Array(tmpCap); tmpPy = new Float32Array(tmpCap); tmpPz = new Float32Array(tmpCap);
+      tmpLx = new Float32Array(tmpCap); tmpLy = new Float32Array(tmpCap); tmpLz = new Float32Array(tmpCap);
+      tmpRx = new Float32Array(tmpCap); tmpRy = new Float32Array(tmpCap);
+      tmpAl = new Float32Array(tmpCap); tmpU = new Float32Array(tmpCap);
+    }
+
+    function smoothChaikinWeighted(pts, w = 0.80) {
+      if (pts.length < 3) return pts;
+      const iw = 1.0 - w;
+      const out = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        out.push([a[0] * w + b[0] * iw, a[1] * w + b[1] * iw, a[2] * w + b[2] * iw]);
+        out.push([a[0] * iw + b[0] * w, a[1] * iw + b[1] * w, a[2] * iw + b[2] * w]);
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    function buildKineticBoltPoints(x0, y0, z0, x1, y1, z1, jitter, depth, bendX = 0, bendY = 0) {
+      const mx = (x0 + x1) * 0.5 + bendX, my = (y0 + y1) * 0.5 + bendY, mz = (z0 + z1) * 0.5;
+      let pts = [[x0, y0, z0], [mx, my, mz], [x1, y1, z1]];
+      let amp = jitter * 0.56;
+      for (let d = 0; d < depth; d++) {
+        const next = [pts[0]];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1], ln = Math.hypot(dx, dy) || 1;
+          const nx = -dy / ln, ny = dx / ln;
+          const r = (Math.random() - 0.5) * 2.0;
+          const shaped = Math.sign(r) * Math.pow(Math.abs(r), 0.74);
+          const rz = (Math.random() - 0.5) * 0.45;
+          next.push([(a[0] + b[0]) * 0.5 + nx * shaped * amp, (a[1] + b[1]) * 0.5 + ny * shaped * amp, (a[2] + b[2]) * 0.5 + rz * amp]);
+          next.push(b);
+        }
+        pts = next;
+        amp *= 0.48;
+      }
+      return smoothChaikinWeighted(pts, 0.80);
+    }
+
+    function spawnDendriticBolt(pool, x0, y0, z0, x1, y1, z1, durMs, halfW, depth, jitter, forksCount, colMix, bendX = 0, bendY = 0, alphaMul = 1.0, capillariesCount = 1) {
+      const seed = Math.random() * 100;
+      const mainPts = buildKineticBoltPoints(x0, y0, z0, x1, y1, z1, jitter, depth, bendX, bendY);
+      const mkDrift = (n) => Array.from({ length: n }, (_, i) => [Math.sin(seed + i * 0.25) * 0.14, Math.cos(seed + i * 0.31) * 0.14]);
+      const branches = [{ pts: mainPts, drift: mkDrift(mainPts.length), halfW, alphaScale: alphaMul, minU: 0.0, col: colMix }];
+      const forkObjs = [];
+      for (let f = 0; f < forksCount; f++) {
+        const idx = Math.min(mainPts.length - 2, Math.max(2, Math.floor((0.18 + f * 0.23 + Math.random() * 0.12) * mainPts.length)));
+        const a = mainPts[idx], b = mainPts[idx + 1];
+        const deltaA = (0.42 + Math.random() * 0.36) * (f % 2 === 0 ? 1 : -1);
+        const baseAng = Math.atan2(b[1] - a[1], b[0] - a[0]) + deltaA;
+        const fLen = (0.34 + Math.random() * 0.34) * Math.hypot(x1 - x0, y1 - y0);
+        const twigPts = buildKineticBoltPoints(a[0], a[1], a[2], a[0] + Math.cos(baseAng) * fLen, a[1] + Math.sin(baseAng) * fLen * 0.88, a[2] * 0.72, jitter * 0.38, Math.max(3, depth - 1), Math.cos(baseAng + 0.45) * fLen * 0.08, Math.sin(baseAng + 0.45) * fLen * 0.08);
+        const minU = idx / mainPts.length;
+        branches.push({ pts: twigPts, drift: mkDrift(twigPts.length), halfW: halfW * 0.55, alphaScale: alphaMul * 0.78, minU, col: colMix + 0.38 });
+        forkObjs.push({ pts: twigPts, minU, len: fLen });
+      }
+      for (let c = 0; c < capillariesCount && forkObjs.length > 0; c++) {
+        const parent = forkObjs[c % forkObjs.length];
+        const fPts = parent.pts;
+        if (fPts.length < 4) continue;
+        const ci = Math.min(fPts.length - 2, Math.max(1, Math.floor((0.28 + Math.random() * 0.42) * fPts.length)));
+        const ca = fPts[ci], cb = fPts[ci + 1];
+        const cAng = Math.atan2(cb[1] - ca[1], cb[0] - ca[0]) + (Math.random() > 0.5 ? 1 : -1) * (0.46 + Math.random() * 0.36);
+        const cLen = Math.max(0.16, parent.len * (0.34 + Math.random() * 0.28));
+        const capPts = buildKineticBoltPoints(ca[0], ca[1], ca[2], ca[0] + Math.cos(cAng) * cLen, ca[1] + Math.sin(cAng) * cLen * 0.9, ca[2] * 0.8, jitter * 0.22, 2, 0, 0);
+        branches.push({ pts: capPts, drift: mkDrift(capPts.length), halfW: halfW * 0.30, alphaScale: alphaMul * 0.54, minU: Math.min(0.92, parent.minU + 0.12), col: colMix + 0.55 });
+      }
+      pool.push({ bornMs: performance.now(), durMs, branches });
+    }
+
+    function pointerToCoreWorld(u, v) {
+      const radSafe = Math.max(1, lastRad);
+      return [((u * W * dpr) - lastCx) / radSafe, ((v * H * dpr) - lastCy) / radSafe];
+    }
+
+    function spawnAmbientMicroArc(tierOverride = 0, attractMouse = true, allowSympathy = true, sfxSource = 'ambient') {
+      if (ambientArcs.length >= 6) ambientArcs.shift();
+      const roll = Math.random();
+      const tier = tierOverride || (roll < 0.46 ? 1 : (roll < 0.80 ? 2 : 3));
+      const specs = {
+        1: { len: 0.46 + Math.random() * 0.36, halfW: 0.040, forks: 1, caps: 1, dur: 270 + Math.random() * 90, alpha: 1.05, jitter: 0.20 },
+        2: { len: 1.15 + Math.random() * 0.80, halfW: 0.056, forks: 2, caps: 2, dur: 330 + Math.random() * 100, alpha: 1.14, jitter: 0.34 },
+        3: { len: 3.35 + Math.random() * 1.60, halfW: 0.076, forks: 3, caps: 3, dur: 390 + Math.random() * 110, alpha: 1.24, jitter: 0.52 },
+      }[tier];
+
+      // DOM Y-down: upper & wing sky is [-0.94pi .. -0.06pi]
+      let th = Math.random() < 0.84
+        ? (-0.94 * Math.PI + Math.random() * 0.88 * Math.PI)
+        : (Math.random() < 0.5 ? (-1.08 * Math.PI + Math.random() * 0.14 * Math.PI) : (-0.06 * Math.PI + Math.random() * 0.14 * Math.PI));
+      if (tier === 3 && Math.random() < 0.30) th = Math.random() * Math.PI * 2;
+      let bendX = 0, bendY = 0;
+      const useMouse = attractMouse && (sPtrAct > 0.35 || plasmaHold);
+      const [mWx, mWy] = pointerToCoreWorld(sPtrU, sPtrV);
+      const mDist = Math.hypot(mWx, mWy);
+
+      if (useMouse && mDist > 0.45 && (tier >= 2 || Math.random() < 0.65)) {
+        const mAng = Math.atan2(mWy, mWx);
+        th = mAng + (Math.random() - 0.5) * (tier === 3 ? 0.26 : 0.42);
+        bendX = -Math.sin(th) * specs.len * 0.15;
+        bendY = Math.cos(th) * specs.len * 0.15;
+      } else {
+        const curveSign = Math.random() > 0.5 ? 1 : -1;
+        bendX = -Math.sin(th) * specs.len * 0.16 * curveSign;
+        bendY = Math.cos(th) * specs.len * 0.16 * curveSign;
+      }
+
+      const r0 = 0.64 + Math.random() * 0.24;
+      const x0 = Math.cos(th) * r0, y0 = Math.sin(th) * r0 * 0.88, z0 = (Math.random() - 0.5) * 0.3;
+      const targetLen = (useMouse && tier === 2 && mDist > 0.8 && mDist < 2.8) ? Math.max(0.55, mDist - r0) : specs.len;
+      const x1 = x0 + Math.cos(th) * targetLen * (tier === 3 ? 1.44 : 1.15);
+      const y1 = y0 + Math.sin(th) * targetLen * (tier === 3 ? 0.86 : 0.88);
+      const z1 = (Math.random() - 0.5) * 0.5;
+
+      spawnDendriticBolt(ambientArcs, x0, y0, z0, x1, y1, z1, specs.dur, specs.halfW, tier === 1 ? 3 : 4, specs.jitter, specs.forks, Math.random(), bendX, bendY, specs.alpha, specs.caps);
+      if (tier === 2) {
+        flareBoost = Math.min(0.55, flareBoost + 0.12);
+        flashLvl = Math.min(0.24, flashLvl + 0.08);
+      } else if (tier === 3) {
+        flareBoost = Math.min(0.68, flareBoost + 0.24);
+        flashLvl = Math.min(0.28, flashLvl + 0.16);
+        if (pulseAlpha < 0.15) { pulseR = 0.52; pulseAlpha = 0.36; pulseEmerald = 0; }
+        if (allowSympathy) {
+          const oppTh = th + Math.PI + (Math.random() - 0.5) * 0.45;
+          const ox0 = Math.cos(oppTh) * 0.68, oy0 = Math.sin(oppTh) * 0.68 * 0.88;
+          const oLen = 0.48 + Math.random() * 0.30;
+          spawnDendriticBolt(ambientArcs, ox0, oy0, 0, ox0 + Math.cos(oppTh) * oLen, oy0 + Math.sin(oppTh) * oLen * 0.88, 0, 290, 0.038, 3, 0.18, 1, Math.random(), 0, 0, 0.96, 1);
+        }
+      }
+      if (sfxSource && sfxSource !== 'silent') {
+        const pan = Math.max(-0.62, Math.min(0.62, Math.cos(th) * 0.52));
+        const kind = tier === 1 ? 'short' : (tier === 2 ? 'med' : 'surge');
+        self.postMessage({ type: 'arcSfx', kind, pan, source: sfxSource });
+      }
+      return tier;
+    }
+
+    function boltEnvelope(age) {
+      if (age < 0.12) {
+        const p = age / 0.12;
+        return { tipU: Math.max(0.08, 1.0 - Math.pow(1.0 - p, 2.2)), alpha: 0.78 + p * 0.35, wBoost: 0.88 + p * 0.20 };
+      }
+      if (age < 0.24) {
+        const p = (age - 0.12) / 0.12;
+        return { tipU: 1.0, alpha: 1.48 - p * 0.20, wBoost: 1.25 - p * 0.11 };
+      }
+      if (age < 0.31) return { tipU: 1.0, alpha: 0.28, wBoost: 0.82 };
+      if (age < 0.45) {
+        const p = (age - 0.31) / 0.14;
+        return { tipU: 1.0, alpha: 1.12 - p * 0.24, wBoost: 1.08 - p * 0.08 };
+      }
+      const tail = Math.max(0, (age - 0.45) / 0.55);
+      return { tipU: 1.0, alpha: Math.max(0, 0.88 * Math.exp(-tail * 3.8)), wBoost: Math.max(0.58, 1.0 - tail * 0.40) };
+    }
+
+    function emitMiteredRibbon(pts, drift, age, tipU, minU, halfW, alphaScale, colMix, off, wBoost = 1.0) {
+      if (tipU < minU) return off;
+      const localP = Math.min(1.0, (tipU - minU) / Math.max(0.05, 1.0 - minU));
+      const count = Math.max(2, Math.floor((pts.length - 1) * localP));
+      const nNodes = count + 1;
+      ensureTmpCap(nNodes);
+      const invLen = 1 / Math.max(1, pts.length - 1);
+      for (let i = 0; i < nNodes; i++) {
+        const u = i * invLen;
+        const belly = Math.sin(u * Math.PI);
+        const dx = drift ? drift[i][0] * age * belly : 0;
+        const dy = drift ? drift[i][1] * age * belly : 0;
+        const pt = pts[i];
+        tmpPx[i] = pt[0] + dx;
+        tmpPy[i] = pt[1] + dy;
+        tmpPz[i] = pt[2];
+        tmpU[i] = u;
+      }
+      for (let i = 0; i < nNodes; i++) {
+        const iPrev = i > 0 ? i - 1 : 0;
+        const iNext = i < count ? i + 1 : count;
+        const tx = tmpPx[iNext] - tmpPx[iPrev], ty = tmpPy[iNext] - tmpPy[iPrev], ln = Math.hypot(tx, ty) || 1;
+        const nx = -ty / ln, ny = tx / ln;
+        const u = tmpU[i];
+        const rootFlare = u < 0.10 ? 1.0 + (0.10 - u) * 2.2 : 1.0;
+        const tap = Math.max(0.14, Math.pow(1.0 - u * 0.78, 0.88)) * rootFlare;
+        const w = halfW * wBoost * tap;
+        const px = tmpPx[i], py = tmpPy[i];
+        tmpLx[i] = px - nx * w; tmpLy[i] = py - ny * w; tmpLz[i] = tmpPz[i];
+        tmpRx[i] = px + nx * w; tmpRy[i] = py + ny * w;
+        tmpAl[i] = alphaScale * (1.0 - u * 0.38);
+      }
+      for (let i = 0; i < count; i++) {
+        if (off + 42 > boltBuf.length) break;
+        const al0 = tmpAl[i], al1 = tmpAl[i + 1], u0 = tmpU[i], u1 = tmpU[i + 1];
+        boltBuf[off++]=tmpLx[i];   boltBuf[off++]=tmpLy[i];   boltBuf[off++]=tmpLz[i];   boltBuf[off++]=-1; boltBuf[off++]=al0; boltBuf[off++]=u0; boltBuf[off++]=colMix;
+        boltBuf[off++]=tmpLx[i+1]; boltBuf[off++]=tmpLy[i+1]; boltBuf[off++]=tmpLz[i+1]; boltBuf[off++]=-1; boltBuf[off++]=al1; boltBuf[off++]=u1; boltBuf[off++]=colMix;
+        boltBuf[off++]=tmpRx[i];   boltBuf[off++]=tmpRy[i];   boltBuf[off++]=tmpLz[i];   boltBuf[off++]= 1; boltBuf[off++]=al0; boltBuf[off++]=u0; boltBuf[off++]=colMix;
+
+        boltBuf[off++]=tmpLx[i+1]; boltBuf[off++]=tmpLy[i+1]; boltBuf[off++]=tmpLz[i+1]; boltBuf[off++]=-1; boltBuf[off++]=al1; boltBuf[off++]=u1; boltBuf[off++]=colMix;
+        boltBuf[off++]=tmpRx[i+1]; boltBuf[off++]=tmpRy[i+1]; boltBuf[off++]=tmpLz[i+1]; boltBuf[off++]= 1; boltBuf[off++]=al1; boltBuf[off++]=u1; boltBuf[off++]=colMix;
+        boltBuf[off++]=tmpRx[i];   boltBuf[off++]=tmpRy[i];   boltBuf[off++]=tmpLz[i];   boltBuf[off++]= 1; boltBuf[off++]=al0; boltBuf[off++]=u0; boltBuf[off++]=colMix;
+      }
+      return off;
+    }
+
+    function emitPoolBolts(pool, off, now) {
+      for (let p = pool.length - 1; p >= 0; p--) {
+        const b = pool[p];
+        const age = (now - b.bornMs) / b.durMs;
+        if (age >= 1.0) { pool.splice(p, 1); continue; }
+        const env = boltEnvelope(age);
+        for (const br of b.branches) {
+          off = emitMiteredRibbon(br.pts, br.drift, age, env.tipU, br.minU, br.halfW, env.alpha * br.alphaScale, br.col, off, env.wBoost);
+        }
+      }
+      return off;
+    }
+
+    function emitLivePlasmaTether(off, tSec) {
+      if (!plasmaHold) return off;
+      const [mx, my] = pointerToCoreWorld(sPtrU, sPtrV);
+      const dist = Math.hypot(mx, my);
+      if (dist < 0.25) return off;
+      const ang = Math.atan2(my, mx);
+      const x0 = Math.cos(ang) * 0.62, y0 = Math.sin(ang) * 0.62 * 0.90;
+      const nx = -Math.sin(ang), ny = Math.cos(ang);
+
+      const buildStrandPts = (phaseOff, ampScale) => {
+        const segs = 28, pts = [];
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const env = Math.sin(u * Math.PI);
+          const bow = Math.sin(u * Math.PI) * 0.085 * dist * (phaseOff >= 0 ? 1 : -0.72);
+          const w1 = Math.sin(u * 8.2 - tSec * 14.0 + phaseOff) * 0.11 * dist;
+          const w2 = Math.cos(u * 16.0 + tSec * 20.0 - phaseOff) * 0.052 * dist;
+          const w3 = Math.sin(u * 29.0 - tSec * 31.0 + phaseOff * 1.9) * 0.025 * dist;
+          const offset = bow + (w1 + w2 + w3) * env * ampScale;
+          pts.push([x0 + (mx - x0) * u + nx * offset, y0 + (my - y0) * u + ny * offset, env * 0.25 * Math.sin(u * 6.0 + tSec * 7.0)]);
+        }
+        return smoothChaikinWeighted(pts, 0.80);
+      };
+
+      const mainPts = buildStrandPts(0.0, 1.0);
+      off = emitMiteredRibbon(mainPts, null, 0, 1.0, 0.0, 0.056, 1.24, 0.35, off, 1.10);
+      off = emitMiteredRibbon(buildStrandPts(2.1, 1.22), null, 0, 1.0, 0.0, 0.028, 0.68, 0.85, off, 1.02);
+      off = emitMiteredRibbon(buildStrandPts(-1.8, 0.92), null, 0, 1.0, 0.0, 0.022, 0.56, 0.15, off, 1.0);
+
+      const bIdx = Math.floor(mainPts.length * 0.48);
+      if (bIdx > 2 && bIdx < mainPts.length - 2) {
+        const rootP = mainPts[bIdx];
+        const wAng = ang + (Math.sin(tSec * 5.2) >= 0 ? 0.56 : -0.56);
+        const wLen = Math.min(0.95, dist * 0.38);
+        const whipPts = [];
+        for (let i = 0; i <= 10; i++) {
+          const u = i / 10;
+          const cur = Math.sin(u * 8.0 - tSec * 24.0) * 0.08 * wLen * (1 - u);
+          whipPts.push([
+            rootP[0] + Math.cos(wAng) * wLen * u - Math.sin(wAng) * cur,
+            rootP[1] + Math.sin(wAng) * wLen * u + Math.cos(wAng) * cur,
+            rootP[2] * (1 - u * 0.5),
+          ]);
+        }
+        off = emitMiteredRibbon(smoothChaikinWeighted(whipPts, 0.80), null, 0, 1.0, 0.0, 0.026, 0.78, 0.62, off, 0.96);
+      }
+      return off;
     }
 
     function pushRingSegments(offset, radScale, tiltX, tiltZ, startAng, frac, colIdx, segCount, withTicks) {
       const cosX = Math.cos(tiltX), sinX = Math.sin(tiltX);
       const cosZ = Math.cos(tiltZ), sinZ = Math.sin(tiltZ);
       let idx = offset;
-      const pushPt = (x0, y0, cIdx) => {
-        const y1 = y0 * cosX, z1 = y0 * sinX;
-        const x2 = x0 * cosZ - y1 * sinZ, y2 = x0 * sinZ + y1 * cosZ;
-        ringBuf[idx++] = x2; ringBuf[idx++] = y2; ringBuf[idx++] = z1; ringBuf[idx++] = cIdx;
-      };
       const activeSegs = Math.max(2, Math.floor(segCount * Math.max(0.05, Math.min(1, frac))));
       for (let i = 0; i < segCount; i++) {
         if (idx + 8 > RING_MAX_VERTS * 4) break;
@@ -502,8 +888,12 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         const a0 = startAng + (i / segCount) * Math.PI * 2;
         const a1 = startAng + ((i + 0.85) / segCount) * Math.PI * 2;
         const cId = isActive ? colIdx : 1.0;
-        pushPt(Math.cos(a0) * radScale, Math.sin(a0) * radScale, cId);
-        pushPt(Math.cos(a1) * radScale, Math.sin(a1) * radScale, cId);
+        const x0a = Math.cos(a0) * radScale, y0a = Math.sin(a0) * radScale;
+        const y1a = y0a * cosX;
+        ringBuf[idx++] = x0a * cosZ - y1a * sinZ; ringBuf[idx++] = x0a * sinZ + y1a * cosZ; ringBuf[idx++] = y0a * sinX; ringBuf[idx++] = cId;
+        const x0b = Math.cos(a1) * radScale, y0b = Math.sin(a1) * radScale;
+        const y1b = y0b * cosX;
+        ringBuf[idx++] = x0b * cosZ - y1b * sinZ; ringBuf[idx++] = x0b * sinZ + y1b * cosZ; ringBuf[idx++] = y0b * sinX; ringBuf[idx++] = cId;
       }
       if (withTicks) {
         for (let i = 0; i < 36; i++) {
@@ -513,8 +903,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           const r1 = radScale - (maj ? 0.08 : 0.04);
           const r2 = radScale + (maj ? 0.03 : 0.0);
           const ca = Math.cos(a), sa = Math.sin(a);
-          pushPt(ca * r1, sa * r1, maj ? 2.0 : colIdx);
-          pushPt(ca * r2, sa * r2, maj ? 2.0 : colIdx);
+          const cTk = maj ? 2.0 : colIdx;
+          const x01 = ca * r1, y01 = sa * r1, y11 = y01 * cosX;
+          ringBuf[idx++] = x01 * cosZ - y11 * sinZ; ringBuf[idx++] = x01 * sinZ + y11 * cosZ; ringBuf[idx++] = y01 * sinX; ringBuf[idx++] = cTk;
+          const x02 = ca * r2, y02 = sa * r2, y12 = y02 * cosX;
+          ringBuf[idx++] = x02 * cosZ - y12 * sinZ; ringBuf[idx++] = x02 * sinZ + y12 * cosZ; ringBuf[idx++] = y02 * sinX; ringBuf[idx++] = cTk;
         }
       }
       return idx;
@@ -553,8 +946,29 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
     function renderOne(ts, step) {
       if (!gl || W < 120 || H < 120) return;
+      const nowPerf = performance.now();
       const dt = (step && lastTs) ? Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000)) : 0.016;
       if (step) lastTs = ts;
+      const dstAmber = eyeCareAmber ? 1.0 : 0.0;
+      eyeCareBlend += (dstAmber - eyeCareBlend) * (step ? Math.min(1, dt * 6.5) : 1.0);
+      if (Math.abs(dstAmber - eyeCareBlend) < 0.0005) eyeCareBlend = dstAmber;
+      const skinChanged = (
+        skin.p1[0] !== lastSkP10 || skin.p1[1] !== lastSkP11 ||
+        skin.p2[0] !== lastSkP20 || skin.p3[0] !== lastSkP30 ||
+        skin.bg1[0] !== lastSkBg10 || eyeCareBlend !== lastEcBlend
+      );
+      if (skinChanged) {
+        lastSkP10 = skin.p1[0]; lastSkP11 = skin.p1[1];
+        lastSkP20 = skin.p2[0]; lastSkP30 = skin.p3[0];
+        lastSkBg10 = skin.bg1[0]; lastEcBlend = eyeCareBlend;
+        for (let si = 0; si < 5; si++) {
+          const k = SKIN_KEYS[si], ds = curSkin[k], sr = skin[k], am = PAL_AMBER[k];
+          ds[0] = sr[0] + (am[0] - sr[0]) * eyeCareBlend;
+          ds[1] = sr[1] + (am[1] - sr[1]) * eyeCareBlend;
+          ds[2] = sr[2] + (am[2] - sr[2]) * eyeCareBlend;
+        }
+        bgSkinDirty = lineSkinDirty = logoSkinDirty = ptsSkinDirty = true;
+      }
       energy += ((thinking ? 1 : 0) - energy) * Math.min(1, dt * 4.5);
       smoothCalm += ((calm ? 1 : 0) - smoothCalm) * Math.min(1, dt * 4.2);
       smoothBass += (audioBass - smoothBass) * Math.min(1, dt * 10);
@@ -578,6 +992,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       scyFrac += (cyFrac - scyFrac) * Math.min(1, dt * 8);
       sClockRad += (clockRad - sClockRad) * Math.min(1, dt * 6);
 
+      if (step) {
+        if (plasmaHold) chargeLvl = Math.min(1, (nowPerf - holdStartTs) / 680);
+        else chargeLvl = Math.max(0, chargeLvl - dt * 2.4);
+        flashLvl = Math.max(0, flashLvl - dt * 2.2);
+        flareBoost = Math.max(0, flareBoost - dt * 0.85);
+      }
+
       if (step && thinking && ts >= nextPulseAt) {
         pulseR = 0.25; pulseAlpha = 0.65; pulseEmerald = 0;
         nextPulseAt = ts + 1450;
@@ -586,9 +1007,72 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         pulseR += dt * (pulseEmerald > 0.5 ? 1.85 : 1.05);
         pulseAlpha = Math.max(0, pulseAlpha - dt * (pulseEmerald > 0.5 ? 0.92 : 0.46));
       }
+
+      let igP = igArmed ? 0.0 : 1.0;
+      const effIgType = igArmed ? (igType || 4) : igType;
+      if (!igArmed && igType > 0) {
+        igP = Math.min(1.0, (nowPerf - igStart) / igDur);
+        if (igType === 4 && step) {
+          if (v4LeadStep === 0 && igP >= 0.04) {
+            v4LeadStep = 1;
+            self.postMessage({ type: 'arcSfx', kind: 'ig_snap', pan: -0.45, source: 'ignite' });
+          } else if (v4LeadStep === 1 && igP >= 0.16) {
+            v4LeadStep = 2;
+            self.postMessage({ type: 'arcSfx', kind: 'ig_snap', pan: 0.42, source: 'ignite' });
+          } else if (v4LeadStep === 2 && igP >= 0.28) {
+            v4LeadStep = 3;
+            self.postMessage({ type: 'arcSfx', kind: 'ig_snap', pan: -0.28, source: 'ignite' });
+          } else if (v4LeadStep === 3 && igP >= 0.41) {
+            v4LeadStep = 4;
+            self.postMessage({ type: 'arcSfx', kind: 'ig_snap', pan: 0.32, source: 'ignite' });
+          }
+          if (igP >= 0.01 && igP < 0.62 && nowPerf >= nextIgBoltAt && activeBolts.length < 7) {
+            const zoneR = 1.25 - 0.73 * Math.min(1, igP / 0.58);
+            const burst = igP > 0.20 && Math.random() < 0.70 ? 2 : 1;
+            for (let k = 0; k < burst; k++) {
+              const ang = Math.random() * Math.PI * 2, R = 3.20 + Math.random() * 1.00;
+              const x0 = Math.cos(ang) * R * 1.44, y0 = Math.sin(ang) * R * 0.84;
+              const z0 = (Math.random() - 0.5) * 1.1;
+              const tR = zoneR * (0.35 + Math.random() * 0.72);
+              const tAng = ang + (Math.random() - 0.5) * 0.95;
+              const tx = Math.cos(tAng) * tR, ty = Math.sin(tAng) * tR * 0.86, tz = (Math.random() - 0.5) * 0.55;
+              const dx = tx - x0, dy = ty - y0;
+              const curveS = Math.random() > 0.5 ? 1 : -1;
+              spawnDendriticBolt(activeBolts, x0, y0, z0, tx, ty, tz, 290 + Math.random() * 120, 0.056, 4, 0.44, 1 + (Math.random() < 0.45 ? 1 : 0), Math.random(), -dy * 0.11 * curveS, dx * 0.11 * curveS, 1.08, (Math.random() < 0.55 ? 1 : 0));
+            }
+            if (igP >= 0.12 && Math.random() < 0.45) {
+              const a1 = Math.random() * Math.PI * 2;
+              const a2 = a1 + (Math.random() > 0.5 ? 1 : -1) * (1.4 + Math.random() * 1.4);
+              const cr1 = zoneR * (0.85 + Math.random() * 0.33), cr2 = zoneR * (0.85 + Math.random() * 0.33);
+              const cx1 = Math.cos(a1) * cr1, cy1 = Math.sin(a1) * cr1 * 0.86;
+              const cx2 = Math.cos(a2) * cr2, cy2 = Math.sin(a2) * cr2 * 0.86;
+              const cdx = cx2 - cx1, cdy = cy2 - cy1, archS = Math.random() > 0.5 ? 1 : -1;
+              spawnDendriticBolt(activeBolts, cx1, cy1, (Math.random() - 0.5) * 0.4, cx2, cy2, (Math.random() - 0.5) * 0.4, 250 + Math.random() * 100, 0.044, 3, 0.28, (Math.random() < 0.50 ? 1 : 0), Math.random(), -cdy * 0.16 * archS, cdx * 0.16 * archS, 1.02, 0);
+            }
+            nextIgBoltAt = nowPerf + 85 + Math.random() * 60;
+            flashLvl = Math.min(0.28, flashLvl + 0.14);
+          }
+          if (igP >= 0.56 && !v4BloomFired) {
+            v4BloomFired = true; pulseR = 0.08; pulseAlpha = 0.85; pulseEmerald = 0; flareBoost = 0.88; flashLvl = 0.28;
+            self.postMessage({ type: 'arcSfx', kind: 'v4', pan: 0, source: 'ignite' });
+            if (arcsEnabled) {
+              spawnAmbientMicroArc(2, false, false, 'silent');
+              spawnAmbientMicroArc(1, false, false, 'silent');
+            }
+          }
+        } else if (igType === 1 && step && igP >= 0.52 && !v4BloomFired) {
+          v4BloomFired = true; pulseR = 0.08; pulseAlpha = 0.72; pulseEmerald = 0; flareBoost = 0.75;
+        }
+        if (igP >= 1.0) { igType = 0; nextAmbientArcAt = nowPerf + 1800; }
+      } else if (!igArmed && step && arcsEnabled && !hibernated && running && nowPerf >= nextAmbientArcAt) {
+        spawnAmbientMicroArc(0, true, true, 'ambient');
+        const calmMul = energyMode === 'calm' ? 1.28 : (energyMode === 'overdrive' ? 0.72 : 1.0);
+        nextAmbientArcAt = nowPerf + (1900 + Math.random() * 2300) * calmMul;
+      }
+
       if (step) {
         const eSpMul = energyMode === 'calm' ? 0.44 : (energyMode === 'overdrive' ? 1.82 : 1.0);
-        const sp = (1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1 + smoothVel * 0.65) * eSpMul;
+        const sp = (1 + energy * 2.1 + smoothBass * 0.8 + smoothStream * 1.1 + smoothVel * 0.65 + chargeLvl * 2.1 + (igType > 0 ? (1 - igP) * 0.9 : 0)) * eSpMul;
         rotY += dt * 0.28 * sp;
         rotX = 0.22 + smy * 0.16 + Math.sin(ts * 0.00042) * 0.06;
         ringA += dt * 0.16 * sp;
@@ -597,12 +1081,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
 
       const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
       gl.viewport(0, 0, pw, ph);
-      const skinSig = skin.p1[0].toFixed(3) + ',' + skin.p2[0].toFixed(3) + ',' + skin.p3[0].toFixed(3) + ',' + skin.bg1[0].toFixed(3);
-      const resSig = pw + 'x' + ph;
-      const skinDirty = skinSig !== lastSkinSig;
-      const resDirty = resSig !== lastResSig;
-      lastSkinSig = skinSig;
-      lastResSig = resSig;
+      if (pw !== lastPw || ph !== lastPh) {
+        lastPw = pw;
+        lastPh = ph;
+        bgResDirty = lineResDirty = logoResDirty = ptsResDirty = true;
+      }
 
       const dimFactor = Math.max(0.68, Math.min(1.12, 1.24 - (dimming / 100) * 0.42));
       const clockFrameBoost = sClockRad > 24 ? 0.96 : 1.0;
@@ -614,19 +1097,22 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       const liveAmp = smoothBass + smoothStream * 0.85;
       const baseRad = Math.min(W, H) * (hasMsgs ? 0.22 : 0.26) * dpr;
       const lockedRad = sClockRad > 24 ? Math.max(baseRad, Math.min(Math.min(W, H) * 0.36 * dpr, sClockRad * 1.16 * dpr)) : baseRad;
-      const rad = lockedRad * (1 + energy * 0.07 + liveAmp * 0.06);
+      const rad = lockedRad * (1 + energy * 0.07 + liveAmp * 0.06 - chargeLvl * 0.06);
+      lastCx = cx; lastCy = cy; lastRad = rad;
+      const effFlare = Math.max(flareBoost, igType > 0 ? Math.sin(Math.min(1, igP) * Math.PI) * 0.65 : 0.0);
 
       gl.disable(gl.BLEND);
       gl.useProgram(progBg);
       gl.bindVertexArray(vaoQuad);
-      if (resDirty) gl.uniform2f(uBg.uRes, pw, ph);
+      if (bgResDirty) { gl.uniform2f(uBg.uRes, pw, ph); bgResDirty = false; }
       gl.uniform2f(uBg.uCenter, cx, ph - cy);
-      if (skinDirty) {
-        gl.uniform3fv(uBg.uBg0, skin.bg0);
-        gl.uniform3fv(uBg.uBg1, skin.bg1);
-        gl.uniform3fv(uBg.uP1, skin.p1);
-        gl.uniform3fv(uBg.uP2, skin.p2);
-        gl.uniform3fv(uBg.uP3, skin.p3);
+      if (bgSkinDirty) {
+        gl.uniform3fv(uBg.uBg0, curSkin.bg0);
+        gl.uniform3fv(uBg.uBg1, curSkin.bg1);
+        gl.uniform3fv(uBg.uP1, curSkin.p1);
+        gl.uniform3fv(uBg.uP2, curSkin.p2);
+        gl.uniform3fv(uBg.uP3, curSkin.p3);
+        bgSkinDirty = false;
       }
       gl.uniform3f(uBg.uMouse, sPtrU * pw, (1.0 - sPtrV) * ph, sPtrAct);
       gl.uniform1f(uBg.uTime, ts * 0.001);
@@ -637,75 +1123,108 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.uniform1f(uBg.uPulseR, pulseR);
       gl.uniform1f(uBg.uPulseA, pulseAlpha);
       gl.uniform1f(uBg.uPulseEm, pulseEmerald);
+      gl.uniform1f(uBg.uIgType, effIgType);
+      gl.uniform1f(uBg.uIgP, igP);
+      gl.uniform1f(uBg.uFlash, flashLvl);
+      gl.uniform1f(uBg.uFlare, effFlare);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
 
-      gl.useProgram(progLine);
+      const igRingFade = igArmed ? 0.0 : (effIgType > 3.5 ? smStep(0.42, 0.84, igP) : (effIgType > 0.5 ? smStep(0.18, 0.76, igP) : 1.0));
+      const igRingScale = (effIgType > 0.5 && !igArmed) ? (0.55 + 0.45 * igRingFade) : 1.0;
+      const igLogoFade = igArmed ? 0.0 : (effIgType > 3.5 ? smStep(0.54, 0.88, igP) : (effIgType > 0.5 ? smStep(0.28, 0.82, igP) : 1.0));
       const isMalibuSilk = coreMode === 'reactor';
-      gl.bindVertexArray(isMalibuSilk ? vaoReactorLine : vaoSphereLine);
-      if (resDirty) gl.uniform2f(uLine.uRes, pw, ph);
-      gl.uniform2f(uLine.uCenter, cx, cy);
-      gl.uniform1f(uLine.uRad, rad * 0.96);
-      gl.uniform1f(uLine.uRotY, rotY);
-      gl.uniform1f(uLine.uRotX, rotX);
-      gl.uniform1f(uLine.uUseModelRot, 1.0);
-      if (skinDirty) {
-        gl.uniform3fv(uLine.uP1, skin.p1);
-        gl.uniform3fv(uLine.uP2, skin.p2);
-        gl.uniform3fv(uLine.uP3, skin.p3);
-      }
-      gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.16 + smoothStream * 0.16) * visMul);
-      gl.drawArrays(gl.LINES, 0, isMalibuSilk ? reactorLineVerts : sphereLineVerts);
 
-      // JW-4C (Aether Gyroscope + Organic Silk Neural Waves) or JW-4A (Pure Malibu Silk Gyroscope)
-      let rFloats = 0;
-      rFloats = pushRingSegments(rFloats, 1.38 + liveAmp * 0.06, 1.15 + smy * 0.14, 0.22 + smx * 0.12, ringA, ramPct, 0.0, 64, true);
-      rFloats = pushRingSegments(rFloats, 1.12 + liveAmp * 0.08, -0.92 - smy * 0.12, -0.44 + smx * 0.11, ringB, Math.max(0.24, cpuPct), 1.0, 52, false);
-      rFloats = pushRingSegments(rFloats, 0.88 + liveAmp * 0.05, 0.74 - smy * 0.08, 0.64 + smx * 0.08, ringA * 1.45, pomoPct > 0.01 ? pomoPct : 0.62, 2.0, 44, false);
-      if (isMalibuSilk) {
-        rFloats = pushRingSegments(rFloats, 1.52, 0.42 + smy * 0.08, -0.24, ringA * 0.55, 0.48, 1.0, 40, false);
-        rFloats = pushRingSegments(rFloats, 0.70, -1.22, 0.14, ringB * 1.35, 0.78, 2.0, 36, false);
-      } else {
-        const tSec = ts * 0.001;
-        const eWaveMul = energyMode === 'calm' ? 0.52 : (energyMode === 'overdrive' ? 1.50 : 1.0);
-        const wAmp = (0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06 + smoothVel * 0.045) * eWaveMul;
-        rFloats = pushSilkWave(rFloats, 0.82, 0.58 + smy * 0.12, 0.28 + smx * 0.1, tSec * 1.15, 3, wAmp, 0.0, 72);
-        rFloats = pushSilkWave(rFloats, 1.00, -0.72 - smy * 0.1, -0.42 + smx * 0.1, -tSec * 1.35, 4, wAmp * 1.1, 1.0, 72);
-        rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);
-        rFloats = pushSilkWave(rFloats, 1.32, -0.46, 0.78, -tSec * 0.78, 3, wAmp * 0.85, 2.0, 64);
-      }
-      gl.bindVertexArray(vaoDynRing);
-      gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringBuf.subarray(0, rFloats));
-      gl.uniform1f(uLine.uUseModelRot, 0.0);
-      gl.uniform1f(uLine.uBaseAlpha, (0.48 + energy * 0.24 + liveAmp * 0.24) * visMul);
-      gl.drawArrays(gl.LINES, 0, rFloats / 4);
+      if (igRingFade > 0.005) {
+        gl.useProgram(progLine);
+        gl.bindVertexArray(isMalibuSilk ? vaoReactorLine : vaoSphereLine);
+        if (lineResDirty) { gl.uniform2f(uLine.uRes, pw, ph); lineResDirty = false; }
+        gl.uniform2f(uLine.uCenter, cx, cy);
+        gl.uniform1f(uLine.uRad, rad * 0.96 * igRingScale);
+        gl.uniform1f(uLine.uRotY, rotY);
+        gl.uniform1f(uLine.uRotX, rotX);
+        gl.uniform1f(uLine.uUseModelRot, 1.0);
+        if (lineSkinDirty) {
+          gl.uniform3fv(uLine.uP1, curSkin.p1);
+          gl.uniform3fv(uLine.uP2, curSkin.p2);
+          gl.uniform3fv(uLine.uP3, curSkin.p3);
+          lineSkinDirty = false;
+        }
+        gl.uniform1f(uLine.uBaseAlpha, (0.34 + energy * 0.16 + smoothStream * 0.16) * visMul * igRingFade);
+        gl.drawArrays(gl.LINES, 0, isMalibuSilk ? reactorLineVerts : sphereLineVerts);
 
-      gl.useProgram(progLogo);
-      if (resDirty) gl.uniform2f(uLogo.uRes, pw, ph);
-      gl.uniform2f(uLogo.uCenter, cx, cy);
-      gl.uniform1f(uLogo.uRad, rad * 0.96);
-      gl.uniform1f(uLogo.uRotY, rotY);
-      gl.uniform1f(uLogo.uRotX, rotX);
-      gl.uniform1f(uLogo.uTime, ts * 0.001);
-      gl.uniform1f(uLogo.uEnergy, energy);
-      gl.uniform1f(uLogo.uBass, liveAmp);
-      gl.uniform1f(uLogo.uVis, visMul);
-      if (skinDirty) {
-        gl.uniform3fv(uLogo.uP1, skin.p1);
-        gl.uniform3fv(uLogo.uP2, skin.p2);
-        gl.uniform3fv(uLogo.uP3, skin.p3);
+        let rFloats = 0;
+        rFloats = pushRingSegments(rFloats, 1.38 + liveAmp * 0.06, 1.15 + smy * 0.14, 0.22 + smx * 0.12, ringA, ramPct, 0.0, 64, true);
+        rFloats = pushRingSegments(rFloats, 1.12 + liveAmp * 0.08, -0.92 - smy * 0.12, -0.44 + smx * 0.11, ringB, Math.max(0.24, cpuPct), 1.0, 52, false);
+        rFloats = pushRingSegments(rFloats, 0.88 + liveAmp * 0.05, 0.74 - smy * 0.08, 0.64 + smx * 0.08, ringA * 1.45, 0.62, 2.0, 44, false);
+        if (isMalibuSilk) {
+          rFloats = pushRingSegments(rFloats, 1.52, 0.42 + smy * 0.08, -0.24, ringA * 0.55, 0.48, 1.0, 40, false);
+          rFloats = pushRingSegments(rFloats, 0.70, -1.22, 0.14, ringB * 1.35, 0.78, 2.0, 36, false);
+        } else {
+          const tSec = ts * 0.001;
+          const eWaveMul = energyMode === 'calm' ? 0.52 : (energyMode === 'overdrive' ? 1.50 : 1.0);
+          const wAmp = (0.045 + energy * 0.055 + smoothStream * 0.11 + smoothBass * 0.06 + smoothVel * 0.045) * eWaveMul;
+          rFloats = pushSilkWave(rFloats, 0.82, 0.58 + smy * 0.12, 0.28 + smx * 0.1, tSec * 1.15, 3, wAmp, 0.0, 72);
+          rFloats = pushSilkWave(rFloats, 1.00, -0.72 - smy * 0.1, -0.42 + smx * 0.1, -tSec * 1.35, 4, wAmp * 1.1, 1.0, 72);
+          rFloats = pushSilkWave(rFloats, 1.18, 0.96 + smy * 0.08, 0.54, tSec * 0.92, 5, wAmp * 0.9, 0.0, 72);
+          rFloats = pushSilkWave(rFloats, 1.32, -0.46, 0.78, -tSec * 0.78, 3, wAmp * 0.85, 2.0, 64);
+        }
+        gl.bindVertexArray(vaoDynRing);
+        gl.bindBuffer(gl.ARRAY_BUFFER, dynRingVbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, ringBuf.subarray(0, rFloats));
+        gl.uniform1f(uLine.uUseModelRot, 0.0);
+        gl.uniform1f(uLine.uBaseAlpha, (0.48 + energy * 0.24 + liveAmp * 0.24) * visMul * igRingFade);
+        gl.drawArrays(gl.LINES, 0, rFloats / 4);
       }
-      gl.bindVertexArray(vaoLogoFill);
-      gl.drawArrays(gl.TRIANGLES, 0, logoFillVerts);
-      gl.bindVertexArray(vaoLogoEdge);
-      gl.drawArrays(gl.TRIANGLES, 0, logoEdgeVerts);
+
+      if (igLogoFade > 0.005) {
+        gl.useProgram(progLogo);
+        if (logoResDirty) { gl.uniform2f(uLogo.uRes, pw, ph); logoResDirty = false; }
+        gl.uniform2f(uLogo.uCenter, cx, cy);
+        gl.uniform1f(uLogo.uRad, rad * 0.96 * (0.72 + 0.28 * igLogoFade));
+        gl.uniform1f(uLogo.uRotY, rotY);
+        gl.uniform1f(uLogo.uRotX, rotX);
+        gl.uniform1f(uLogo.uTime, ts * 0.001);
+        gl.uniform1f(uLogo.uEnergy, energy);
+        gl.uniform1f(uLogo.uBass, liveAmp);
+        gl.uniform1f(uLogo.uVis, visMul * igLogoFade);
+        if (logoSkinDirty) {
+          gl.uniform3fv(uLogo.uP1, curSkin.p1);
+          gl.uniform3fv(uLogo.uP2, curSkin.p2);
+          gl.uniform3fv(uLogo.uP3, curSkin.p3);
+          logoSkinDirty = false;
+        }
+        gl.bindVertexArray(vaoLogoFill);
+        gl.drawArrays(gl.TRIANGLES, 0, logoFillVerts);
+        gl.bindVertexArray(vaoLogoEdge);
+        gl.drawArrays(gl.TRIANGLES, 0, logoEdgeVerts);
+      }
+
+      // Silky Chaikin-weighted kinetic lightning bolts + Interactive Mouse Plasma Tether
+      let bOff = emitPoolBolts(activeBolts, 0, nowPerf);
+      bOff = emitPoolBolts(ambientArcs, bOff, nowPerf);
+      bOff = emitLivePlasmaTether(bOff, ts * 0.001);
+      if (bOff > 0 && progBolt && vaoBolt) {
+        gl.useProgram(progBolt);
+        gl.bindVertexArray(vaoBolt);
+        gl.bindBuffer(gl.ARRAY_BUFFER, boltVbo);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, boltBuf.subarray(0, bOff));
+        gl.uniform2f(uBolt.uRes, pw, ph);
+        gl.uniform2f(uBolt.uCenter, cx, cy);
+        gl.uniform1f(uBolt.uRad, rad);
+        gl.uniform1f(uBolt.uAlpha, Math.min(1.22, 1.02 * Math.max(0.82, visMul * 0.92)));
+        gl.uniform1f(uBolt.uTime, ts * 0.001);
+        gl.uniform3fv(uBolt.uP1, curSkin.p1);
+        gl.uniform3fv(uBolt.uP2, curSkin.p2);
+        gl.uniform3fv(uBolt.uP3, curSkin.p3);
+        gl.drawArrays(gl.TRIANGLES, 0, bOff / 7);
+      }
 
       gl.useProgram(progPts);
       gl.bindVertexArray(isMalibuSilk ? vaoReactorPt : vaoSpherePt);
-      if (resDirty) gl.uniform2f(uPts.uRes, pw, ph);
+      if (ptsResDirty) { gl.uniform2f(uPts.uRes, pw, ph); ptsResDirty = false; }
       gl.uniform2f(uPts.uCenter, cx, cy);
       gl.uniform3f(uPts.uMouse, sPtrU * pw, sPtrV * ph, sPtrAct);
       gl.uniform1f(uPts.uRad, rad * 0.96);
@@ -715,10 +1234,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       gl.uniform1f(uPts.uEnergy, energy);
       gl.uniform1f(uPts.uBass, liveAmp);
       gl.uniform1f(uPts.uDpr, dpr);
-      if (skinDirty) {
-        gl.uniform3fv(uPts.uP1, skin.p1);
-        gl.uniform3fv(uPts.uP2, skin.p2);
-        gl.uniform3fv(uPts.uP3, skin.p3);
+      gl.uniform1f(uPts.uIgType, effIgType);
+      gl.uniform1f(uPts.uIgP, igP);
+      if (ptsSkinDirty) {
+        gl.uniform3fv(uPts.uP1, curSkin.p1);
+        gl.uniform3fv(uPts.uP2, curSkin.p2);
+        gl.uniform3fv(uPts.uP3, curSkin.p3);
+        ptsSkinDirty = false;
       }
       gl.uniform1f(uPts.uVis, visMul * 0.85);
       const tDraw0 = performance.now();
@@ -736,7 +1258,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           if (canvas && (canvas.width !== nw || canvas.height !== nh)) {
             canvas.width = nw;
             canvas.height = nh;
-            lastResSig = '';
+            markResDirty();
           }
           lastDprAdjTs = ts;
         }
@@ -748,7 +1270,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       rafId = 0;
       if (!running) return;
       const idleMs = ts - lastActiveTs;
-      const hasLiveSignal = thinking || smoothStream > 0.03 || audioBass > 0.02 || pulseAlpha > 0.01;
+      const hasLiveSignal = thinking || smoothStream > 0.03 || audioBass > 0.02 || pulseAlpha > 0.01 || igType > 0 || activeBolts.length > 0 || ambientArcs.length > 0 || plasmaHold || Math.abs((eyeCareAmber ? 1 : 0) - eyeCareBlend) > 0.01;
       let minInterval = 0;
       if (energyMode === 'calm') {
         minInterval = hasLiveSignal ? 16 : (idleMs > 10000 ? 50 : 33);
@@ -780,6 +1302,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
         if (Number.isFinite(m.chroma)) chroma = m.chroma;
+        if (typeof m.arcsEnabled === 'boolean') arcsEnabled = m.arcsEnabled;
+        if (typeof m.eyeCareAmber === 'boolean') {
+          eyeCareAmber = m.eyeCareAmber;
+          eyeCareBlend = eyeCareAmber ? 1.0 : 0.0;
+        }
+        if (m.armed) {
+          igArmed = true;
+          igType = m.igMode === 'v1' ? 1 : 4;
+          igStart = performance.now();
+        }
         if (Number.isFinite(m.cxFrac)) { cxFrac = m.cxFrac; scxFrac = m.cxFrac; }
         if (Number.isFinite(m.cyFrac)) { cyFrac = m.cyFrac; scyFrac = m.cyFrac; }
         if (Number.isFinite(m.clockRad)) { clockRad = m.clockRad; sClockRad = m.clockRad; }
@@ -789,6 +1321,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         dimming = Number.isFinite(Number(m.dimming)) ? Number(m.dimming) : 28;
         running = Boolean(m.animate);
         lastActiveTs = performance.now();
+        nextAmbientArcAt = lastActiveTs + 950;
         const ok = initGL();
         const dbg = ok ? gl.getExtension('WEBGL_debug_renderer_info') : null;
         const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : (ok ? String(gl.getParameter(gl.RENDERER) || '') : '');
@@ -814,12 +1347,16 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         hibernated = Boolean(m.on);
         if (hibernated) {
           running = false;
+          activeBolts.length = 0;
+          ambientArcs.length = 0;
+          plasmaHold = false;
+          pulseAlpha = 0;
           if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
           lastTs = 0;
           if (canvas && (canvas.width > 1 || canvas.height > 1)) {
             canvas.width = 1;
             canvas.height = 1;
-            lastResSig = '';
+            markResDirty();
           }
         } else {
           if (canvas && W > 0 && H > 0) {
@@ -827,7 +1364,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
             if (canvas.width !== pw || canvas.height !== ph) {
               canvas.width = pw;
               canvas.height = ph;
-              lastResSig = '';
+              markResDirty();
             }
           }
           lastActiveTs = performance.now();
@@ -843,6 +1380,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         if (m.skin) skin = m.skin;
         if (m.coreMode) coreMode = m.coreMode;
         if (Number.isFinite(m.chroma)) chroma = m.chroma;
+        if (typeof m.arcsEnabled === 'boolean') arcsEnabled = m.arcsEnabled;
+        if (typeof m.eyeCareAmber === 'boolean') eyeCareAmber = m.eyeCareAmber;
         if (typeof m.blurred === 'boolean') blurred = m.blurred;
         if (m.energyMode) energyMode = m.energyMode;
         if (canvas && !hibernated && prevEnergy !== energyMode && W > 0 && H > 0) {
@@ -852,7 +1391,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
             dpr = curDpr;
             canvas.width = Math.floor(W * dpr);
             canvas.height = Math.floor(H * dpr);
-            lastResSig = '';
+            markResDirty();
           }
         }
         if (Number.isFinite(m.cxFrac)) cxFrac = m.cxFrac;
@@ -864,7 +1403,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         lastActiveTs = performance.now();
         if (hibernated) return;
         if (m.animate !== undefined) {
-          running = Boolean(m.animate);
+          const keepIgniting = Boolean(igType > 0 && !igArmed && !hibernated && !blurred);
+          running = Boolean(m.animate) || keepIgniting;
           if (running) {
             if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
           } else {
@@ -878,7 +1418,6 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       } else if (m.type === 'telem') {
         if (Number.isFinite(m.ramPct)) ramPct = m.ramPct;
         if (Number.isFinite(m.cpuPct)) cpuPct = m.cpuPct;
-        if (Number.isFinite(m.pomoPct)) pomoPct = m.pomoPct;
       } else if (m.type === 'ptr') {
         mx = Number.isFinite(m.mx) ? m.mx : 0;
         my = Number.isFinite(m.my) ? m.my : 0;
@@ -902,13 +1441,84 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         pulseAlpha = m.emerald ? 0.88 : 0.62;
         pulseEmerald = m.emerald ? 1.0 : 0.0;
         lastActiveTs = performance.now();
+      } else if (m.type === 'armIgnite') {
+        activeBolts.length = 0;
+        igArmed = true;
+        igType = m.mode === 'v1' ? 1 : 4;
+        igStart = performance.now();
+        if (!hibernated) renderOne(performance.now(), false);
+      } else if (m.type === 'disarmIgnite') {
+        igArmed = false;
+        igType = 0;
+        if (!running && !hibernated) renderOne(performance.now(), false);
+      } else if (m.type === 'ignite') {
+        activeBolts.length = 0;
+        igArmed = false;
+        hibernated = false;
+        if (canvas && W > 0 && H > 0) {
+          const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+          if (canvas.width !== pw || canvas.height !== ph) {
+            canvas.width = pw;
+            canvas.height = ph;
+            markResDirty();
+          }
+        }
+        igType = m.mode === 'v1' ? 1 : 4;
+        igStart = performance.now();
+        igDur = igType === 1 ? 4200 : 4400;
+        v4BloomFired = false;
+        v4LeadStep = 0;
+        nextIgBoltAt = igStart + 25;
+        flareBoost = igType === 4 ? 0.35 : 0.78;
+        lastActiveTs = igStart;
+        running = true;
+        if (!rafId) { lastTs = 0; rafId = requestAnimationFrame(loop); }
+      } else if (m.type === 'keySpark') {
+        if (arcsEnabled && igType === 0 && !hibernated) {
+          spawnAmbientMicroArc(1, false, false, 'key');
+          lastActiveTs = performance.now();
+        }
+      } else if (m.type === 'triggerArc') {
+        if (!hibernated) {
+          spawnAmbientMicroArc(Number(m.tier) || 2, false, false, 'manual');
+          lastActiveTs = performance.now();
+        }
+      } else if (m.type === 'petZap') {
+        if (arcsEnabled && igType === 0 && !hibernated) {
+          pulseR = 0.16;
+          pulseAlpha = m.source === 'manual' ? 0.72 : 0.56;
+          pulseEmerald = 0.0;
+          flareBoost = Math.max(flareBoost, m.source === 'manual' ? 0.42 : 0.28);
+          spawnAmbientMicroArc(m.source === 'manual' ? 2 : 1, false, false, m.source === 'manual' ? 'manual' : 'ambient');
+          lastActiveTs = performance.now();
+        }
+      } else if (m.type === 'plasmaHold') {
+        const wasHold = plasmaHold;
+        plasmaHold = Boolean(m.active);
+        if (plasmaHold) {
+          holdStartTs = performance.now();
+          if (Number.isFinite(m.u)) { ptrU = m.u; sPtrU = m.u; }
+          if (Number.isFinite(m.v)) { ptrV = m.v; sPtrV = m.v; }
+          ptrAct = 1; sPtrAct = 1;
+          if (!wasHold && arcsEnabled && igType === 0 && !hibernated) {
+            spawnAmbientMicroArc(2, true, false, 'silent');
+          }
+        } else if (wasHold && chargeLvl >= 0.32 && arcsEnabled && !hibernated) {
+          pulseR = 0.08;
+          pulseAlpha = 0.78;
+          pulseEmerald = 0;
+          flareBoost = 0.78;
+          flashLvl = Math.min(0.30, flashLvl + 0.18);
+          spawnAmbientMicroArc(3, true, true, 'hold_release');
+        }
+        lastActiveTs = performance.now();
       } else if (m.type === 'stop') {
         running = false;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (gl) {
           try {
-            [quadVbo, spherePtVbo, sphereLineVbo, reactorPtVbo, reactorLineVbo, dynRingVbo, logoFillVbo, logoEdgeVbo].forEach((b) => { if (b) gl.deleteBuffer(b); });
-            [progBg, progPts, progLine, progLogo].forEach((p) => { if (p) gl.deleteProgram(p); });
+            [quadVbo, spherePtVbo, sphereLineVbo, reactorPtVbo, reactorLineVbo, dynRingVbo, logoFillVbo, logoEdgeVbo, boltVbo].forEach((b) => { if (b) gl.deleteBuffer(b); });
+            [progBg, progPts, progLine, progLogo, progBolt].forEach((p) => { if (p) gl.deleteProgram(p); });
             const lc = gl.getExtension('WEBGL_lose_context');
             if (lc) lc.loseContext();
           } catch (err) {}
@@ -961,6 +1571,661 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       osc.stop(now + 0.07);
       setTimeout(() => { try { ctxA.close(); } catch (e) {} }, 220);
     } catch (e) {}
+  }
+
+  // AB-2: Silk Whisper + Distant Thunder V-ARC Lightning Audio Engine (35% default, 5.2kHz ambient / 6.4kHz ignite)
+  const ARC_COOLDOWNS = { short: 260, med: 420, surge: 750, v4: 1200, ig_snap: 220 };
+  const arcLastPlayTs = { short: 0, med: 0, surge: 0, v4: 0, ig_snap: 0 };
+  let arcCtx = null;
+  let arcDryBus = null;
+  let arcWetSend = null;
+  let arcMixSum = null;
+  let arcConvolver = null;
+  let arcMudCut = null;
+  let arcWarmCeil = null;
+  let arcLimiter = null;
+  let arcMasterGain = null;
+  let arcIgDry = null;
+  let arcIgWet = null;
+  let arcIgMix = null;
+  let arcIgMud = null;
+  let arcIgCeil = null;
+  let arcIgLim = null;
+  let arcIgGain = null;
+  let arcSilkBuf = null;
+  let arcAirBuf = null;
+  let arcThunderBuf = null;
+  let arcNWaveBuf = null;
+  let arcDenseBuf = null;
+  let arcIdleTimer = 0;
+  let arcHoldSession = null;
+  let arcHoldTimer = 0;
+
+  function clampArc(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function jitterArc(base, ratio) {
+    return base * (1 + (Math.random() * 2 - 1) * ratio);
+  }
+
+  function calcArcMasterGain(st) {
+    const raw = Number(st && st.jarvisArcSfxVol !== undefined ? st.jarvisArcSfxVol : 35);
+    const pct = Number.isFinite(raw) ? clampArc(raw, 5, 100) : 35;
+    return (pct / 100) * 0.48;
+  }
+
+  function calcArcIgniteGain(st) {
+    const raw = Number(st && st.jarvisArcSfxVol !== undefined ? st.jarvisArcSfxVol : 35);
+    const pct = Number.isFinite(raw) ? clampArc(raw, 5, 100) : 35;
+    return (pct / 100) * 1.65;
+  }
+
+  function canPlayArcSfx(st, source, kind) {
+    if (!st || !st.jarvisMode || !st.jarvisBackdrop || !st.wpEnabled || st.focusMode) return false;
+    if (st.jarvisArcs === false || st.jarvisArcSfx === false || st.masterMute || st.bootSfx === false) return false;
+    if (document.hidden || window.__AGY_WIN_BLURRED__ || window.__AGY_BOOT_ACTIVE__) return false;
+    if (typeof isVideoBatteryBlocked === 'function' && isVideoBatteryBlocked(st)) return false;
+    const scope = st.jarvisArcSfxScope === 'active' ? 'active' : 'all';
+    if (scope === 'active') {
+      if (source === 'key') return false;
+      if (source === 'ambient' && (kind === 'short' || kind === 'med')) return false;
+    }
+    return true;
+  }
+
+  function buildArcLimiterCurve(drive) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    const norm = Math.tanh(drive);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      curve[i] = Math.tanh(x * drive) / norm;
+    }
+    return curve;
+  }
+
+  let arcRngState = 0x9e3779b9;
+  function fastRand() {
+    let x = arcRngState;
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    arcRngState = x;
+    return ((x >>> 0) * 2.3283064365386963e-10);
+  }
+
+  function buildArcStudioIR(ac) {
+    const sr = ac.sampleRate || 44100;
+    const len = Math.max(256, Math.floor(0.22 * sr));
+    const ir = ac.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 2.8);
+        const w = (fastRand() * 2 - 1) * env;
+        lp += (w - lp) * 0.16;
+        d[i] = lp * 0.58;
+      }
+    }
+    return ir;
+  }
+
+  function buildArcBuffers(ac) {
+    const sr = ac.sampleRate || 44100;
+
+    // 1. silkOzoneBuf (1.15s): sparse Gaussian micro-grain + velvet HP/LP smoothing
+    const silkLen = Math.floor(1.15 * sr);
+    arcSilkBuf = ac.createBuffer(2, silkLen, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = arcSilkBuf.getChannelData(ch);
+      let hp = 0, prevX = 0, lp = 0;
+      for (let i = 0; i < silkLen; i++) {
+        const gauss = (fastRand() + fastRand() + fastRand() - 1.5) / 1.5;
+        const grain = fastRand() < 0.0018 ? gauss * 1.45 : gauss * 0.045;
+        hp = 0.92 * (hp + grain - prevX);
+        prevX = grain;
+        lp += (hp - lp) * 0.34;
+        d[i] = clampArc(lp * 0.85, -0.95, 0.95);
+      }
+    }
+
+    // 2. darkAirBuf (1.15s): silky pink-brown air bed
+    const airLen = Math.floor(1.15 * sr);
+    arcAirBuf = ac.createBuffer(2, airLen, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = arcAirBuf.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0, brown = 0;
+      for (let i = 0; i < airLen; i++) {
+        const w = fastRand() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        const pink = (b0 + b1 + b2 + w * 0.06) * 0.25;
+        brown += (pink - brown) * 0.14;
+        d[i] = clampArc(brown * 1.35, -0.95, 0.95);
+      }
+    }
+
+    // 3. thunderBuf (1.65s): brown noise double-LP (0.045 / 0.055)
+    const thLen = Math.floor(1.65 * sr);
+    arcThunderBuf = ac.createBuffer(2, thLen, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = arcThunderBuf.getChannelData(ch);
+      let lp1 = 0, lp2 = 0;
+      for (let i = 0; i < thLen; i++) {
+        const w = fastRand() * 2 - 1;
+        lp1 += (w - lp1) * 0.045;
+        lp2 += (lp1 - lp2) * 0.055;
+        const swell = 0.82 + 0.18 * Math.sin((i / thLen) * Math.PI * 2);
+        d[i] = clampArc(lp2 * 4.4 * swell, -0.95, 0.95);
+      }
+    }
+
+    // 4. nWaveSparkBuf (0.32s): multi-restrike physical N-waves + damped grit tail
+    const spLen = Math.floor(0.32 * sr);
+    arcNWaveBuf = ac.createBuffer(2, spLen, sr);
+    const strikes = [0, 0.011, 0.026, 0.048, 0.078];
+    const amps = [1.0, 0.72, 0.54, 0.36, 0.22];
+    for (let ch = 0; ch < 2; ch++) {
+      const d = arcNWaveBuf.getChannelData(ch);
+      const shift = ch === 0 ? 0 : 0.00045;
+      let gritLp = 0;
+      for (let s = 0; s < strikes.length; s++) {
+        const t0 = strikes[s] + shift;
+        const dur = 0.0014 + s * 0.0002;
+        const amp = amps[s];
+        const startIdx = Math.floor(t0 * sr);
+        const nLen = Math.floor(dur * sr);
+        for (let k = 0; k < nLen && startIdx + k < spLen; k++) {
+          const u = k / nLen;
+          const nShape = u < 0.15
+            ? (u / 0.15)
+            : (u < 0.85 ? (1 - 2 * ((u - 0.15) / 0.7)) : (-1 + (u - 0.85) / 0.15));
+          d[startIdx + k] += nShape * 0.58 * amp;
+        }
+      }
+      for (let i = 0; i < spLen; i++) {
+        const t = i / sr;
+        const grit = (fastRand() * 2 - 1) * Math.exp(-t / 0.048) * 0.42;
+        gritLp += (grit - gritLp) * 0.38;
+        d[i] = clampArc((d[i] + gritLp) * Math.min(1, t / 0.00025), -0.95, 0.95);
+      }
+    }
+
+    // 5. denseBuf (0.65s): S1 Velvet Zap dense micro-grain ozone ("fzzt" matching AB-2 silk)
+    const denseLen = Math.floor(0.65 * sr);
+    arcDenseBuf = ac.createBuffer(2, denseLen, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = arcDenseBuf.getChannelData(ch);
+      let hp = 0, prevX = 0, lp = 0;
+      for (let i = 0; i < denseLen; i++) {
+        const g = (fastRand() + fastRand() + fastRand() - 1.5) / 1.5;
+        const gr = fastRand() < 0.02 ? g * 1.1 : g * 0.16;
+        hp = 0.9 * (hp + gr - prevX);
+        prevX = gr;
+        lp += (hp - lp) * 0.42;
+        d[i] = clampArc(lp * 1.2, -0.95, 0.95);
+      }
+    }
+  }
+
+  function scheduleArcIdleClose() {
+    if (arcIdleTimer) clearTimeout(arcIdleTimer);
+    arcIdleTimer = setTimeout(() => {
+      arcIdleTimer = 0;
+      if (!arcHoldSession && arcCtx) destroyArcAudio();
+    }, 30000);
+  }
+
+  function ensureArcAudio(st) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!arcCtx || arcCtx.state === 'closed') {
+      arcCtx = new AC();
+      const ir = buildArcStudioIR(arcCtx);
+      const limCurve = buildArcLimiterCurve(1.4);
+
+      arcDryBus = arcCtx.createGain();
+      arcDryBus.gain.value = 0.90;
+
+      arcWetSend = arcCtx.createGain();
+      arcWetSend.gain.value = 0.18;
+
+      arcConvolver = arcCtx.createConvolver();
+      arcConvolver.buffer = ir;
+
+      arcMixSum = arcCtx.createGain();
+      arcMixSum.gain.value = 1.0;
+
+      arcMudCut = arcCtx.createBiquadFilter();
+      arcMudCut.type = 'highpass';
+      arcMudCut.frequency.value = 42;
+      arcMudCut.Q.value = 0.7;
+
+      arcWarmCeil = arcCtx.createBiquadFilter();
+      arcWarmCeil.type = 'lowpass';
+      arcWarmCeil.frequency.value = 5200;
+      arcWarmCeil.Q.value = 0.65;
+
+      arcLimiter = arcCtx.createWaveShaper();
+      arcLimiter.curve = limCurve;
+      arcLimiter.oversample = '2x';
+
+      arcMasterGain = arcCtx.createGain();
+      arcMasterGain.gain.value = calcArcMasterGain(st);
+
+      arcDryBus.connect(arcMixSum);
+      arcWetSend.connect(arcConvolver);
+      arcConvolver.connect(arcMixSum);
+      arcMixSum.connect(arcMudCut);
+      arcMudCut.connect(arcWarmCeil);
+      arcWarmCeil.connect(arcLimiter);
+      arcLimiter.connect(arcMasterGain);
+      arcMasterGain.connect(arcCtx.destination);
+
+      // Dedicated presence bus for Core Ignition V4 snaps & bloom (6.4 kHz ceiling, 1.65x presence)
+      arcIgDry = arcCtx.createGain();
+      arcIgDry.gain.value = 0.92;
+
+      arcIgWet = arcCtx.createGain();
+      arcIgWet.gain.value = 0.20;
+
+      arcIgMix = arcCtx.createGain();
+      arcIgMix.gain.value = 1.0;
+
+      arcIgMud = arcCtx.createBiquadFilter();
+      arcIgMud.type = 'highpass';
+      arcIgMud.frequency.value = 42;
+      arcIgMud.Q.value = 0.7;
+
+      arcIgCeil = arcCtx.createBiquadFilter();
+      arcIgCeil.type = 'lowpass';
+      arcIgCeil.frequency.value = 6400;
+      arcIgCeil.Q.value = 0.65;
+
+      arcIgLim = arcCtx.createWaveShaper();
+      arcIgLim.curve = limCurve;
+      arcIgLim.oversample = '2x';
+
+      arcIgGain = arcCtx.createGain();
+      arcIgGain.gain.value = calcArcIgniteGain(st);
+
+      arcIgDry.connect(arcIgMix);
+      arcIgWet.connect(arcConvolver);
+      arcIgMix.connect(arcIgMud);
+      arcIgMud.connect(arcIgCeil);
+      arcIgCeil.connect(arcIgLim);
+      arcIgLim.connect(arcIgGain);
+      arcIgGain.connect(arcCtx.destination);
+
+      buildArcBuffers(arcCtx);
+    } else {
+      if (arcMasterGain) arcMasterGain.gain.setTargetAtTime(calcArcMasterGain(st), arcCtx.currentTime, 0.02);
+      if (arcIgGain) arcIgGain.gain.setTargetAtTime(calcArcIgniteGain(st), arcCtx.currentTime, 0.02);
+    }
+    scheduleArcIdleClose();
+    return arcCtx;
+  }
+
+  function makeArcPanDest(pan, wetAmt, igniteBus) {
+    const clampedPan = clampArc(pan || 0, -0.65, 0.65);
+    const wetRatio = clampArc((wetAmt === undefined ? 0.65 : wetAmt) / 0.65, 0, 1.5);
+    const panNode = typeof arcCtx.createStereoPanner === 'function'
+      ? arcCtx.createStereoPanner()
+      : arcCtx.createGain();
+    if (panNode.pan) panNode.pan.value = clampedPan;
+    else panNode.gain.value = 1;
+    const wetTap = arcCtx.createGain();
+    wetTap.gain.value = wetRatio;
+    const dryDest = igniteBus && arcIgDry ? arcIgDry : arcDryBus;
+    const wetDest = igniteBus && arcIgWet ? arcIgWet : arcWetSend;
+    panNode.connect(dryDest);
+    panNode.connect(wetTap);
+    wetTap.connect(wetDest);
+    return { inNode: panNode, wetTap };
+  }
+
+  function playArcBuf(buf, opts) {
+    if (!arcCtx || !buf || arcCtx.state !== 'running') return;
+    const delay = opts.delay || 0;
+    const t = arcCtx.currentTime + delay;
+    const dur = opts.dur || 0.25;
+    const atk = Math.max(0.002, opts.atk || 0.008);
+    const peak = opts.gain || 0.2;
+
+    const src = arcCtx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = jitterArc(opts.rate || 1.0, opts.rateJit || 0.05);
+
+    const filt = arcCtx.createBiquadFilter();
+    filt.type = opts.filterType || 'lowpass';
+    filt.frequency.setValueAtTime(jitterArc(opts.freqStart || 2200, 0.07), t);
+    if (opts.freqEnd && opts.freqEnd !== opts.freqStart) {
+      filt.frequency.exponentialRampToValueAtTime(Math.max(40, opts.freqEnd), t + dur);
+    }
+    filt.Q.value = opts.q || 0.75;
+
+    const env = arcCtx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + atk);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    const dest = makeArcPanDest(opts.pan || 0, opts.wet !== undefined ? opts.wet : 0.65, Boolean(opts.igniteBus));
+    src.connect(filt);
+    filt.connect(env);
+    env.connect(dest.inNode);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        filt.disconnect();
+        env.disconnect();
+        dest.inNode.disconnect();
+        dest.wetTap.disconnect();
+      } catch (e) {}
+    };
+
+    const maxOff = Math.max(0, buf.duration - Math.min(dur, buf.duration * 0.7));
+    const offset = opts.randomOffset ? Math.random() * maxOff : (opts.offset || 0);
+    src.start(t, offset);
+    src.stop(t + dur + 0.03);
+  }
+
+  function fireAb2Kind(kind, panVal) {
+    if (!arcCtx || arcCtx.state !== 'running') return;
+    const pan = clampArc(panVal !== undefined ? panVal : (Math.random() * 0.7 - 0.35), -0.65, 0.65);
+    if (kind === 'short') {
+      playArcBuf(arcSilkBuf, {
+        dur: 0.13, atk: 0.008, gain: 0.20,
+        filterType: 'bandpass', freqStart: 1450, freqEnd: 980, q: 1.05,
+        rate: 0.96, rateJit: 0.07, pan, randomOffset: true, wet: 0.4
+      });
+      playArcBuf(arcAirBuf, {
+        dur: 0.15, atk: 0.01, gain: 0.13,
+        filterType: 'lowpass', freqStart: 780, freqEnd: 460, q: 0.7,
+        rate: 1.0, rateJit: 0.05, pan: pan * 0.6, randomOffset: true, wet: 0.45
+      });
+    } else if (kind === 'med') {
+      playArcBuf(arcSilkBuf, {
+        dur: 0.26, atk: 0.014, gain: 0.23,
+        filterType: 'bandpass', freqStart: 1620, freqEnd: 940, q: 0.95,
+        rate: 0.95, rateJit: 0.05, pan, randomOffset: true, wet: 0.6
+      });
+      playArcBuf(arcAirBuf, {
+        dur: 0.30, atk: 0.018, gain: 0.18,
+        filterType: 'lowpass', freqStart: 860, freqEnd: 340, q: 0.75,
+        rate: 0.95, rateJit: 0.04, pan: -pan * 0.4, randomOffset: true, wet: 0.65
+      });
+      playArcBuf(arcThunderBuf, {
+        dur: 0.36, atk: 0.03, gain: 0.06,
+        filterType: 'lowpass', freqStart: 130, freqEnd: 80, q: 0.7,
+        rate: 0.95, pan: 0, randomOffset: true, wet: 0.45
+      });
+    } else if (kind === 'surge') {
+      playArcBuf(arcSilkBuf, {
+        dur: 0.56, atk: 0.018, gain: 0.30,
+        filterType: 'bandpass', freqStart: 1850, freqEnd: 880, q: 0.9,
+        rate: 0.94, rateJit: 0.04, pan: pan * 0.5, randomOffset: true, wet: 0.85
+      });
+      playArcBuf(arcNWaveBuf, {
+        dur: 0.22, atk: 0.004, gain: 0.22,
+        filterType: 'lowpass', freqStart: 2400, freqEnd: 1050, q: 0.7,
+        rate: 0.96, rateJit: 0.05, pan: pan * 0.6, wet: 0.7
+      });
+      playArcBuf(arcThunderBuf, {
+        delay: 0.035, dur: 1.08, atk: 0.065, gain: 0.28,
+        filterType: 'lowpass', freqStart: 185, freqEnd: 85, q: 0.7,
+        rate: 0.90, rateJit: 0.03, pan: 0, randomOffset: true, wet: 0.8
+      });
+    } else {
+      const playIgniteVelvetZap = (p, strength, delay = 0) => {
+        playArcBuf(arcDenseBuf, {
+          delay, dur: 0.22 * (strength > 1 ? 1.35 : 1), atk: 0.004, gain: 0.62 * strength,
+          filterType: 'bandpass', freqStart: 2600, freqEnd: 1100, q: 1.1,
+          rate: 1.0, rateJit: 0.08, pan: p, randomOffset: true, wet: 0.6, igniteBus: true
+        });
+        playArcBuf(arcAirBuf, {
+          delay: delay + 0.01, dur: 0.26 * (strength > 1 ? 1.3 : 1), atk: 0.012, gain: 0.18 * strength,
+          filterType: 'lowpass', freqStart: 1400, freqEnd: 500, q: 0.7,
+          rate: 1.0, rateJit: 0.05, pan: p * 0.6, randomOffset: true, wet: 0.65, igniteBus: true
+        });
+      };
+      if (kind === 'ig_snap') {
+        playIgniteVelvetZap(pan, 1.1, 0);
+        playArcBuf(arcSilkBuf, {
+          dur: 0.28, atk: 0.010, gain: 0.52,
+          filterType: 'bandpass', freqStart: 1850, freqEnd: 1050, q: 0.9,
+          rate: 0.96, rateJit: 0.05, pan: -pan * 0.35, randomOffset: true, wet: 0.65, igniteBus: true
+        });
+        playArcBuf(arcThunderBuf, {
+          dur: 0.42, atk: 0.022, gain: 0.24,
+          filterType: 'lowpass', freqStart: 175, freqEnd: 85, q: 0.7,
+          rate: 0.94, pan: 0, randomOffset: true, wet: 0.5, igniteBus: true
+        });
+      } else if (kind === 'v4') {
+        playIgniteVelvetZap(-0.42, 1.4, 0);
+        playIgniteVelvetZap(0.38, 1.2, 0.045);
+        playArcBuf(arcSilkBuf, {
+          dur: 0.82, atk: 0.03, gain: 0.68,
+          filterType: 'bandpass', freqStart: 1250, freqEnd: 2300, q: 0.95,
+          rate: 1.0, pan: 0, randomOffset: true, wet: 0.9, igniteBus: true
+        });
+        playArcBuf(arcAirBuf, {
+          dur: 0.85, atk: 0.035, gain: 0.42,
+          filterType: 'lowpass', freqStart: 1150, freqEnd: 420, q: 0.7,
+          rate: 0.96, pan: -0.2, randomOffset: true, wet: 0.8, igniteBus: true
+        });
+        playArcBuf(arcThunderBuf, {
+          delay: 0.04, dur: 1.48, atk: 0.06, gain: 0.82,
+          filterType: 'lowpass', freqStart: 210, freqEnd: 80, q: 0.75,
+          rate: 0.89, pan: 0, randomOffset: true, wet: 0.88, igniteBus: true
+        });
+      }
+    }
+    scheduleArcIdleClose();
+  }
+
+  function triggerArcSfx(kind, pan, source) {
+    const k = (kind === 'short' || kind === 'med' || kind === 'surge' || kind === 'v4' || kind === 'ig_snap') ? kind : 'med';
+    const st = getState();
+    if (!canPlayArcSfx(st, source || 'ambient', k)) return false;
+
+    const nowMs = performance.now();
+    const cooldown = ARC_COOLDOWNS[k] || 300;
+    if (source !== 'manual' && (nowMs - (arcLastPlayTs[k] || 0)) < cooldown) return false;
+
+    const ac = ensureArcAudio(st);
+    if (!ac) return false;
+
+    const isPassive = source === 'ambient' || source === 'key';
+    if (ac.state !== 'running') {
+      ac.resume().then(() => {
+        if (!isPassive && arcCtx === ac && ac.state === 'running' && canPlayArcSfx(getState(), source || 'manual', k)) {
+          arcLastPlayTs[k] = performance.now();
+          fireAb2Kind(k, pan);
+        }
+      }).catch(() => {});
+      return false;
+    }
+
+    arcLastPlayTs[k] = nowMs;
+    fireAb2Kind(k, pan);
+    return true;
+  }
+
+  function startArcHold(initU, getPtrU) {
+    stopArcHold();
+    const st = getState();
+    if (!canPlayArcSfx(st, 'hold', 'hold')) return false;
+    const ac = ensureArcAudio(st);
+    if (!ac) return false;
+
+    const token = {
+      cancelled: false,
+      startMs: performance.now(),
+      silkSrc: null,
+      subSrc: null,
+      silkGain: null,
+      subGain: null,
+      silkFilt: null,
+      subFilt: null,
+      dest: null
+    };
+    arcHoldSession = token;
+
+    const startNodes = () => {
+      if (token.cancelled || arcHoldSession !== token || !arcCtx || arcCtx.state !== 'running') return;
+      const t = arcCtx.currentTime;
+      const pan0 = clampArc(((typeof getPtrU === 'function' ? getPtrU() : initU) - 0.5) * 1.1, -0.65, 0.65);
+
+      const silkSrc = arcCtx.createBufferSource();
+      silkSrc.buffer = arcSilkBuf;
+      silkSrc.loop = true;
+      const silkFilt = arcCtx.createBiquadFilter();
+      silkFilt.type = 'bandpass';
+      silkFilt.frequency.setValueAtTime(1400, t);
+      silkFilt.Q.value = 1.1;
+      const silkGain = arcCtx.createGain();
+      silkGain.gain.setValueAtTime(0.0001, t);
+      silkGain.gain.linearRampToValueAtTime(0.18, t + 0.08);
+
+      const subSrc = arcCtx.createBufferSource();
+      subSrc.buffer = arcThunderBuf;
+      subSrc.loop = true;
+      const subFilt = arcCtx.createBiquadFilter();
+      subFilt.type = 'lowpass';
+      subFilt.frequency.setValueAtTime(135, t);
+      subFilt.Q.value = 0.8;
+      const subGain = arcCtx.createGain();
+      subGain.gain.setValueAtTime(0.0001, t);
+      subGain.gain.linearRampToValueAtTime(0.015, t + 0.12);
+
+      const dest = makeArcPanDest(pan0, 0.72);
+      silkSrc.connect(silkFilt);
+      silkFilt.connect(silkGain);
+      silkGain.connect(dest.inNode);
+      subSrc.connect(subFilt);
+      subFilt.connect(subGain);
+      subGain.connect(dest.inNode);
+
+      silkSrc.start(t, Math.random() * 0.8);
+      subSrc.start(t, Math.random() * 0.8);
+
+      token.silkSrc = silkSrc;
+      token.subSrc = subSrc;
+      token.silkGain = silkGain;
+      token.subGain = subGain;
+      token.silkFilt = silkFilt;
+      token.subFilt = subFilt;
+      token.dest = dest;
+
+      arcHoldTimer = setInterval(() => {
+        if (token.cancelled || arcHoldSession !== token || !arcCtx || arcCtx.state !== 'running') return;
+        const c = clampArc((performance.now() - token.startMs) / 680, 0, 1);
+        const nt = arcCtx.currentTime;
+        silkFilt.frequency.setTargetAtTime(1400 + c * 1000, nt, 0.05);
+        silkGain.gain.setTargetAtTime(0.18 + c * 0.15, nt, 0.05);
+        const deepSub = c > 0.45 ? ((c - 0.45) / 0.55) * 0.14 : 0.01;
+        subGain.gain.setTargetAtTime(deepSub, nt, 0.08);
+        subFilt.frequency.setTargetAtTime(125 + c * 45, nt, 0.08);
+        if (dest.inNode.pan && typeof getPtrU === 'function') {
+          dest.inNode.pan.setTargetAtTime(clampArc((getPtrU() - 0.5) * 1.1, -0.65, 0.65), nt, 0.06);
+        }
+        scheduleArcIdleClose();
+      }, 50);
+    };
+
+    if (ac.state === 'running') {
+      startNodes();
+    } else {
+      ac.resume().then(startNodes).catch(() => {});
+    }
+    return true;
+  }
+
+  function stopArcHold() {
+    if (arcHoldTimer) {
+      clearInterval(arcHoldTimer);
+      arcHoldTimer = 0;
+    }
+    const h = arcHoldSession;
+    arcHoldSession = null;
+    if (!h) return;
+    h.cancelled = true;
+    if (arcCtx && h.silkSrc) {
+      const t = arcCtx.currentTime;
+      try {
+        h.silkGain.gain.setTargetAtTime(0.0001, t, 0.04);
+        h.subGain.gain.setTargetAtTime(0.0001, t, 0.05);
+        h.silkSrc.stop(t + 0.18);
+        h.subSrc.stop(t + 0.22);
+      } catch (e) {}
+    }
+    scheduleArcIdleClose();
+  }
+
+  function suspendArcAudio() {
+    stopArcHold();
+    if (arcCtx && arcCtx.state === 'running') {
+      try { arcCtx.suspend().catch(() => {}); } catch (e) {}
+    }
+  }
+
+  function syncArcAudioState(stOverride) {
+    const st = stOverride || getState();
+    const playable = canPlayArcSfx(st, 'hold', 'surge');
+    if (!playable) {
+      stopArcHold();
+      if (arcCtx) {
+        if (arcMasterGain) {
+          try { arcMasterGain.gain.setTargetAtTime(0.0001, arcCtx.currentTime, 0.015); } catch (e) {}
+        }
+        if (arcIgGain) {
+          try { arcIgGain.gain.setTargetAtTime(0.0001, arcCtx.currentTime, 0.015); } catch (e) {}
+        }
+        setTimeout(() => {
+          if (arcCtx && arcCtx.state === 'running' && !canPlayArcSfx(getState(), 'hold', 'surge')) {
+            try { arcCtx.suspend().catch(() => {}); } catch (e) {}
+          }
+        }, 65);
+      }
+      return;
+    }
+    if (arcCtx) {
+      try {
+        if (arcMasterGain) arcMasterGain.gain.setTargetAtTime(calcArcMasterGain(st), arcCtx.currentTime, 0.02);
+        if (arcIgGain) arcIgGain.gain.setTargetAtTime(calcArcIgniteGain(st), arcCtx.currentTime, 0.02);
+      } catch (e) {}
+    }
+  }
+
+  function destroyArcAudio() {
+    stopArcHold();
+    if (arcIdleTimer) {
+      clearTimeout(arcIdleTimer);
+      arcIdleTimer = 0;
+    }
+    if (arcCtx) {
+      try { arcCtx.close().catch(() => {}); } catch (e) {}
+      arcCtx = null;
+    }
+    arcDryBus = arcWetSend = arcMixSum = arcConvolver = arcMudCut = arcWarmCeil = arcLimiter = arcMasterGain = null;
+    arcIgDry = arcIgWet = arcIgMix = arcIgMud = arcIgCeil = arcIgLim = arcIgGain = null;
+    arcSilkBuf = arcAirBuf = arcThunderBuf = arcNWaveBuf = arcDenseBuf = null;
+  }
+
+  function handleWorkerMessage(ev) {
+    const d = ev && ev.data;
+    if (!d) return;
+    if (d.type === 'ready') {
+      window.__AGY_JARVIS_WEBGL2__ = Boolean(d.webgl2);
+      window.__AGY_JARVIS_VAO__ = Boolean(d.vao);
+      window.__AGY_JARVIS_RENDERER__ = d.renderer || '';
+      window.__AGY_JARVIS_GL_ERR__ = d.err || '';
+    } else if (d.type === 'arcSfx') {
+      triggerArcSfx(d.kind, d.pan, d.source);
+    }
   }
 
   function ensureJarvisCss() {
@@ -1056,6 +2321,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function parkWorkerCanvas() {
+    stopArcHold();
+    suspendArcAudio();
     if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
     if (audioTimer) { clearInterval(audioTimer); audioTimer = 0; }
     if (!worker || !activeCanvas) {
@@ -1065,7 +2332,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     reapParkedWorker();
     const parkedWorker = worker;
     const parkedCanvas = activeCanvas;
+    try { parkedWorker.onmessage = null; } catch (e) {}
     parkedCanvas.classList.remove('agy-j-bg-on');
+    try { parkedWorker.postMessage({ type: 'hibernate', on: true }); } catch (e) {}
+    parkedCanvas.style.display = 'none';
     if (document.documentElement) delete document.documentElement.dataset.agyJarvisBg;
     window.__AGY_JARVIS_PARKED__ = {
       worker: parkedWorker,
@@ -1081,17 +2351,11 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     activeCanvas = null;
     window.__AGY_JARVIS_WORKER_ACTIVE__ = false;
     window.__AGY_JARVIS_HIBERNATED__ = true;
-    window.__AGY_JARVIS_PARK_HIDE_T__ = setTimeout(() => {
-      window.__AGY_JARVIS_PARK_HIDE_T__ = 0;
-      const pk = window.__AGY_JARVIS_PARKED__;
-      if (!pk || pk.canvas !== parkedCanvas) return;
-      try { parkedWorker.postMessage({ type: 'hibernate', on: true }); } catch (e) {}
-      parkedCanvas.style.display = 'none';
-    }, 170);
-    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 45000);
+    window.__AGY_JARVIS_REAP_T__ = setTimeout(() => reapParkedWorker(), 20000);
   }
 
   function destroyWorkerCanvas() {
+    destroyArcAudio();
     reapParkedWorker();
     if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
     if (audioTimer) { clearInterval(audioTimer); audioTimer = 0; }
@@ -1131,6 +2395,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
       energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
       chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
+      arcsEnabled: st.jarvisArcs !== false,
+      eyeCareAmber: Boolean(st.eyeCareAmber),
       thinking: Boolean(shell && shell.dataset.agyThinking === '1'),
       hasMsgs,
       cxFrac,
@@ -1219,6 +2485,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       window.__AGY_JARVIS_PARKED__ = null;
       worker = pk.worker;
       workerUrl = pk.workerUrl;
+      worker.onmessage = handleWorkerMessage;
       activeCanvas = pk.canvas;
       if (activeCanvas.parentElement !== layer) layer.insertBefore(activeCanvas, layer.firstChild);
       activeCanvas.style.display = '';
@@ -1231,10 +2498,14 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       window.__AGY_JARVIS_WARM_WAKE_CNT__ = (window.__AGY_JARVIS_WARM_WAKE_CNT__ || 0) + 1;
       const mainBody = shell.querySelector('[data-main-content-body="true"]');
       if (mainBody && typeof ResizeObserver === 'function') {
+        if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
         layoutRo = new ResizeObserver(() => syncWorkerResize());
         layoutRo.observe(mainBody);
       }
       worker.postMessage({ type: 'hibernate', on: false, animate: isCanvasAllowed(st) });
+      if (window.__AGY_BOOT_ACTIVE__ && st.jarvisIgnition !== 'off') {
+        worker.postMessage({ type: 'armIgnite', mode: st.jarvisIgnition === 'v1' ? 'v1' : 'v4' });
+      }
       syncWorkerResize();
       postWorkerState();
       requestAnimationFrame(() => { if (activeCanvas && activeCanvas.isConnected) activeCanvas.classList.add('agy-j-bg-on'); });
@@ -1259,14 +2530,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         const blob = new Blob([`(${jarvisWorkerMain.toString()})()`], { type: 'application/javascript' });
         workerUrl = URL.createObjectURL(blob);
         worker = new Worker(workerUrl);
-        worker.onmessage = (ev) => {
-          if (ev.data && ev.data.type === 'ready') {
-            window.__AGY_JARVIS_WEBGL2__ = Boolean(ev.data.webgl2);
-            window.__AGY_JARVIS_VAO__ = Boolean(ev.data.vao);
-            window.__AGY_JARVIS_RENDERER__ = ev.data.renderer || '';
-            window.__AGY_JARVIS_GL_ERR__ = ev.data.err || '';
-          }
-        };
+        worker.onmessage = handleWorkerMessage;
         const hasMsgs = Boolean(shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]'));
         const [cxFrac, cyFrac, clockRad] = computeCenterFrac(shell, layer);
         worker.postMessage({
@@ -1282,14 +2546,19 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           coreMode: st.jarvisCore === 'reactor' ? 'reactor' : 'sphere',
           energyMode: (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal',
           chroma: Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100)),
+          arcsEnabled: st.jarvisArcs !== false,
+          eyeCareAmber: Boolean(st.eyeCareAmber),
           thinking: shell.dataset.agyThinking === '1',
           hasMsgs,
           dimming: Number.isFinite(Number(st.dimming)) ? Number(st.dimming) : 28,
           animate: isCanvasAllowed(st),
+          armed: Boolean(window.__AGY_BOOT_ACTIVE__ && st.jarvisIgnition !== 'off'),
+          igMode: st.jarvisIgnition === 'v1' ? 'v1' : 'v4',
           blurred: Boolean(window.__AGY_WIN_BLURRED__ || (typeof document.hasFocus === 'function' && !document.hasFocus())),
         }, [off]);
         const mainBody = shell.querySelector('[data-main-content-body="true"]');
         if (mainBody && typeof ResizeObserver === 'function') {
+          if (layoutRo) { try { layoutRo.disconnect(); } catch (e) {} layoutRo = null; }
           layoutRo = new ResizeObserver(() => syncWorkerResize());
           layoutRo.observe(mainBody);
         }
@@ -1309,7 +2578,10 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   function mountHudFrame(shell, st) {
     const mainBody = shell.querySelector('[data-main-content-body="true"]');
     if (!mainBody) return;
-    if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
+    if (mainBody.dataset.agyRelPos !== '1') {
+      if (getComputedStyle(mainBody).position === 'static') mainBody.style.position = 'relative';
+      mainBody.dataset.agyRelPos = '1';
+    }
     let frame = document.getElementById(FRAME_ID);
     let newlyMounted = false;
     if (!frame || frame.parentElement !== mainBody) {
@@ -1456,10 +2728,15 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function mountComposerCore(shell, st) {
-    const comp = shell.querySelector('.surface-composer');
+    const allComps = shell ? shell.querySelectorAll('.surface-composer') : [];
+    let comp = null;
+    for (let i = allComps.length - 1; i >= 0; i--) {
+      if (allComps[i].isConnected && allComps[i].getClientRects().length > 0) { comp = allComps[i]; break; }
+    }
+    if (!comp) comp = allComps[0] || null;
     if (!comp) return;
     let core = document.getElementById(CORE_ID);
-    if (!core || core.parentElement !== comp) {
+    if (!core || !core.isConnected || core.parentElement !== comp) {
       if (core) core.remove();
       core = document.createElement('button');
       core.type = 'button';
@@ -1535,17 +2812,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     const ramPct = Math.max(0.08, Math.min(1, totGb > 0 ? usedGb / totGb : 0.35));
 
     // Push real Diegetic Telemetry to WebGL2 orbital rings!
-    let pomoPct = 0;
-    if (typeof window.__AGY_POMO_STATUS__ === 'function') {
-      try {
-        const ps = window.__AGY_POMO_STATUS__();
-        if (ps && ps.active && ps.totalSec > 0) {
-          pomoPct = Math.max(0.04, Math.min(1, 1 - (ps.remSec / ps.totalSec)));
-        }
-      } catch (e) {}
-    }
     if (worker && d) {
-      worker.postMessage({ type: 'telem', ramPct, cpuPct: cpuNum / 100, pomoPct });
+      worker.postMessage({ type: 'telem', ramPct, cpuPct: cpuNum / 100 });
     }
 
     const sbEl = document.getElementById(TELEM_ID);
@@ -1576,15 +2844,20 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       if (modeEl) modeEl.textContent = stNow.jarvisBackdrop ? 'WEBGL2' : '4K VID';
     }
 
-    // V20: Header Telemetry Micro-Ticker (zero-overlap spacing via jarvis.css)
+    // V20 + U9 + G5: Header Telemetry Micro-Ticker
     const htEl = document.getElementById(HDR_TICKER_ID);
     if (htEl) {
+      const sh = findActiveShell();
+      const isThinking = Boolean(sh && sh.dataset.agyThinking === '1');
+      if (isThinking) htEl.dataset.jhtLive = '1';
+      else delete htEl.dataset.jhtLive;
+      if (htEl.dataset.jhtPomo) delete htEl.dataset.jhtPomo;
       const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const clkStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const clkEl = htEl.querySelector('[data-jht="clk"]');
       const cpuEl = htEl.querySelector('[data-jht="cpu"]');
       const ramEl = htEl.querySelector('[data-jht="ram"]');
-      if (clkEl && clkEl.textContent !== hhmm) clkEl.textContent = hhmm;
+      if (clkEl && clkEl.textContent !== clkStr) clkEl.textContent = clkStr;
       if (d) {
         const cpuStr = `CPU ${Math.round(cpuNum)}%`;
         const ramStr = `RAM ${Math.round(ramPct * 100)}%`;
@@ -1775,7 +3048,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
       el = document.createElement('button');
       el.id = HDR_TICKER_ID;
       el.type = 'button';
-      el.title = 'J.A.R.V.I.S. Telemetry · Click: Quick Palette (⌃⌥K) · Chuột phải: Đổi màu';
+      el.title = 'J.A.R.V.I.S. Telemetry · Bấm: Quick Palette (⌃⌥K) · Chuột phải: Đổi màu HUD';
       el.innerHTML = '<i class="agy-jht-dot" aria-hidden="true"></i><span data-jht="clk">--:--</span><span class="agy-jht-sep">·</span><span data-jht="cpu">CPU --%</span><span class="agy-jht-sep">·</span><span data-jht="ram">RAM --%</span>';
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -1834,11 +3107,13 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (engageTimer) { clearTimeout(engageTimer); engageTimer = 0; }
     try { ac.abort(); } catch (e) {}
     if (hard) {
+      window.__AGY_JARVIS_REAP_PARKED__ = null;
       destroyWorkerCanvas();
       const cssEl = document.getElementById(STYLE_ID);
       if (cssEl) cssEl.remove();
     } else {
       parkWorkerCanvas();
+      destroyArcAudio();
     }
     [FRAME_ID, CORE_ID, TELEM_ID, HDR_TICKER_ID, 'agy-jarvis-home-strip', 'agy-jarvis-center-logo', 'agy-jarvis-home-deck'].forEach((id) => {
       const n = document.getElementById(id);
@@ -1854,61 +3129,147 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     window.__AGY_JARVIS_FAST_UPDATE__ = null;
     window.__AGY_JARVIS_CYCLE_SKIN__ = null;
     window.__AGY_JARVIS_TOGGLE_CORE__ = null;
+    window.__AGY_JARVIS_ARM_IGNITE__ = null;
+    window.__AGY_JARVIS_DISARM__ = null;
+    window.__AGY_JARVIS_IGNITE__ = null;
+    window.__AGY_JARVIS_KEY_SPARK__ = null;
+    window.__AGY_JARVIS_TRIGGER_ARC__ = null;
+    window.__AGY_JARVIS_PET_ZAP__ = null;
+    window.__AGY_JARVIS_ARC_SFX__ = null;
+    window.__AGY_JARVIS_SYNC_ARC_AUDIO__ = null;
+    window.__AGY_JARVIS_ARC_AUDIO_STOP__ = null;
   }
+
+  let holdDown = false;
+  let holdOnHome = false;
+  let plasmaHoldActive = false;
+  let plasmaHoldTimer = 0;
+  let holdDownX = 0;
+  let holdDownY = 0;
+  let lastPtrU = 0.5;
+  let lastPtrV = 0.5;
+  const stopPlasmaHold = (emitTap) => {
+    stopArcHold();
+    if (!holdDown && !plasmaHoldActive && !plasmaHoldTimer) return;
+    if (plasmaHoldTimer) {
+      clearTimeout(plasmaHoldTimer);
+      plasmaHoldTimer = 0;
+    }
+    const wasActive = plasmaHoldActive;
+    const wasDown = holdDown;
+    const wasHome = holdOnHome;
+    holdDown = false;
+    plasmaHoldActive = false;
+    if (wasActive) {
+      if (worker) worker.postMessage({ type: 'plasmaHold', active: false });
+    } else if (emitTap && wasDown && worker && !document.hidden) {
+      worker.postMessage({ type: 'pulse', emerald: false });
+      if (wasHome) playFuiSfx('skin');
+    }
+  };
+  ac.signal.addEventListener('abort', () => stopPlasmaHold(false), { once: true });
 
   const jPtrBus = ctx.ptrBus || window.__AGY_PTR_BUS__;
   if (jPtrBus && typeof jPtrBus.subscribe === 'function') {
     jPtrBus.subscribe((pt) => {
+      lastPtrU = pt.u;
+      lastPtrV = pt.v;
       if (!worker || document.hidden) return;
       const now = pt.ts || performance.now();
-      if (now - lastPtrTs < 24) return;
+      if (now - lastPtrTs < (plasmaHoldActive ? 12 : 24)) return;
       lastPtrTs = now;
       worker.postMessage({ type: 'ptr', mx: pt.nx, my: pt.ny, u: pt.u, v: pt.v, active: true });
     }, {
       signal: ac.signal,
       onLeave: () => {
+        stopPlasmaHold(false);
         if (worker) worker.postMessage({ type: 'ptr', mx: 0, my: 0, u: 0.5, v: 0.5, active: false });
       }
     });
   } else {
     window.addEventListener('pointermove', (e) => {
-      if (!worker || document.hidden) return;
-      const now = performance.now();
-      if (now - lastPtrTs < 24) return;
-      lastPtrTs = now;
       const u = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
       const v = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
+      lastPtrU = u;
+      lastPtrV = v;
+      if (!worker || document.hidden) return;
+      const now = performance.now();
+      if (now - lastPtrTs < (plasmaHoldActive ? 12 : 24)) return;
+      lastPtrTs = now;
       worker.postMessage({ type: 'ptr', mx: (u - 0.5) * 2, my: (v - 0.5) * 2, u, v, active: true });
     }, { passive: true, signal: ac.signal });
   }
-  // J14 + Q3: Interactive 3D Core & Backdrop Margin Tap Ripple (0 DOM, 0 extra RAM)
+  // J14 + Q3 + V-ARC Hold: Interactive 3D Core Tap Ripple & 160ms Empty-Backdrop Live Plasma Tether
   window.addEventListener('pointerdown', (e) => {
     if (!worker || document.hidden || e.button !== 0) return;
     const st = getState();
     if (!st.jarvisMode || !st.jarvisBackdrop) return;
     const tgt = e.target;
     if (!tgt || !tgt.closest) return;
-    if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], [data-side-panel-body="true"], #agy-j-hud-frame, #agy-micro-hud, #agy-j-arc-ring, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop')) return;
+    if (tgt.closest('button, a, input, textarea, select, [contenteditable], .surface-composer, .bg-sidebar, [data-testid="agent-response"], [data-testid="user-message"], [data-side-panel-body="true"], #agy-j-hud-frame, #agy-micro-hud, #agy-j-arc-ring, #agy-prompt-menu, #agy-custom-theme-modal-backdrop, #agy-quick-palette-backdrop, #agy-cyber-peek-pop')) return;
     const shell = findActiveShell();
     if (!shell || !tgt.closest('[data-main-content-body="true"]')) return;
-    const onHome = !shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]');
-    worker.postMessage({ type: 'pulse', emerald: false });
-    if (onHome) playFuiSfx('skin');
+    lastPtrU = Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth)));
+    lastPtrV = Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)));
+    holdDown = true;
+    holdDownX = e.clientX;
+    holdDownY = e.clientY;
+    plasmaHoldActive = false;
+    holdOnHome = !shell.querySelector('[data-testid="agent-response"], [data-testid="user-message"]');
+    if (plasmaHoldTimer) clearTimeout(plasmaHoldTimer);
+    plasmaHoldTimer = setTimeout(() => {
+      plasmaHoldTimer = 0;
+      if (!holdDown || !worker || document.hidden) return;
+      plasmaHoldActive = true;
+      worker.postMessage({ type: 'ptr', mx: (lastPtrU - 0.5) * 2, my: (lastPtrV - 0.5) * 2, u: lastPtrU, v: lastPtrV, active: true });
+      worker.postMessage({ type: 'plasmaHold', active: true, u: lastPtrU, v: lastPtrV });
+      const arcHoldStarted = startArcHold(lastPtrU, () => lastPtrU);
+      if (holdOnHome && !arcHoldStarted) playFuiSfx('skin');
+    }, 160);
   }, { passive: true, signal: ac.signal });
+  window.addEventListener('pointerup', (e) => {
+    const dist = Math.hypot((e.clientX || holdDownX) - holdDownX, (e.clientY || holdDownY) - holdDownY);
+    stopPlasmaHold(dist < 18);
+  }, { passive: true, signal: ac.signal });
+  window.addEventListener('pointercancel', () => stopPlasmaHold(false), { passive: true, signal: ac.signal });
   window.addEventListener('agy:telemetry', (e) => {
     if (document.hidden || !e || !e.detail) return;
     lastTelemData = e.detail;
     applyTelemetryDom();
   }, { signal: ac.signal });
   window.addEventListener('resize', syncWorkerResize, { passive: true, signal: ac.signal });
-  window.addEventListener('focus', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
-  window.addEventListener('blur', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
-  document.addEventListener('visibilitychange', () => { postWorkerState(); syncAudioPump(); }, { signal: ac.signal });
+  const startTelemTimer = () => {
+    if (!telemTimer && !ac.signal.aborted && !document.hidden) {
+      telemTimer = setInterval(refreshTelemetryOnce, 15000);
+    }
+  };
+  const stopTelemTimer = () => {
+    if (telemTimer) {
+      clearInterval(telemTimer);
+      telemTimer = 0;
+    }
+  };
+  window.addEventListener('focus', () => { postWorkerState(); syncAudioPump(); syncArcAudioState(); }, { signal: ac.signal });
+  window.addEventListener('blur', () => { stopPlasmaHold(false); stopArcHold(); suspendArcAudio(); syncAudioPump(); }, { passive: true, signal: ac.signal });
+  document.addEventListener('visibilitychange', () => {
+    postWorkerState();
+    syncAudioPump();
+    if (document.hidden) {
+      stopTelemTimer();
+      stopPlasmaHold(false);
+      stopArcHold();
+      suspendArcAudio();
+    } else {
+      startTelemTimer();
+      syncArcAudioState();
+    }
+  }, { signal: ac.signal });
 
-  telemTimer = setInterval(refreshTelemetryOnce, 15000);
+  startTelemTimer();
 
   window.__AGY_JARVIS_SYNC__ = syncJarvis;
   window.__AGY_JARVIS_CLEANUP__ = cleanup;
+  window.__AGY_JARVIS_REAP_PARKED__ = reapParkedWorker;
   window.__AGY_JARVIS_STREAM_PULSE__ = (amp) => {
     const v = Number(amp) || 0.72;
     if (worker && !document.hidden) worker.postMessage({ type: 'stream', amp: v });
@@ -1927,12 +3288,21 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   // P10: Ultra-fast (<0.5ms) worker-first skin / core / energy update without full CSS rebuild
   window.__AGY_JARVIS_FAST_UPDATE__ = (stOverride) => {
     const st = stOverride || getState();
+    syncArcAudioState(st);
     const skin = getSkin(st);
     const coreMode = st.jarvisCore === 'reactor' ? 'reactor' : 'sphere';
     const energyMode = (st.jarvisEnergy === 'calm' || st.jarvisEnergy === 'overdrive') ? st.jarvisEnergy : 'normal';
     const chroma = Math.max(0.7, Math.min(1.4, (Number(st.jarvisChroma) || 94) / 100));
     if (worker) {
-      worker.postMessage({ type: 'state', skin, coreMode, energyMode, chroma });
+      worker.postMessage({
+        type: 'state',
+        skin,
+        coreMode,
+        energyMode,
+        chroma,
+        arcsEnabled: st.jarvisArcs !== false,
+        eyeCareAmber: Boolean(st.eyeCareAmber)
+      });
     }
     const tagEl = document.querySelector(`#${FRAME_ID} .agy-jf-tag`);
     if (tagEl) {
@@ -1954,10 +3324,21 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   window.__AGY_JARVIS_SET_CALM__ = (on) => {
     if (worker && !document.hidden) worker.postMessage({ type: 'calm', calm: Boolean(on) });
   };
-  window.__AGY_JARVIS_SET_PAUSED__ = (paused) => {
+  window.__AGY_JARVIS_SET_PAUSED__ = (paused, deepHibernate = false) => {
     if (!worker) return;
-    if (paused) worker.postMessage({ type: 'hibernate', on: true });
-    else worker.postMessage({ type: 'hibernate', on: false, animate: isCanvasAllowed(getState()) });
+    if (paused) {
+      if (deepHibernate) {
+        worker.postMessage({ type: 'hibernate', on: true });
+      } else {
+        worker.postMessage({ type: 'state', animate: false, blurred: true });
+      }
+      syncAudioPump();
+    } else {
+      const st = getState();
+      worker.postMessage({ type: 'hibernate', on: false, animate: isCanvasAllowed(st) });
+      postWorkerState();
+      syncAudioPump();
+    }
   };
   window.__AGY_JARVIS_CYCLE_SKIN__ = cycleJarvisSkin;
   window.__AGY_JARVIS_TOGGLE_CORE__ = toggleJarvisCore;
@@ -1965,5 +3346,32 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (worker && !document.hidden) worker.postMessage({ type: 'pulse', emerald: true });
   };
   window.__AGY_JARVIS_ARC_RING__ = () => toggleCornerArcRing(document.querySelector(`#${FRAME_ID} .agy-jf-tag`));
+  window.__AGY_JARVIS_ARM_IGNITE__ = (mode = 'v4') => {
+    if (worker) worker.postMessage({ type: 'armIgnite', mode });
+  };
+  window.__AGY_JARVIS_DISARM__ = () => {
+    if (worker) worker.postMessage({ type: 'disarmIgnite' });
+  };
+  window.__AGY_JARVIS_IGNITE__ = (mode = 'v4') => {
+    if (!worker) return;
+    if (document.hidden) {
+      worker.postMessage({ type: 'disarmIgnite' });
+      return;
+    }
+    postWorkerState();
+    worker.postMessage({ type: 'ignite', mode });
+  };
+  window.__AGY_JARVIS_KEY_SPARK__ = () => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'keySpark' });
+  };
+  window.__AGY_JARVIS_TRIGGER_ARC__ = (tier = 2) => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'triggerArc', tier });
+  };
+  window.__AGY_JARVIS_PET_ZAP__ = (source = 'ambient') => {
+    if (worker && !document.hidden) worker.postMessage({ type: 'petZap', source });
+  };
+  window.__AGY_JARVIS_ARC_SFX__ = (kind = 'short', pan = 0, source = 'ambient') => triggerArcSfx(kind, pan, source);
+  window.__AGY_JARVIS_SYNC_ARC_AUDIO__ = syncArcAudioState;
+  window.__AGY_JARVIS_ARC_AUDIO_STOP__ = (closeCtx) => (closeCtx ? destroyArcAudio() : stopArcHold());
   syncJarvis();
 };

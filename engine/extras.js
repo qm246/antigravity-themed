@@ -26,6 +26,7 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
   const PROMPT_MENU_ID = 'agy-prompt-menu';
   const PROMPT_STORE_KEY = 'agy_prompt_templates_v1';
   const SEL_TB_ID = 'agy-sel-toolbar';
+  const CYBER_PEEK_ID = 'agy-cyber-peek-pop';
   const REDACT_RE = /(?:eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*|Bearer\s+[A-Za-z0-9._~+/-]{14,}=*|\b(?:AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{18,}|AKIA[0-9A-Z]{16})\b|\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b|\/Users\/[A-Za-z0-9._-]+)/g;
   const DEFAULT_PROMPTS = [
     { label: '⚡ Review code ngắn gọn', text: 'Review ngắn gọn đoạn code này: chỉ ra bug, lỗ hổng bảo mật và cách tối ưu gọn nhất.' },
@@ -41,7 +42,7 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
     window.__AGY_EXTRAS_GC_T__ = setTimeout(() => {
       window.__AGY_EXTRAS_GC_T__ = 0;
       const redactOn = document.documentElement && document.documentElement.dataset.agyRedact === '1';
-      if (redactOn || document.getElementById(FILMSTRIP_ID) || document.getElementById(PROMPT_MENU_ID) || document.getElementById(SEL_TB_ID)) return;
+      if (redactOn || document.getElementById(FILMSTRIP_ID) || document.getElementById(PROMPT_MENU_ID) || document.getElementById(SEL_TB_ID) || document.getElementById(CYBER_PEEK_ID)) return;
       window.__AGY_EXTRAS_INST__ = null;
       if (typeof releaseOneShotModule === 'function') releaseOneShotModule('extras');
     }, 8000);
@@ -430,6 +431,175 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
     }, 0);
   }
 
+  function decodeB64UrlBytes(str) {
+    let b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function formatEpochPair(sec) {
+    const d = new Date(sec * 1000);
+    if (!Number.isFinite(d.getTime())) return '';
+    return `${d.toISOString()} (${d.toLocaleString('vi-VN', { hour12: false })})`;
+  }
+
+  function detectCyberToken(rawTxt) {
+    const s = String(rawTxt || '').trim().replace(/^Bearer\s+/i, '');
+    if (!s || s.length > 4000) return null;
+
+    const jwtM = s.match(/^([A-Za-z0-9_-]{8,})\.([A-Za-z0-9_-]{8,})\.([A-Za-z0-9_-]*)$/);
+    if (jwtM) {
+      try {
+        const dec = new TextDecoder('utf-8', { fatal: false });
+        const hdr = JSON.parse(dec.decode(decodeB64UrlBytes(jwtM[1])));
+        const pay = JSON.parse(dec.decode(decodeB64UrlBytes(jwtM[2])));
+        const claims = [];
+        ['iat', 'nbf', 'exp'].forEach((k) => {
+          if (typeof pay[k] === 'number' && pay[k] > 946684800 && pay[k] < 4102444800) {
+            claims.push(`${k}: ${formatEpochPair(pay[k])}`);
+          }
+        });
+        const out = [
+          '// HEADER',
+          JSON.stringify(hdr, null, 2),
+          '',
+          '// PAYLOAD',
+          JSON.stringify(pay, null, 2),
+          ...(claims.length ? ['', '// TIMESTAMPS', ...claims] : [])
+        ].join('\n');
+        return { kind: 'JWT', badge: 'JWT', decoded: out };
+      } catch (e) {}
+    }
+
+    if (/^\d{10}(?:\.\d{1,6})?$/.test(s)) {
+      const sec = parseFloat(s);
+      if (sec >= 946684800 && sec <= 4102444800) {
+        return { kind: 'Epoch', badge: 'EPOCH', decoded: `Seconds: ${sec}\nUTC/Local: ${formatEpochPair(sec)}` };
+      }
+    }
+    if (/^\d{13}$/.test(s)) {
+      const ms = Number(s);
+      if (ms >= 946684800000 && ms <= 4102444800000) {
+        return { kind: 'Epoch', badge: 'EPOCH ms', decoded: `Millis: ${ms}\nUTC/Local: ${formatEpochPair(ms / 1000)}` };
+      }
+    }
+
+    const hexNorm = s.replace(/^0x/i, '').replace(/[\s:]+/g, '');
+    if (hexNorm.length >= 6 && hexNorm.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(hexNorm) && !/^\d+$/.test(hexNorm)) {
+      try {
+        const bytes = new Uint8Array(hexNorm.length / 2);
+        let printCnt = 0;
+        for (let i = 0; i < bytes.length; i++) {
+          const b = parseInt(hexNorm.slice(i * 2, i * 2 + 2), 16);
+          bytes[i] = b;
+          if ((b >= 32 && b <= 126) || b === 9 || b === 10 || b === 13) printCnt++;
+        }
+        const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        const lines = [`Bytes (${bytes.length}): ${hexNorm.toUpperCase()}`];
+        if (bytes.length <= 8) lines.push(`Uint64 BE: ${BigInt('0x' + hexNorm).toString()}`);
+        if (printCnt / bytes.length >= 0.75) lines.push(`ASCII/UTF-8:\n${utf8}`);
+        return { kind: 'Hex', badge: 'HEX', decoded: lines.join('\n') };
+      } catch (e) {}
+    }
+
+    if (s.length >= 8 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(s) && !/^[a-z]+$/i.test(s)) {
+      try {
+        const bytes = decodeB64UrlBytes(s);
+        if (bytes.length >= 3) {
+          const utf8 = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+          let printCnt = 0;
+          for (let i = 0; i < utf8.length; i++) {
+            const c = utf8.charCodeAt(i);
+            if ((c >= 32 && c <= 126) || c === 9 || c === 10 || c === 13 || c >= 160) printCnt++;
+          }
+          const isJson = (utf8.startsWith('{') || utf8.startsWith('[')) && (() => { try { JSON.parse(utf8); return true; } catch (_) { return false; } })();
+          const hasB64Cue = /[+/=_-]/.test(s) || /\d/.test(s) || isJson;
+          if (hasB64Cue && utf8.length > 0 && printCnt / utf8.length >= 0.85) {
+            let pretty = utf8;
+            if (isJson) {
+              try { pretty = JSON.stringify(JSON.parse(utf8), null, 2); } catch (_) {}
+            }
+            const hexPreview = Array.from(bytes.slice(0, 24)).map((b) => b.toString(16).padStart(2, '0')).join(' ') + (bytes.length > 24 ? ' …' : '');
+            return { kind: 'Base64', badge: 'BASE64', decoded: `${pretty}\n\n[Bytes: ${bytes.length} · Hex: ${hexPreview}]` };
+          }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function closeCyberPeek() {
+    if (window.__AGY_CYBER_AC__) {
+      try { window.__AGY_CYBER_AC__.abort(); } catch (e) {}
+      window.__AGY_CYBER_AC__ = null;
+    }
+    const pop = document.getElementById(CYBER_PEEK_ID);
+    if (pop) pop.remove();
+    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
+    scheduleExtrasGc();
+  }
+
+  function openCyberPeek(cyber, rect) {
+    if (!cyber || !document.body) return;
+    closeCyberPeek();
+    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
+    const pop = document.createElement('div');
+    pop.id = CYBER_PEEK_ID;
+    pop.innerHTML = `
+      <div class="agy-cp-hdr">
+        <span class="agy-cp-title"><span class="agy-cp-badge">${escapeHtml(cyber.badge)}</span> Cyber-Peek Offline</span>
+        <span class="agy-cp-acts">
+          <button type="button" class="agy-cp-btn" data-cp="copy">Copy Decoded</button>
+          <button type="button" class="agy-cp-btn" data-cp="close" aria-label="Đóng">✕</button>
+        </span>
+      </div>
+      <pre class="agy-cp-pre"></pre>
+    `;
+    const pre = pop.querySelector('.agy-cp-pre');
+    if (pre) pre.textContent = cyber.decoded;
+    pop.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('[data-cp]') : null;
+      if (!b) return;
+      ev.stopPropagation();
+      if (b.dataset.cp === 'close') {
+        closeCyberPeek();
+      } else if (b.dataset.cp === 'copy') {
+        if (typeof recordCopyRing === 'function') recordCopyRing(cyber.decoded, cyber.badge);
+        copyText(cyber.decoded).then(() => {
+          b.textContent = '✓ Copied';
+          if (typeof showQuickToast === 'function') showQuickToast(`🛡 Đã copy kết quả ${cyber.badge}`);
+          setTimeout(() => { if (b.isConnected) b.textContent = 'Copy Decoded'; }, 1000);
+        });
+      }
+    });
+    const popW = Math.min(460, window.innerWidth - 28);
+    const leftPx = Math.max(14, Math.min(window.innerWidth - popW - 14, Math.round((rect?.left || 40) + (rect?.width || 0) * 0.5 - popW * 0.5)));
+    const topPx = rect && rect.bottom + 240 < window.innerHeight
+      ? Math.round(rect.bottom + 8)
+      : Math.max(44, Math.round((rect?.top || 120) - 220));
+    pop.style.left = `${leftPx}px`;
+    pop.style.top = `${topPx}px`;
+    document.body.appendChild(pop);
+
+    const ac = new AbortController();
+    window.__AGY_CYBER_AC__ = ac;
+    setTimeout(() => {
+      if (!window.__AGY_CYBER_AC__) return;
+      document.addEventListener('pointerdown', (ev) => {
+        if (!pop.contains(ev.target)) closeCyberPeek();
+      }, { capture: true, signal: ac.signal });
+      window.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeCyberPeek(); }
+      }, { capture: true, signal: ac.signal });
+    }, 0);
+  }
+
+  let selCyberMatch = null;
+  let selCyberRect = null;
+
   function removeSelToolbar() {
     const el = document.getElementById(SEL_TB_ID);
     if (el) el.remove();
@@ -438,6 +608,9 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
 
   function showSelectionToolbar(txt, rect) {
     if (!txt || !rect) return;
+    const cyber = detectCyberToken(txt);
+    selCyberMatch = cyber;
+    selCyberRect = rect;
     let tb = document.getElementById(SEL_TB_ID);
     if (!tb) {
       tb = document.createElement('div');
@@ -446,6 +619,7 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
         <button type="button" data-sel="copy">📋 Copy</button>
         <button type="button" data-sel="quote">💬 Trích dẫn</button>
         <button type="button" data-sel="scratch">📌 Scratchpad</button>
+        <button type="button" data-sel="decode" class="agy-sel-decode" style="display:none;">🛡 Decode</button>
       `;
       tb.addEventListener('mousedown', (ev) => ev.preventDefault());
       tb.addEventListener('click', (ev) => {
@@ -454,9 +628,14 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
         ev.stopPropagation();
         const curTxt = String(tb.dataset.selText || '').trim();
         const act = b.dataset.sel;
+        const cyberSnap = selCyberMatch;
+        const rectSnap = selCyberRect;
         removeSelToolbar();
         if (!curTxt) return;
-        if (act === 'copy') {
+        if (act === 'decode' && cyberSnap) {
+          if (typeof playStageSfx === 'function') playStageSfx('skin');
+          openCyberPeek(cyberSnap, rectSnap);
+        } else if (act === 'copy') {
           if (typeof recordCopyRing === 'function') recordCopyRing(curTxt, 'CLIP');
           copyText(curTxt).then(() => { if (typeof showQuickToast === 'function') showQuickToast('📋 Đã copy trích đoạn'); });
         } else if (act === 'quote') {
@@ -477,8 +656,17 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
       });
       document.body.appendChild(tb);
     }
+    const decBtn = tb.querySelector('[data-sel="decode"]');
+    if (decBtn) {
+      if (cyber) {
+        decBtn.style.display = 'inline-flex';
+        decBtn.textContent = `🛡 ${cyber.kind}`;
+      } else {
+        decBtn.style.display = 'none';
+      }
+    }
     tb.dataset.selText = txt;
-    const tbW = 248;
+    const tbW = cyber ? 332 : 248;
     const topPx = Math.max(44, Math.round(rect.top - 40));
     const leftPx = Math.max(14, Math.min(window.innerWidth - tbW - 14, Math.round(rect.left + rect.width * 0.5 - tbW * 0.5)));
     tb.style.top = `${topPx}px`;
@@ -495,5 +683,6 @@ window.__AGY_LAZY_EXTRAS__ = function(helpers) {
     closePromptMenu,
     showSelectionToolbar,
     removeSelToolbar,
+    closeCyberPeek,
   };
 };

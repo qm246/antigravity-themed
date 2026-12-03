@@ -4,12 +4,9 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     findActiveShell,
     escapeHtml,
     showQuickToast,
-    applyTheme,
-    cycleNextScene,
   } = ctx;
 
   const SCRATCH_ID = 'agy-scratch-drawer';
-  const RADIAL_ID = 'agy-radial-menu';
   const SCRATCH_STORE_KEY = 'agy_scratch_v1';
 
   const DEFAULT_SCRATCH = [
@@ -87,22 +84,11 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
   }
 
-  function closeRadialMenu() {
-    if (window.__AGY_RADIAL_AC__) {
-      try { window.__AGY_RADIAL_AC__.abort(); } catch (e) {}
-      window.__AGY_RADIAL_AC__ = null;
-    }
-    const el = document.getElementById(RADIAL_ID);
-    if (el) el.remove();
-    if (typeof window.__AGY_MAYBE_DROP_OVERLAYS_CSS__ === 'function') window.__AGY_MAYBE_DROP_OVERLAYS_CSS__();
-  }
-
   function toggleScratchDrawer() {
     if (document.getElementById(SCRATCH_ID)) {
       closeScratchDrawer();
       return;
     }
-    closeRadialMenu();
     if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
     const drawer = document.createElement('aside');
     drawer.id = SCRATCH_ID;
@@ -251,74 +237,5 @@ window.__AGY_LAZY_TOOLS__ = function(ctx) {
     playSfx('skin');
   }
 
-  function toggleRadialMenu() {
-    if (document.getElementById(RADIAL_ID)) {
-      closeRadialMenu();
-      return;
-    }
-    closeScratchDrawer();
-    if (typeof window.__AGY_ENSURE_OVERLAYS_CSS__ === 'function') window.__AGY_ENSURE_OVERLAYS_CSS__();
-    const st = getState();
-    const isJ = Boolean(st.jarvisMode);
-    const ptr = window.__AGY_LAST_PTR__ || { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
-    const cx = Math.max(150, Math.min(window.innerWidth - 150, ptr.x || window.innerWidth * 0.5));
-    const cy = Math.max(150, Math.min(window.innerHeight - 150, ptr.y || window.innerHeight * 0.5));
-
-    const actions = [
-      { id: 'jarvis', icon: '◈', lbl: isJ ? 'Tắt J.A.R.V.I.S.' : 'Bật J.A.R.V.I.S.' },
-      { id: 'skin', icon: '✦', lbl: isJ ? 'Đổi Skin HUD' : 'Đổi cảnh nền' },
-      { id: 'core', icon: '◎', lbl: isJ ? 'Core JW-4C/4A' : (st.videoPaused ? 'Phát video' : 'Tạm dừng nền') },
-      { id: 'scratch', icon: '⌘', lbl: 'Scratch ⌃⌥D' },
-      { id: 'pomo', icon: '⏱', lbl: 'Pomodoro' },
-      { id: 'sfx', icon: '♪', lbl: st.bootSfx !== false ? 'Tắt SFX' : 'Bật SFX' },
-    ];
-
-    const root = document.createElement('div');
-    root.id = RADIAL_ID;
-    root.innerHTML = `<div class="agy-rad-hub" style="left:${Math.round(cx)}px;top:${Math.round(cy)}px;">
-      <div class="agy-rad-center"><span>${isJ ? 'J.A.R.V.I.S.' : 'STUDIO'}</span><b>⌃⌥Space</b></div>
-      ${actions.map((a, i) => {
-        const ang = (-Math.PI / 2) + (i / actions.length) * Math.PI * 2;
-        const x = Math.round(Math.cos(ang) * 96);
-        const y = Math.round(Math.sin(ang) * 96);
-        return `<button type="button" class="agy-rad-item" data-rad="${a.id}" style="--rx:${x}px;--ry:${y}px;"><i>${a.icon}</i><span>${a.lbl}</span></button>`;
-      }).join('')}
-    </div>`;
-
-    const ac = new AbortController();
-    window.__AGY_RADIAL_AC__ = ac;
-    root.addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-rad]');
-      closeRadialMenu();
-      if (!btn) return;
-      const act = btn.dataset.rad;
-      if (act === 'jarvis') {
-        const next = !getState().jarvisMode;
-        applyTheme({ jarvisMode: next }, { crossfade: true });
-        if (typeof showQuickToast === 'function') showQuickToast(next ? '◈ J.A.R.V.I.S. Mode: BẬT' : '◈ J.A.R.V.I.S. Mode: TẮT');
-      } else if (act === 'skin') {
-        if (getState().jarvisMode && typeof window.__AGY_JARVIS_CYCLE_SKIN__ === 'function') window.__AGY_JARVIS_CYCLE_SKIN__();
-        else if (typeof cycleNextScene === 'function') cycleNextScene(1, true);
-      } else if (act === 'core') {
-        if (getState().jarvisMode && typeof window.__AGY_JARVIS_TOGGLE_CORE__ === 'function') window.__AGY_JARVIS_TOGGLE_CORE__();
-        else applyTheme({ videoPaused: !getState().videoPaused });
-      } else if (act === 'scratch') {
-        toggleScratchDrawer();
-      } else if (act === 'pomo') {
-        if (typeof window.__AGY_POMO_TOGGLE__ === 'function') window.__AGY_POMO_TOGGLE__();
-      } else if (act === 'sfx') {
-        const nextSfx = getState().bootSfx === false;
-        applyTheme({ bootSfx: nextSfx });
-        if (typeof showQuickToast === 'function') showQuickToast(nextSfx ? '♪ Âm thanh tương tác: BẬT' : '♪ Âm thanh tương tác: TẮT');
-      }
-    }, { signal: ac.signal });
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); closeRadialMenu(); }
-    }, { capture: true, signal: ac.signal });
-
-    document.body.appendChild(root);
-    playSfx('skin');
-  }
-
-  return { toggleScratchDrawer, toggleRadialMenu, closeAll: () => { closeScratchDrawer(); closeRadialMenu(); } };
+  return { toggleScratchDrawer, closeAll: () => { closeScratchDrawer(); } };
 };

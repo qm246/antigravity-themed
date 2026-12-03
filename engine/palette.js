@@ -13,6 +13,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     cycleNextScene,
     mountBootSequence,
     openCustomThemeModal,
+    loadLazyModule,
   } = ctx;
 
   // U1: Keyboard Shortcut Cheat Sheet Overlay (⌃⌥/, lazy-loaded via palette.js, 0 KB when closed)
@@ -45,6 +46,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         items: [
           ['⌃⌥K', 'Mở Quick Command Palette'],
           ['⌃⌥J', 'Chuyển đổi J.A.R.V.I.S. ↔ Normal Mode'],
+          ['⌃⌥E', 'Golden Amber Eye-Care dịu mắt (2 Mode)'],
           ['⌃⌥Z', 'Bật / tắt Zen Reader tập trung'],
           ['⌘⇧B', 'Focus Mode (ẩn nền tạm thời)'],
           ['⌃⌥S', 'Clean Screenshot Mode (chụp sạch)'],
@@ -67,7 +69,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
           ['⌃⌥L', 'Lọc nhanh danh sách hội thoại Sidebar'],
           ['⌃⌥G', 'Nhảy qua các lượt đã ghim ★'],
           ['⌃⌥D', 'Mở Scratchpad ghi chú / PoC nhanh'],
-          ['⌃⌥Space', 'Mở Radial Action Menu quanh con trỏ'],
           ['⌃⌥R', 'Che dữ liệu nhạy cảm (Redact Mode)'],
         ],
       },
@@ -78,7 +79,7 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
           ['Phải MEM · 🧹', 'System RAM Purge toàn máy macOS (Touch ID)'],
           ['Click lõi Core', 'Đổi bảng màu J.A.R.V.I.S. / Phải: Arc Ring'],
           ['Click 🔊 / 🔇', 'Master Mute toàn bộ AMB-5 + SFX + Voice'],
-          ['Kéo / Phải Pet', 'Dời vị trí Pet · Chuột phải cho ngủ Zzz'],
+          ['Pet · Shift+Click / Kéo', 'Chơi ném bóng/Arc · Dời Pet · Chuột phải ngủ Zzz'],
         ],
       },
     ];
@@ -189,32 +190,32 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
     {
       label: 'Combo: Frosted Obsidian',
       hint: 'Obsidian Ash · Specular Rim · Dim 28%',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 18, videoSpeed: 0.75, uiRadius: 10 }
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 18, uiRadius: 10 }
     },
     {
       label: 'Combo: Storm Night Sky',
       hint: 'Storm Indigo · Midnight Ink · Dim 28%',
-      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 24, videoSpeed: 0.85, uiRadius: 10 }
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', dimming: 28, vignette: 16, aiCardOpacity: 36, glowIntensity: 24, uiRadius: 10 }
     },
     {
       label: 'Combo: Mist Pines',
       hint: 'Gothic Mist · Smoked Glass · Dim 26%',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 26, vignette: 14, aiCardOpacity: 34, glowIntensity: 20, videoSpeed: 0.75, uiRadius: 11 }
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', dimming: 26, vignette: 14, aiCardOpacity: 34, glowIntensity: 20, uiRadius: 11 }
     },
     {
       label: 'Combo: Amber Study Night',
       hint: 'Amber Dusk · Frosted Obsidian · Dim 32%',
-      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 32, vignette: 18, aiCardOpacity: 38, glowIntensity: 16, videoSpeed: 0.75, uiRadius: 10 }
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', dimming: 32, vignette: 18, aiCardOpacity: 38, glowIntensity: 16, uiRadius: 10 }
     },
     {
       label: 'Combo: Tactical Crimson',
       hint: 'Crimson Noir · Tactical · Dim 34%',
-      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 34, vignette: 20, aiCardOpacity: 40, glowIntensity: 28, videoSpeed: 0.85, uiRadius: 9 }
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Tactical Terminal', inputStyle: 'accent_bar', dimming: 34, vignette: 20, aiCardOpacity: 40, glowIntensity: 28, uiRadius: 9 }
     },
     {
       label: 'Combo: OLED Code Night',
       hint: 'Abyssal Pitch · Dim 44%',
-      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 44, vignette: 24, aiCardOpacity: 46, glowIntensity: 0, videoSpeed: 0.55, uiRadius: 7 }
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', dimming: 44, vignette: 24, aiCardOpacity: 46, glowIntensity: 0, uiRadius: 7 }
     }
   ];
 
@@ -1025,20 +1026,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         run: () => { if (typeof window.__AGY_SET_AMBIENT_SOUND__ === 'function') window.__AGY_SET_AMBIENT_SOUND__('off'); else applyTheme({ ambientSound: 'off' }); }
       },
       {
-        icon: '⏱',
-        title: 'Pomodoro Focus: Bắt đầu / Tạm dừng phiên tập trung',
-        meta: cur.pomoPreset || '25/5',
-        kw: 'pomodoro focus timer dem nguoc hoc tap ctf',
-        run: () => { if (typeof window.__AGY_POMO_TOGGLE__ === 'function') window.__AGY_POMO_TOGGLE__(); }
-      },
-      {
-        icon: '↺',
-        title: 'Pomodoro Focus: Đặt lại đồng hồ',
-        meta: 'Reset',
-        kw: 'pomodoro reset dat lai timer',
-        run: () => { if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(false); }
-      },
-      {
         icon: '◨',
         title: cur.microHud ? 'Tắt Edge Micro-HUD (Thanh mini góc trên phải)' : 'Bật Edge Micro-HUD (Thanh mini góc trên phải)',
         meta: cur.microHud ? 'Đang bật' : 'Đang tắt',
@@ -1256,6 +1243,107 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         run: () => { applyTheme(cur.jarvisMode ? { jarvisStyle: 'tungsten' } : { jarvisMode: true, jarvisStyle: 'tungsten' }); showQuickToast('◈ JP-8 · Stealth Tungsten'); }
       },
       {
+        icon: '🟠',
+        dot: '#f5a623',
+        title: cur.eyeCareAmber ? 'Tắt Golden Amber Eye-Care (Về màu gốc)' : 'Bật Golden Amber Eye-Care (Bảo vệ mắt 2 Mode)',
+        meta: '⌃⌥E',
+        kw: 'eyecare amber golden ho phach diu mat bao ve mat blue light filter',
+        run: () => {
+          const next = !cur.eyeCareAmber;
+          applyTheme({ eyeCareAmber: next });
+          showQuickToast(next ? '🟠 Golden Amber Eye-Care: BẬT (⌃⌥E)' : '🟠 Golden Amber Eye-Care: TẮT');
+        }
+      },
+      {
+        icon: '⚡',
+        dot: '#38d9f0',
+        title: 'J.A.R.V.I.S. Khởi tạo lõi: V4 Zone Storm',
+        meta: 'Ignite V4',
+        kw: 'jarvis ignite v4 zone storm set lightning core animation replay',
+        run: () => {
+          if (!cur.jarvisMode) applyTheme({ jarvisMode: true }, { crossfade: true });
+          const fire = (n = 0) => {
+            if (typeof window.__AGY_JARVIS_IGNITE__ === 'function') {
+              window.__AGY_JARVIS_IGNITE__('v4');
+              showQuickToast('⚡ J.A.R.V.I.S. Ignition: V4 Zone Storm');
+            } else if (n < 18) setTimeout(() => fire(n + 1), 120);
+          };
+          setTimeout(() => fire(0), cur.jarvisMode ? 20 : 180);
+        }
+      },
+      {
+        icon: '◈',
+        dot: '#38d9f0',
+        title: 'J.A.R.V.I.S. Khởi tạo lõi: V1 Neural Wake',
+        meta: 'Ignite V1',
+        kw: 'jarvis ignite v1 neural wake edge matrix core animation replay',
+        run: () => {
+          if (!cur.jarvisMode) applyTheme({ jarvisMode: true }, { crossfade: true });
+          const fire = (n = 0) => {
+            if (typeof window.__AGY_JARVIS_IGNITE__ === 'function') {
+              window.__AGY_JARVIS_IGNITE__('v1');
+              showQuickToast('◈ J.A.R.V.I.S. Ignition: V1 Neural Wake');
+            } else if (n < 18) setTimeout(() => fire(n + 1), 120);
+          };
+          setTimeout(() => fire(0), cur.jarvisMode ? 20 : 180);
+        }
+      },
+      {
+        icon: '⚡',
+        dot: '#38bdf8',
+        title: cur.jarvisArcs !== false ? 'Tắt tia sét nền J.A.R.V.I.S. (V-ARC)' : 'Bật tia sét nền J.A.R.V.I.S. (V-ARC)',
+        meta: cur.jarvisArcs !== false ? 'Đang bật' : 'Đang tắt',
+        kw: 'jarvis v-arc set tia set sparks ambient lightning plasma',
+        run: () => {
+          const next = cur.jarvisArcs === false;
+          applyTheme({ jarvisArcs: next });
+          showQuickToast(next ? '⚡ Tia sét V-ARC: BẬT' : '⚡ Tia sét V-ARC: TẮT');
+        }
+      },
+      {
+        icon: '🔊',
+        dot: '#34d399',
+        title: cur.jarvisArcSfx !== false ? 'Tắt âm thanh tia sét V-ARC (AB-2)' : 'Bật âm thanh tia sét V-ARC (AB-2)',
+        meta: cur.jarvisArcSfx !== false ? `${cur.jarvisArcSfxVol ?? 35}% · ${cur.jarvisArcSfxScope === 'active' ? 'Surge/Hold' : 'Tất cả'}` : 'Đang tắt',
+        kw: 'jarvis arc sfx ab-2 am thanh tia set tieng set lightning sound thunder',
+        run: () => {
+          const next = cur.jarvisArcSfx === false;
+          applyTheme({ jarvisArcSfx: next });
+          showQuickToast(next ? '🔊 Tiếng sét AB-2: BẬT' : '🔇 Tiếng sét AB-2: TẮT');
+        }
+      },
+      {
+        icon: '◈',
+        dot: '#8b9cf9',
+        title: 'Đổi phạm vi tiếng sét V-ARC (Tất cả Êm ↔ Chỉ Surge & Tương tác)',
+        meta: cur.jarvisArcSfxScope === 'active' ? 'Chỉ Surge/Hold' : 'Tất cả (Êm)',
+        kw: 'jarvis arc sfx scope all active surge hold pham vi tieng set ab-2',
+        run: () => {
+          const next = cur.jarvisArcSfxScope === 'active' ? 'all' : 'active';
+          applyTheme({ jarvisArcSfxScope: next });
+          showQuickToast(next === 'active' ? '⚡ Tiếng sét AB-2: Chỉ Surge, V4 & Plasma Hold' : '⚡ Tiếng sét AB-2: Phát tất cả ở mức êm');
+        }
+      },
+      {
+        icon: '◔',
+        dot: '#94a3b8',
+        title: 'Đổi kiểu đồng hồ Home (Editorial / Orbital 24h / Minimal Zen)',
+        meta: (() => {
+          let cs = 'editorial';
+          try {
+            cs = typeof window.__AGY_GET_CLOCK_STYLE__ === 'function'
+              ? window.__AGY_GET_CLOCK_STYLE__()
+              : (localStorage.getItem('agy_clock_style_v1') || 'editorial');
+          } catch (e) {}
+          return cs === 'orbital' ? 'Orbital 24h' : (cs === 'minimal' ? 'Minimal Zen' : 'Editorial');
+        })(),
+        kw: 'clock orbital 24h editorial minimal zen dong ho home c1',
+        run: () => {
+          if (typeof window.__AGY_CYCLE_CLOCK_STYLE__ === 'function') window.__AGY_CYCLE_CLOCK_STYLE__();
+          else showQuickToast('Hãy về màn hình New Conversation để đổi kiểu đồng hồ');
+        }
+      },
+      {
         icon: '✕',
         dot: '#fb7185',
         title: window.__AGY_TURN_FILTER__ === 'err' ? 'Bỏ lọc Turn Lỗi (ERR)' : 'Lọc Turn có Lỗi (ERR)',
@@ -1343,19 +1431,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         run: () => { if (typeof cycleNextScene === 'function') cycleNextScene(1, true); }
       },
       {
-        icon: '🔁',
-        title: cur.sceneRotate === 'daynight'
-          ? 'Tắt Tự xoay cảnh nền (Scene Scheduler)'
-          : 'Bật Tự xoay cảnh theo khung giờ (Sáng / Chiều / Đêm)',
-        meta: cur.sceneRotate || 'off',
-        kw: 'rotate scene schedule daynight playlist tu xoay canh',
-        run: () => {
-          const next = cur.sceneRotate === 'daynight' ? 'off' : 'daynight';
-          applyTheme({ sceneRotate: next });
-          showQuickToast(next === 'daynight' ? '☾ Đã bật Tự xoay cảnh theo khung giờ' : 'Tắt tự xoay cảnh nền');
-        }
-      },
-      {
         icon: cur.videoPaused ? '▶' : '⏸',
         title: cur.videoPaused ? 'Phát tiếp Video nền' : 'Tạm dừng Video nền',
         meta: '⌃⌥P',
@@ -1409,16 +1484,42 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       {
         icon: '🐾',
         title: cur.composerPet !== false
-          ? 'Ẩn Pet trên thanh chat (Kuro Obsidian Cat / Stark Drone)'
-          : 'Hiện Pet tương tác trên thanh chat (Kuro Cat / Stark Drone)',
+          ? 'Ẩn Pet trên thanh chat (Yuki Shiba / Solaris Drone)'
+          : 'Hiện Pet tương tác trên thanh chat (Yuki Shiba / Solaris Drone)',
         meta: cur.composerPet !== false ? 'Đang bật' : 'Đang tắt',
-        kw: 'pet cat meo kuro drone companion thu cung thanh chat composer',
+        kw: 'pet shiba yuki solaris kuro cat meo drone companion thu cung thanh chat composer',
         run: () => {
           const next = cur.composerPet === false;
           applyTheme({ composerPet: next });
-          showQuickToast(next ? '🐾 Composer Pet: BẬT (Click để nựng · Kéo ngang)' : '🐾 Composer Pet: TẮT');
+          showQuickToast(next ? '🐾 Composer Pet: BẬT (Click để nựng · Shift+Click ném bóng · Kéo ngang)' : '🐾 Composer Pet: TẮT');
         }
       },
+      ...(cur.composerPet !== false ? [{
+        icon: '🎾',
+        title: 'Chơi ném bóng / Bắn tia Arc với Pet (Yuki Shiba / Solaris)',
+        meta: 'Shift+Click',
+        kw: 'pet fetch ball arc crystal yuki solaris choi nem bong laser',
+        run: () => {
+          if (typeof window.__AGY_PET_PLAY_NOW__ === 'function' && window.__AGY_PET_PLAY_NOW__()) {
+            showQuickToast('🎾 Pet đang chạy bắt bóng / Arc Crystal!');
+          } else {
+            showQuickToast('🐾 Pet đang ngủ hoặc chưa sẵn sàng trên thanh chat');
+          }
+        }
+      }] : []),
+      ...(cur.jarvisMode && cur.composerPet !== false ? [{
+        icon: '⚡',
+        title: 'Solaris Drone: Phóng tia sét vào khung chat / Lõi Core',
+        meta: 'Arc Strike',
+        kw: 'pet solaris lightning arc strike set khung chat composer rim minicore bifrost loi 3d jarvis',
+        run: () => {
+          if (typeof window.__AGY_PET_LONG_ARC__ === 'function' && window.__AGY_PET_LONG_ARC__('auto')) {
+            showQuickToast('⚡ Solaris Drone đang phóng tia sét plasma!');
+          } else {
+            showQuickToast('🐾 Solaris đang ngủ hoặc chưa bật ⚡ Tia sét V-ARC');
+          }
+        }
+      }] : []),
       {
         icon: '🔊',
         title: cur.bootSfx !== false

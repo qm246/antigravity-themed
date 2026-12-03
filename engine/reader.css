@@ -155,7 +155,7 @@
   padding: 3px;
   opacity: 0.44;
 }
-.agy-sheet[data-side-panel-docked="true"] #agy-micro-hud:not(:hover):not(:focus-within) > :not([data-hud="zen"]):not([data-hud="pomo"].agy-hud-on) {
+.agy-sheet[data-side-panel-docked="true"] #agy-micro-hud:not(:hover):not(:focus-within) > :not([data-hud="zen"]) {
   display: none;
 }
 #agy-micro-hud button {
@@ -190,24 +190,6 @@
   background: rgba(255, 255, 255, 0.11);
   margin: 0 1px;
   flex-shrink: 0;
-}
-#agy-micro-hud .agy-hud-pomo-txt {
-  font-family: 'SF Mono', ui-monospace, Menlo, monospace;
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-}
-#agy-micro-hud .agy-hud-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1.5px;
-  background: var(--agy-primary, #94a3b8);
-  transform-origin: left center;
-  transform: scaleX(0);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.6s linear, opacity 0.2s ease;
 }
 
 /* Code & Table Action Bars */
@@ -365,27 +347,27 @@
 #agy-conv-map .agy-map-dot::before {
   content: "";
   display: block;
-  width: 8px;
-  height: 2.5px;
+  width: 10px;
+  height: 2px;
   border-radius: 999px;
   background: rgba(203, 213, 225, 0.42);
-  transition: width 0.16s ease, height 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  transition: width 0.20s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.18s ease, background 0.16s ease, box-shadow 0.16s ease;
 }
 #agy-conv-map .agy-map-dot.agy-map-active::before {
-  width: 14px;
-  height: 3.5px;
+  width: 18px;
+  height: 2.5px;
   background: #f8fafc;
   box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
 }
 #agy-conv-map .agy-map-dot.agy-map-pinned::before {
-  width: 12px;
-  height: 3.5px;
+  width: 14px;
+  height: 2.5px;
   background: var(--agy-primary, #94a3b8);
   box-shadow: 0 0 7px var(--agy-primary, #94a3b8);
 }
 #agy-conv-map .agy-map-dot.agy-map-active.agy-map-pinned::before {
-  width: 15px;
-  height: 4px;
+  width: 19px;
+  height: 3px;
   background: var(--agy-primary, #94a3b8);
   box-shadow: 0 0 10px var(--agy-primary, #94a3b8), 0 0 4px #ffffff;
 }
@@ -474,9 +456,11 @@ html[data-agy-craft="1"] .agy-shell .surface-composer-card::after {
   opacity: 0;
   transition: opacity 0.22s ease;
   background: radial-gradient(
-    180px 28px at var(--agy-comp-mx, 50%) 0%,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(var(--agy-accent-rgb, 148, 163, 184), 0.52) 34%,
+    210px 30px at var(--agy-comp-mx, 50%) var(--agy-comp-my, 0%),
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(var(--agy-accent-rgb, 148, 163, 184), 0.56) 28%,
+    rgba(192, 132, 252, 0.34) 52%,
+    rgba(56, 189, 248, 0.28) 72%,
     transparent 100%
   );
 }
@@ -861,7 +845,6 @@ html[data-agy-craft="1"] #agy-read-progress > i {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgb(var(--agy-react-rgb, 148, 163, 184)) 74%, #ffffff 100%);
   box-shadow: 0 0 8px rgba(var(--agy-react-rgb, 148, 163, 184), 0.85);
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 /* Top Aurora Streamline (Pure GPU Transform AI Status Bar) */
@@ -890,12 +873,12 @@ html[data-agy-craft="1"] #agy-aurora-bar > i {
   background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.45) 26%, var(--agy-primary, #94a3b8) 64%, #ffffff 90%, transparent 100%);
   box-shadow: 0 0 10px rgba(var(--agy-accent-rgb, 148, 163, 184), 0.85);
   transform: translateX(-100%);
-  will-change: transform;
 }
 html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-active {
   opacity: 1;
 }
 html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-active > i {
+  will-change: transform;
   animation: agyAuroraSweep 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-done {
@@ -937,12 +920,12 @@ html[data-agy-craft="1"] #agy-scroll-pill {
   pointer-events: none;
   transform: translate(-50%, -10px);
   transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background 0.16s ease;
-  will-change: transform, opacity;
 }
 html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-show {
   opacity: 1;
   pointer-events: auto;
   transform: translate(-50%, 0);
+  will-change: transform, opacity;
 }
 html[data-agy-craft="1"] #agy-scroll-pill:hover {
   border-color: var(--agy-primary, #94a3b8);
@@ -972,8 +955,17 @@ html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-done .agy-pill-dot {
 html[data-agy-idle="1"] #agy-scroll-pill.agy-pill-live .agy-pill-dot,
 html[data-agy-idle="1"] #agy-aurora-bar.agy-aurora-active > i,
 html[data-agy-idle="1"] .agy-shell [data-testid="status-loading-spinner"],
+html[data-agy-idle="1"] .agy-shell[data-agy-thinking="1"] .surface-composer-card::before,
 html[data-agy-idle="1"] .agy-jump-flash {
   animation-play-state: paused !important;
+  will-change: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agy-shell[data-agy-thinking="1"] .surface-composer-card::before,
+  html[data-agy-craft="1"] #agy-aurora-bar.agy-aurora-active > i,
+  html[data-agy-craft="1"] #agy-scroll-pill.agy-pill-live .agy-pill-dot {
+    animation: none !important;
+  }
 }
 
 /* Smart Diff & Terminal Log Line Enhancer (0 live blur) */
@@ -1070,7 +1062,7 @@ html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-she
 .agy-mini-toc {
   position: absolute;
   top: 8px;
-  right: 38px;
+  right: 64px;
   z-index: 9;
   display: flex;
   flex-direction: column;
@@ -1346,6 +1338,9 @@ pre.agy-code-collapsed {
 }
 
 /* N8: Adaptive Wallpaper Ambient Hairline Glow on Normal Mode Sidebar & Composer (0 live blur) */
+.agy-shell .surface-composer {
+  overflow: visible !important;
+}
 html[data-agy-wp="1"]:not([data-agy-jarvis="1"]) .agy-shell .surface-composer {
   background-image: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.04) 0%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.34) 50%, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.04) 100%) !important;
   background-size: 100% 1px !important;
@@ -2388,4 +2383,123 @@ html[data-agy-craft="1"] :is(.agy-shell [data-testid="agent-response"], .agy-she
 }
 html[data-agy-craft="1"]:not([data-agy-jarvis="1"]) :is(.agy-shell [data-testid="agent-response"], .agy-shell [data-side-panel-body="true"]) table tbody tr:hover {
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.065) !important;
+}
+
+/* U3: Turn Hover Quick Copy Button (0 live blur) */
+.agy-shell [data-testid="agent-response"] > .agy-turn-copy {
+  position: absolute;
+  top: 8px;
+  right: 36px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 22, 0.78);
+  color: rgba(148, 163, 184, 0.78);
+  font-size: 11px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.agy-shell [data-testid="agent-response"]:hover > .agy-turn-copy,
+.agy-shell [data-testid="agent-response"] > .agy-turn-copy.copied {
+  opacity: 1;
+}
+.agy-shell [data-testid="agent-response"] > .agy-turn-copy:hover {
+  color: #ffffff;
+  border-color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.56);
+}
+.agy-shell [data-testid="agent-response"] > .agy-turn-copy.copied {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.56);
+  background: rgba(16, 185, 129, 0.14);
+}
+html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"] > .agy-turn-copy {
+  border-color: rgba(var(--agy-j-rgb, 56, 217, 240), 0.24);
+}
+html[data-agy-jarvis="1"] .agy-shell [data-testid="agent-response"] > .agy-turn-copy:hover {
+  border-color: var(--agy-j-accent, #38d9f0);
+  color: var(--agy-j-hi, #a5e4f5);
+}
+
+/* U5: Composer Context Hairline & Live WPM Whisper */
+#agy-comp-ctx-line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 1.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 6;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(var(--agy-accent-rgb, 148, 163, 184), 0.68), rgba(255, 255, 255, 0.85));
+  transition: transform 0.18s ease, opacity 0.24s ease;
+}
+#agy-comp-ctx-line[data-agy-active="1"] {
+  opacity: 0.78;
+}
+html[data-agy-jarvis="1"] #agy-comp-ctx-line {
+  background: linear-gradient(90deg, rgba(var(--agy-j-rgb, 56, 217, 240), 0.75), var(--agy-j-hi, #a5e4f5));
+}
+#agy-comp-wpm {
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  left: 88px;
+  top: -19px;
+  z-index: 10;
+  pointer-events: none;
+  font: 600 9.5px/1 'SF Mono', ui-monospace, Menlo, monospace;
+  letter-spacing: 0.05em;
+  color: rgba(226, 232, 240, 0.80);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+#agy-comp-wpm[data-agy-show="1"] {
+  opacity: 0.86;
+  transform: translateY(0);
+}
+html[data-agy-jarvis="1"] #agy-comp-wpm {
+  left: 238px;
+  right: auto;
+  top: -10px;
+  color: rgba(var(--agy-j-hi-rgb, 165, 228, 245), 0.90);
+}
+
+/* G5: Smart Scroll Auto-Fade for Edge Micro-HUD & Conv-Map */
+html[data-agy-smart-fade="1"] [data-main-content-body="true"][data-agy-scrolled="1"] #agy-micro-hud:not(:hover):not(:focus-within):not(.agy-hud-active) {
+  opacity: 0.18;
+}
+html[data-agy-smart-fade="1"] [data-main-content-body="true"][data-agy-scrolled="1"] #agy-conv-map:not(:hover) {
+  opacity: 0.42;
+}
+html[data-agy-smart-fade="1"] #agy-conv-map {
+  transition: opacity 0.22s ease;
+}
+
+/* U6: Spring Micro-Physics + U9: Active Thinking Shimmer */
+.agy-shell [data-testid="agent-response"] > .agy-turn-star,
+.agy-code-pill,
+#agy-micro-hud button {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.16s ease, color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.agy-shell [data-testid="agent-response"] > .agy-turn-star:active,
+.agy-shell [data-testid="agent-response"] > .agy-turn-copy:active,
+.agy-code-pill:active,
+#agy-micro-hud button:active {
+  transform: scale(0.92);
+}
+.agy-shell[data-agy-thinking="1"] [data-testid="agent-response"][data-agy-latest="1"] {
+  border-color: rgba(var(--agy-react-rgb, 148, 163, 184), 0.44) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--agy-react-rgb, 148, 163, 184), 0.22), 0 0 18px rgba(var(--agy-react-rgb, 148, 163, 184), 0.12) !important;
 }

@@ -30,6 +30,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     cycleNextScene,
     mountBootSequence,
     triggerSketchBloomReveal,
+    loadLazyModule,
   } = ctx;
 
   function ensureStudioStyles() {
@@ -117,32 +118,32 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     {
       id: 'frosted_obsidian',
       label: '✧ Frosted Obsidian',
-      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 18, videoSpeed: 0.75, dimming: 28, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'obsidian_ash', bubbleName: 'Frosted Obsidian', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 18, dimming: 28, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'storm_night',
       label: '🌌 Storm Night Sky',
-      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 24, videoSpeed: 0.85, dimming: 28, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'storm_indigo', bubbleName: 'Midnight Ink', inputStyle: 'obsidian_glass', vignette: 16, aiCardOpacity: 36, glowIntensity: 24, dimming: 28, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'dark_video_pro',
       label: '⚡ Mist Pines Pro',
-      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', vignette: 14, aiCardOpacity: 34, glowIntensity: 20, videoSpeed: 0.75, dimming: 26, uiRadius: 11, zebraTables: true }
+      cfg: { uiPalette: 'gothic_mist', bubbleName: 'Smoked Glass', inputStyle: 'smoked_float', vignette: 14, aiCardOpacity: 34, glowIntensity: 20, dimming: 26, uiRadius: 11, zebraTables: true }
     },
     {
       id: 'amber_study',
       label: '🕯 Amber Study Night',
-      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', vignette: 18, aiCardOpacity: 38, glowIntensity: 16, videoSpeed: 0.75, dimming: 32, uiRadius: 10, zebraTables: true }
+      cfg: { uiPalette: 'amber_dusk', bubbleName: 'Frosted Obsidian', inputStyle: 'pitch_stealth', vignette: 18, aiCardOpacity: 38, glowIntensity: 16, dimming: 32, uiRadius: 10, zebraTables: true }
     },
     {
       id: 'crimson_redteam',
       label: '🔴 Crimson Red Team',
-      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Crimson Noir', inputStyle: 'accent_bar', vignette: 20, aiCardOpacity: 40, glowIntensity: 28, videoSpeed: 0.75, dimming: 34, uiRadius: 9, zebraTables: true }
+      cfg: { uiPalette: 'crimson_noir', bubbleName: 'Crimson Noir', inputStyle: 'accent_bar', vignette: 20, aiCardOpacity: 40, glowIntensity: 28, dimming: 34, uiRadius: 9, zebraTables: true }
     },
     {
       id: 'oled_code_night',
       label: '🖤 OLED Code Night',
-      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', vignette: 24, aiCardOpacity: 46, glowIntensity: 0, videoSpeed: 0.5, dimming: 44, uiRadius: 7, codeFont: 'sf_mono', zebraTables: true }
+      cfg: { uiPalette: 'abyssal_pitch', bubbleName: 'Tactical Terminal', inputStyle: 'pitch_stealth', vignette: 24, aiCardOpacity: 46, glowIntensity: 0, dimming: 44, uiRadius: 7, codeFont: 'sf_mono', zebraTables: true }
     }
   ];
 
@@ -322,9 +323,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const searchIn = backdrop.querySelector('#agy-studio-search');
       const normVi = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
       const STUDIO_TAB_HINTS = [
-        ['media', '🎬 Nền & Video', 'video nen backdrop dim toi vignette toc do speed upload thu vien anh poster xoay trong tam focal framing diem nhin'],
+        ['media', '🎬 Nền & Video', 'video nen backdrop dim toi vignette upload thu vien anh poster trong tam focal framing diem nhin'],
         ['style', '🎨 Màu & Khung', 'mau palette bubble khung chat composer font glass kinh opacity bo goc radius avatar table vien hairline obsidian storm aurora'],
-        ['ux', '✨ Trải nghiệm', 'jarvis chroma energy malibu mark85 friday bifrost kimoyo tungsten tri-color pet kuro drone am thanh amb-5 nhac pomodoro dong ho micro-hud hud stealth tactical full boot intro ram voice mute pin battery doc compact balanced editorial greeting loi chao'],
+        ['ux', '✨ Trải nghiệm', 'jarvis chroma energy malibu mark85 friday bifrost kimoyo tungsten tri-color pet kuro drone am thanh amb-5 nhac dong ho clock orbital editorial minimal zen c1 u10 micro-hud hud stealth tactical full boot intro ram voice mute pin battery doc compact balanced editorial greeting loi chao'],
       ];
       const ITEM_SEL = '.agy-st-tile, .agy-pal-card, .agy-preset-card, .agy-hud-card, .agy-read-preset-card, .agy-jarvis-skin-btn, .agy-bubble-card, .agy-input-card';
       const applyStudioSearch = () => {
@@ -454,8 +455,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         if (window.__AGY_STUDIO_GC_T__) clearTimeout(window.__AGY_STUDIO_GC_T__);
         window.__AGY_STUDIO_GC_T__ = setTimeout(() => {
           window.__AGY_STUDIO_GC_T__ = 0;
-          if (!document.getElementById('agy-custom-theme-modal-backdrop') && typeof ctx.releaseOneShotModule === 'function') {
-            ctx.releaseOneShotModule('studio');
+          if (!document.getElementById('agy-custom-theme-modal-backdrop')) {
+            window.__AGY_STUDIO_INST__ = null;
+            const sc = document.getElementById('agy-studio-craft-style');
+            if (sc) sc.remove();
+            if (typeof ctx.releaseOneShotModule === 'function') ctx.releaseOneShotModule('studio');
           }
         }, 15000);
       };
@@ -587,7 +591,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     const darkInputEntries = Object.entries(INPUT_STYLES).filter(([, it]) => it.isDarkPack);
     const classicInputEntries = Object.entries(INPUT_STYLES).filter(([, it]) => !it.isDarkPack);
-    const speedChoices = [0.5, 0.75, 1.0, 1.25];
     const activeMediaKey = getActiveMediaKey(st);
     const hasCurrentMediaProfile = Boolean(activeMediaKey && st.mediaProfiles && st.mediaProfiles[activeMediaKey]);
     const batInfo = window.__AGY_BATTERY_INFO__;
@@ -633,6 +636,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const pvVigA = Math.min(0.85, Math.max(0, (Number(st.vignette) || 0) / 100)).toFixed(2);
     const pvAiA = Math.min(0.90, Math.max(0.18, (Number(st.aiCardOpacity) || 48) / 100)).toFixed(2);
     const pvOvRgb = mainTheme.overlayRgb || '7, 10, 16';
+    const curClkStyle = (() => {
+      if (typeof window.__AGY_GET_CLOCK_STYLE__ === 'function') return window.__AGY_GET_CLOCK_STYLE__();
+      try {
+        const v = localStorage.getItem('agy_clock_style_v1');
+        return (v === 'minimal' || v === 'orbital') ? v : 'editorial';
+      } catch (e) { return 'editorial'; }
+    })();
 
     container.innerHTML = `
       <div id="agy-studio-tabs" class="agy-st-tabs" role="tablist" aria-label="Studio Sections">
@@ -677,13 +687,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 11.5px; color: #94a3b8;">Tốc độ:</span>
-                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.34);">
-                  ${speedChoices.map((spd, idx) => {
-                    const active = Math.abs((st.videoSpeed || 1) - spd) < 0.05;
-                    return `<button type="button" class="agy-speed-btn" data-speed="${spd}" style="padding: 3.5px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? 'border-left: 1px solid rgba(255,255,255,0.10);' : ''} background: ${active ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${active ? '#ffffff' : '#a1a1aa'}; font-weight: ${active ? '600' : '400'};">${spd}×</button>`;
-                  }).join('')}
-                </div>
                 <button id="agy-video-pause-btn" type="button" title="Tạm dừng / phát tiếp video nền (⌃⌥P)" style="padding: 4px 10px; border-radius: 7px; background: ${st.videoPaused ? 'rgba(251,191,36,0.16)' : 'rgba(255,255,255,0.07)'}; border: 1px solid ${st.videoPaused ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.14)'}; color: ${st.videoPaused ? '#fde68a' : '#e4e4e7'}; font-size: 11.5px; cursor: pointer;">
                   ${st.videoPaused ? '▶ Tiếp tục' : '⏸ Dừng'}
                 </button>
@@ -693,7 +696,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 </label>
               </div>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nhớ bảng màu, độ tối, Vignette &amp; tốc độ riêng cho từng video">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8; cursor: pointer;" title="Tự nhớ bảng màu, độ tối &amp; Vignette riêng cho từng video">
                   <input id="agy-autoprofile-toggle" type="checkbox" ${st.autoMediaProfile ? 'checked' : ''} />
                   Nhớ theo Video
                 </label>
@@ -729,16 +732,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                   Bão hòa <input id="agy-vsat-slider" type="range" min="50" max="130" value="${st.videoSaturate}" style="width: 66px;" />
                   <strong id="agy-vsat-val" style="min-width: 34px; color: #e4e4e7;">${st.videoSaturate}%</strong>
-                </label>
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;" title="Tự chuyển mượt giữa các cảnh 4K trong thư viện (0 nháy đen nhờ A/B Buffer)">
-                  Tự xoay cảnh:
-                  <select id="agy-scene-rotate-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; cursor: pointer;">
-                    <option value="off" ${st.sceneRotate === 'off' ? 'selected' : ''}>Tắt</option>
-                    <option value="daynight" ${st.sceneRotate === 'daynight' ? 'selected' : ''}>Theo khung giờ (Sáng/Chiều/Đêm)</option>
-                    <option value="15m" ${st.sceneRotate === '15m' ? 'selected' : ''}>Mỗi 15 phút</option>
-                    <option value="30m" ${st.sceneRotate === '30m' ? 'selected' : ''}>Mỗi 30 phút</option>
-                    <option value="session" ${st.sceneRotate === 'session' ? 'selected' : ''}>Mỗi phiên mở</option>
-                  </select>
                 </label>
                 <button id="agy-next-scene-btn" type="button" title="Chuyển mượt sang video/ảnh tiếp theo (⌃⌥N)" style="padding: 3.5px 9px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #f8fafc; font-size: 11.5px; cursor: pointer;">⏭ Đổi cảnh</button>
               </div>
@@ -996,8 +989,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           </div>
 
           <div class="agy-st-card">
-            <div class="agy-st-sec-title">Immersive Focus Studio (Âm thanh nền 0 MB &amp; Pomodoro)</div>
-            <div class="agy-st-sec-sub">Âm thanh Web Audio API sinh trực tiếp không tốn ổ cứng, tự dịu khi rời cửa sổ; kèm bộ đếm Focus tích hợp trên Edge Micro-HUD.</div>
+            <div class="agy-st-sec-title">Immersive Focus Studio (Âm thanh nền 0 MB &amp; Đồng hồ Home)</div>
+            <div class="agy-st-sec-sub">Âm thanh Web Audio API sinh trực tiếp không tốn ổ cứng, tự dịu khi rời cửa sổ; kèm tùy chọn kiểu đồng hồ màn hình Home.</div>
             <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
                 Âm thanh nền:
@@ -1013,17 +1006,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <strong id="agy-amb-vol-val" style="min-width: 32px; color: #f8fafc;">${st.ambientVol}%</strong>
               </label>
             </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
-                Pomodoro:
-                <select id="agy-pomo-preset-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3.5px 9px; font-size: 11.5px; cursor: pointer;">
-                  <option value="25/5" ${st.pomoPreset === '25/5' ? 'selected' : ''}>25 / 5 phút (Chuẩn)</option>
-                  <option value="50/10" ${st.pomoPreset === '50/10' ? 'selected' : ''}>50 / 10 phút (Deep Work)</option>
-                  <option value="15/3" ${st.pomoPreset === '15/3' ? 'selected' : ''}>15 / 3 phút (Sprint)</option>
+                Kiểu đồng hồ Home (C1):
+                <select id="agy-clock-style-select" style="background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3.5px 9px; font-size: 11.5px; cursor: pointer;">
+                  <option value="editorial" ${curClkStyle === 'editorial' ? 'selected' : ''}>◈ Editorial Clock (SF Pro Light)</option>
+                  <option value="orbital" ${curClkStyle === 'orbital' ? 'selected' : ''}>◔ Orbital 24h (SF Mono · Cung Mặt Trời/Trăng)</option>
+                  <option value="minimal" ${curClkStyle === 'minimal' ? 'selected' : ''}>◯ Minimal Zen (SF Mono Light · Tối giản)</option>
                 </select>
               </label>
-              <button id="agy-pomo-toggle-btn" type="button" style="padding: 4.5px 11px; border-radius: 7px; background: rgba(255,255,255,0.10); border: 1px solid ${mainTheme.borderColor}; color: #f8fafc; font-size: 11.5px; font-weight: 500; cursor: pointer;">⏱ Bắt đầu / Tạm dừng</button>
-              <button id="agy-pomo-reset-btn" type="button" style="padding: 4.5px 10px; border-radius: 7px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11.5px; cursor: pointer;">↺ Đặt lại</button>
+              <span style="font-size: 10.5px; color: #64748b;">Mẹo: Bấm thẳng đồng hồ Home để đổi kiểu</span>
             </div>
           </div>
 
@@ -1042,7 +1034,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <input id="agy-jarvis-bg-toggle" type="checkbox" ${st.jarvisBackdrop ? 'checked' : ''} />
                   Nền 3D WebGL2
                 </label>
-                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer; white-space: nowrap; flex-shrink: 0;" title="J.A.R.V.I.S. báo ngắn bằng giọng Anh khi bật Mode, xong tác vụ dài hoặc hết phiên Pomodoro">
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cbd5e1; cursor: pointer; white-space: nowrap; flex-shrink: 0;" title="J.A.R.V.I.S. báo ngắn bằng giọng Anh khi bật Mode hoặc xong tác vụ dài">
                   <input id="agy-jarvis-voice-toggle" type="checkbox" ${st.jarvisVoiceCues !== false ? 'checked' : ''} />
                   Voice Cues
                 </label>
@@ -1072,6 +1064,28 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                   <input id="agy-jarvis-chroma-slider" type="range" min="70" max="140" step="2" value="${st.jarvisChroma || 94}" style="width: 66px;" />
                   <strong id="agy-jarvis-chroma-val" style="min-width: 30px; color: #f8fafc;">${st.jarvisChroma || 94}%</strong>
                 </label>
+                <select id="agy-jarvis-ignition-select" title="Hiệu ứng khởi tạo lõi J.A.R.V.I.S. sau Boot Intro" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="v4" ${st.jarvisIgnition !== 'v1' && st.jarvisIgnition !== 'off' ? 'selected' : ''}>⚡ V4 Zone Storm</option>
+                  <option value="v1" ${st.jarvisIgnition === 'v1' ? 'selected' : ''}>◈ V1 Neural Wake</option>
+                  <option value="off" ${st.jarvisIgnition === 'off' ? 'selected' : ''}>Tắt Ignition</option>
+                </select>
+                <button id="agy-jarvis-ignite-btn" type="button" title="Chạy thử hiệu ứng khởi tạo lõi ngay" style="flex-shrink: 0; background: rgba(56,217,240,0.12); color: #bae6fd; border: 1px solid rgba(56,217,240,0.36); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">▶ Test Lõi</button>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1; white-space: nowrap; cursor: pointer;" title="Tia sét V-ARC tự nhiên, tương tác gõ phím & giữ chuột tạo dòng plasma">
+                  <input id="agy-jarvis-arcs-toggle" type="checkbox" ${st.jarvisArcs !== false ? 'checked' : ''} /> ⚡ Tia sét V-ARC
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1; white-space: nowrap; cursor: pointer;" title="Âm thanh tia sét V-ARC chuẩn AB-2 (Silk Whisper + Distant Thunder, chặn đỉnh 5.2 kHz)">
+                  <input id="agy-jarvis-arc-sfx-toggle" type="checkbox" ${st.jarvisArcSfx !== false ? 'checked' : ''} /> 🔊 Tiếng sét AB-2
+                </label>
+                <select id="agy-jarvis-arc-sfx-scope" title="Phạm vi phát tiếng sét V-ARC (AB-2)" style="flex-shrink: 0; background: rgba(0,0,0,0.44); color: #f4f4f5; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">
+                  <option value="all" ${st.jarvisArcSfxScope !== 'active' ? 'selected' : ''}>Tất cả (Êm)</option>
+                  <option value="active" ${st.jarvisArcSfxScope === 'active' ? 'selected' : ''}>Chỉ Surge/Hold</option>
+                </select>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #cbd5e1; white-space: nowrap; flex-shrink: 0;" title="Âm lượng riêng tiếng sét V-ARC AB-2 (mặc định 35%)">
+                  Sét
+                  <input id="agy-jarvis-arc-sfx-vol" type="range" min="5" max="100" step="5" value="${Number.isFinite(Number(st.jarvisArcSfxVol)) ? st.jarvisArcSfxVol : 35}" style="width: 62px;" />
+                  <strong id="agy-jarvis-arc-sfx-vol-val" style="min-width: 30px; color: #f8fafc;">${Number.isFinite(Number(st.jarvisArcSfxVol)) ? st.jarvisArcSfxVol : 35}%</strong>
+                </label>
+                <button id="agy-jarvis-arc-sfx-test" type="button" title="Bắn 1 tia sét Surge để nghe thử tiếng AB-2 ngay" style="flex-shrink: 0; background: rgba(56,217,240,0.12); color: #bae6fd; border: 1px solid rgba(56,217,240,0.36); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;">▶ Thử sét</button>
               </div>
             </div>
             <div class="agy-hud-preview-grid">
@@ -1139,7 +1153,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Composer Pet (Kuro / Drone)</div><div style="font-size: 10.5px; color: #94a3b8;">Pet tương tác trên thanh chat · tự biến hình theo Mode</div></div>
                 <input id="agy-pet-toggle" type="checkbox" ${st.composerPet !== false ? 'checked' : ''} />
               </label>
-              <label class="agy-st-tile" title="Thanh điều khiển mini kín đáo ở góc trên phải khung chat (Video, Âm thanh, Pomodoro, Zen, Studio Dock)">
+              <label class="agy-st-tile" title="Thanh điều khiển mini kín đáo ở góc trên phải khung chat (Video, Âm thanh, Zen, Studio Dock)">
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Edge Micro-HUD</div><div style="font-size: 10.5px; color: #94a3b8;">Thanh điều khiển 1 chạm kín đáo góc trên phải</div></div>
                 <input id="agy-microhud-toggle" type="checkbox" ${st.microHud ? 'checked' : ''} />
               </label>
@@ -1148,7 +1162,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <input id="agy-uicraft-toggle" type="checkbox" ${st.uiCraft ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile" title="Hiển thị đồng hồ mảnh kiểu macOS Lock Screen trên màn hình New Conversation">
-                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ambient Zen Clock</div><div style="font-size: 10.5px; color: #94a3b8;">Đồng hồ + Telemetry Inspector (bấm pill để soi RAM)</div></div>
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Ambient Zen Clock</div><div style="font-size: 10.5px; color: #94a3b8;">Editorial / Orbital 24h / Zen + Telemetry Inspector (bấm pill để soi RAM)</div></div>
                 <input id="agy-clock-toggle" type="checkbox" ${st.ambientClock ? 'checked' : ''} />
               </label>
               <label class="agy-st-tile" title="Hiệu ứng chiều sâu 120Hz nhẹ theo con trỏ chuột trên màn hình Home (tự ngắt khi vào chat)">
@@ -1203,6 +1217,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Tự nén Video &gt;15MB</div><div style="font-size: 10.5px; color: #94a3b8;">Apple VideoToolbox HEVC (giữ chuẩn 4K / 2K chọn bên dưới)</div></div>
                 <input id="agy-autoopt-toggle" type="checkbox" ${st.autoOptUpload ? 'checked' : ''} />
               </label>
+              <label class="agy-st-tile" title="Bộ lọc quang học hổ phách dịu mắt cho cả Obsidian &amp; J.A.R.V.I.S. — giữ nguyên lõi 3D và hình nền động (⌃⌥E)">
+                <div><div style="font-size: 12px; font-weight: 500; color: #fde68a;">Golden Amber Eye-Care (⌃⌥E)</div><div style="font-size: 10.5px; color: #94a3b8;">Tông ấm dịu mắt cho cả 2 Mode · giữ lõi &amp; nền động</div></div>
+                <input id="agy-eyecare-toggle" type="checkbox" ${st.eyeCareAmber ? 'checked' : ''} />
+              </label>
+              <label class="agy-st-tile" title="Tự làm mờ nhẹ HUD &amp; Telemetry Ticker khi cuộn sâu đọc hội thoại">
+                <div><div style="font-size: 12px; font-weight: 500; color: #f1f5f9;">Smart Chrome Auto-Fade</div><div style="font-size: 10.5px; color: #94a3b8;">Làm mờ nhẹ Micro-HUD &amp; Ticker khi cuộn xuống</div></div>
+                <input id="agy-smartfade-toggle" type="checkbox" ${st.smartFadeChrome !== false ? 'checked' : ''} />
+              </label>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07);">
               <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #d4d4d8;">
@@ -1235,7 +1257,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Intro (IN-2)</button>
                 <button id="agy-replay-jarvis-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.42); color: #fde68a; font-size: 11.5px; cursor: pointer;">◈ J.A.R.V.I.S. Intro (IJ-2)</button>
                 <button id="agy-studio-open-scratch" type="button" style="padding: 4px 9px; border-radius: 7px; background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34); color: #bae6fd; font-size: 11.5px; cursor: pointer;">⌘ Scratch (⌃⌥D)</button>
-                <button id="agy-studio-open-radial" type="button" style="padding: 4px 9px; border-radius: 7px; background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34); color: #bae6fd; font-size: 11.5px; cursor: pointer;">◎ Radial (⌃⌥Space)</button>
                 <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Replay Vẽ Nền</button>
                 <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">Câu chào Custom ▾</button>
               </div>
@@ -1515,16 +1536,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (vsatVal) vsatVal.textContent = v + '%';
         applyTheme({ videoSaturate: v }, { debounceSave: true });
-      });
-    }
-
-    const sceneRotSel = container.querySelector('#agy-scene-rotate-select');
-    if (sceneRotSel) {
-      sceneRotSel.addEventListener('change', (e) => {
-        const mode = e.target.value || 'off';
-        applyTheme({ sceneRotate: mode });
-        const labels = { off: 'Tắt', daynight: 'Theo khung giờ', '15m': 'Mỗi 15 phút', '30m': 'Mỗi 30 phút', session: 'Mỗi phiên mở' };
-        if (showQuickToast) showQuickToast(`⏭ Tự xoay cảnh: ${labels[mode] || mode}`);
       });
     }
 
@@ -1809,7 +1820,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const next = Boolean(e.target.checked);
         applyTheme({ jarvisMode: next }, { crossfade: true });
         if (showQuickToast) showQuickToast(next ? '◈ J.A.R.V.I.S. HUD Mode: BẬT (⌃⌥J)' : '◈ J.A.R.V.I.S. HUD Mode: TẮT');
-        renderThemePanels(container);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (container && container.isConnected) renderThemePanels(container);
+        }));
       });
     }
 
@@ -1911,6 +1924,121 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = Math.max(70, Math.min(140, parseInt(e.target.value, 10) || 94));
         if (jarvisChromaVal) jarvisChromaVal.textContent = `${v}%`;
         applyTheme(getState().jarvisMode ? { jarvisChroma: v } : { jarvisMode: true, jarvisChroma: v }, { debounceSave: true });
+      });
+    }
+
+    const jarvisIgnSel = container.querySelector('#agy-jarvis-ignition-select');
+    if (jarvisIgnSel) {
+      jarvisIgnSel.addEventListener('change', (e) => {
+        const mode = ['v4', 'v1', 'off'].includes(e.target.value) ? e.target.value : 'v4';
+        applyTheme({ jarvisIgnition: mode });
+        if (showQuickToast) showQuickToast(`⚡ J.A.R.V.I.S. Post-Boot Ignition: ${mode.toUpperCase()}`);
+      });
+    }
+
+    const jarvisIgnBtn = container.querySelector('#agy-jarvis-ignite-btn');
+    if (jarvisIgnBtn) {
+      jarvisIgnBtn.addEventListener('click', () => {
+        const cur = getState();
+        const mode = cur.jarvisIgnition === 'v1' ? 'v1' : 'v4';
+        if (!cur.jarvisMode) applyTheme({ jarvisMode: true }, { crossfade: true });
+        let tries = 0;
+        const fire = () => {
+          if (typeof window.__AGY_JARVIS_IGNITE__ === 'function') {
+            window.__AGY_JARVIS_IGNITE__(mode);
+            if (showQuickToast) showQuickToast(`⚡ Khởi tạo lõi J.A.R.V.I.S. (${mode.toUpperCase()})`);
+            return;
+          }
+          if (++tries < 18) setTimeout(fire, 120);
+        };
+        setTimeout(fire, cur.jarvisMode ? 20 : 180);
+      });
+    }
+
+    const jarvisArcsToggle = container.querySelector('#agy-jarvis-arcs-toggle');
+    if (jarvisArcsToggle) {
+      jarvisArcsToggle.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        applyTheme({ jarvisArcs: on });
+        if (showQuickToast) showQuickToast(on ? '⚡ Tia sét V-ARC: BẬT' : '⚡ Tia sét V-ARC: TẮT');
+      });
+    }
+
+    const jarvisArcSfxToggle = container.querySelector('#agy-jarvis-arc-sfx-toggle');
+    if (jarvisArcSfxToggle) {
+      jarvisArcSfxToggle.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        applyTheme({ jarvisArcSfx: on });
+        if (showQuickToast) showQuickToast(on ? '🔊 Tiếng sét AB-2: BẬT' : '🔇 Tiếng sét AB-2: TẮT');
+      });
+    }
+
+    const jarvisArcSfxScope = container.querySelector('#agy-jarvis-arc-sfx-scope');
+    if (jarvisArcSfxScope) {
+      jarvisArcSfxScope.addEventListener('change', (e) => {
+        const val = e.target.value === 'active' ? 'active' : 'all';
+        applyTheme({ jarvisArcSfxScope: val });
+        if (showQuickToast) {
+          showQuickToast(val === 'active' ? '⚡ Tiếng sét AB-2: Chỉ Surge, V4 & Plasma Hold' : '⚡ Tiếng sét AB-2: Phát tất cả ở mức êm');
+        }
+      });
+    }
+
+    const jarvisArcSfxVol = container.querySelector('#agy-jarvis-arc-sfx-vol');
+    const jarvisArcSfxVolVal = container.querySelector('#agy-jarvis-arc-sfx-vol-val');
+    if (jarvisArcSfxVol) {
+      jarvisArcSfxVol.addEventListener('input', (e) => {
+        const v = Math.max(5, Math.min(100, parseInt(e.target.value, 10) || 35));
+        if (jarvisArcSfxVolVal) jarvisArcSfxVolVal.textContent = `${v}%`;
+        applyTheme({ jarvisArcSfxVol: v }, { debounceSave: true });
+      });
+    }
+
+    const jarvisArcSfxTest = container.querySelector('#agy-jarvis-arc-sfx-test');
+    if (jarvisArcSfxTest) {
+      jarvisArcSfxTest.addEventListener('click', () => {
+        const cur = getState();
+        if (cur.masterMute || cur.bootSfx === false) {
+          if (showQuickToast) showQuickToast(cur.masterMute ? '🔇 Đang bật Master Mute — hãy tắt Mute để nghe thử' : '🔇 Đang tắt Âm thanh hiệu ứng — hãy bật lại để nghe thử');
+          return;
+        }
+        const patch = {};
+        if (!cur.jarvisMode) patch.jarvisMode = true;
+        if (cur.jarvisArcs === false) {
+          patch.jarvisArcs = true;
+          if (jarvisArcsToggle) jarvisArcsToggle.checked = true;
+        }
+        if (cur.jarvisArcSfx === false) {
+          patch.jarvisArcSfx = true;
+          if (jarvisArcSfxToggle) jarvisArcSfxToggle.checked = true;
+        }
+        if (Object.keys(patch).length) applyTheme(patch, { crossfade: Boolean(patch.jarvisMode) });
+        let tries = 0;
+        const fire = () => {
+          if (typeof window.__AGY_JARVIS_TRIGGER_ARC__ === 'function' && (window.__AGY_JARVIS_WORKER_ACTIVE__ || tries >= 4)) {
+            window.__AGY_JARVIS_TRIGGER_ARC__(3);
+            if (showQuickToast) showQuickToast('🔊 Thử tiếng sét AB-2 (Surge + Sấm xa)');
+            return;
+          }
+          if (++tries < 18) setTimeout(fire, 120);
+        };
+        setTimeout(fire, patch.jarvisMode ? 180 : 20);
+      });
+    }
+
+    const eyeCareToggle = container.querySelector('#agy-eyecare-toggle');
+    if (eyeCareToggle) {
+      eyeCareToggle.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        applyTheme({ eyeCareAmber: on });
+        if (showQuickToast) showQuickToast(on ? '🟠 Golden Amber Eye-Care: BẬT (⌃⌥E)' : '🟠 Golden Amber Eye-Care: TẮT');
+      });
+    }
+
+    const smartFadeToggle = container.querySelector('#agy-smartfade-toggle');
+    if (smartFadeToggle) {
+      smartFadeToggle.addEventListener('change', (e) => {
+        applyTheme({ smartFadeChrome: Boolean(e.target.checked) });
       });
     }
 
@@ -2029,6 +2157,19 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ ambientClock: e.target.checked });
       });
     }
+    const clockStyleSel = container.querySelector('#agy-clock-style-select');
+    if (clockStyleSel) {
+      clockStyleSel.addEventListener('change', (e) => {
+        const v = e.target.value;
+        if (!getState().ambientClock) applyTheme({ ambientClock: true });
+        if (typeof window.__AGY_SET_CLOCK_STYLE__ === 'function') {
+          window.__AGY_SET_CLOCK_STYLE__(v, false);
+        } else {
+          try { localStorage.setItem('agy_clock_style_v1', v); } catch (err) {}
+          if (showQuickToast) showQuickToast(`Đồng hồ Home: ${v === 'orbital' ? 'Orbital 24h' : (v === 'minimal' ? 'Minimal Zen' : 'Editorial Clock')}`);
+        }
+      });
+    }
     const parallaxToggle = container.querySelector('#agy-parallax-toggle');
     if (parallaxToggle) {
       parallaxToggle.addEventListener('change', (e) => {
@@ -2062,25 +2203,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         const v = parseInt(e.target.value, 10);
         if (ambVolVal) ambVolVal.textContent = v + '%';
         applyTheme({ ambientVol: v }, { debounceSave: true });
-      });
-    }
-    const pomoSel = container.querySelector('#agy-pomo-preset-select');
-    if (pomoSel) {
-      pomoSel.addEventListener('change', (e) => {
-        applyTheme({ pomoPreset: e.target.value });
-        if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(true);
-      });
-    }
-    const pomoToggleBtn = container.querySelector('#agy-pomo-toggle-btn');
-    if (pomoToggleBtn) {
-      pomoToggleBtn.addEventListener('click', () => {
-        if (typeof window.__AGY_POMO_TOGGLE__ === 'function') window.__AGY_POMO_TOGGLE__();
-      });
-    }
-    const pomoResetBtn = container.querySelector('#agy-pomo-reset-btn');
-    if (pomoResetBtn) {
-      pomoResetBtn.addEventListener('click', () => {
-        if (typeof window.__AGY_POMO_RESET__ === 'function') window.__AGY_POMO_RESET__(false);
       });
     }
     const lhSlider = container.querySelector('#agy-lh-slider');
@@ -2165,20 +2287,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         renderThemePanels(container);
       });
     }
-
-    container.querySelectorAll('.agy-speed-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const spd = parseFloat(btn.dataset.speed);
-        if (!Number.isFinite(spd)) return;
-        applyTheme({ videoSpeed: spd });
-        container.querySelectorAll('.agy-speed-btn').forEach((b) => {
-          const isSel = Math.abs(parseFloat(b.dataset.speed) - spd) < 0.05;
-          b.style.background = isSel ? 'rgba(255,255,255,0.18)' : 'transparent';
-          b.style.color = isSel ? '#ffffff' : '#a1a1aa';
-          b.style.fontWeight = isSel ? '600' : '400';
-        });
-      });
-    });
 
     const vigSlider = container.querySelector('#agy-vig-slider');
     const vigVal = container.querySelector('#agy-vig-val');
@@ -2387,13 +2495,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       studioScratchBtn.addEventListener('click', () => {
         closeHostModalsForPreview();
         if (typeof window.__AGY_TOGGLE_SCRATCH__ === 'function') window.__AGY_TOGGLE_SCRATCH__();
-      });
-    }
-    const studioRadialBtn = container.querySelector('#agy-studio-open-radial');
-    if (studioRadialBtn) {
-      studioRadialBtn.addEventListener('click', () => {
-        closeHostModalsForPreview();
-        if (typeof window.__AGY_TOGGLE_RADIAL__ === 'function') window.__AGY_TOGGLE_RADIAL__();
       });
     }
     const replayRevealBtn = container.querySelector('#agy-replay-reveal-btn');
@@ -2714,7 +2815,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         aiCardOpacity: 36,
         glowIntensity: 100,
         vignette: 16,
-        videoSpeed: 1.0,
         videoPaused: false,
         focusMode: false,
         uiRadius: 12,
@@ -2753,8 +2853,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         homeParallax: true,
         microHud: true,
         ambientSound: 'off',
-        ambientVol: 28,
-        pomoPreset: '25/5'
+        ambientVol: 28
       });
       window.__AGY_GREETING_NEED_FRESH__ = true;
       syncEmptyGreeting();

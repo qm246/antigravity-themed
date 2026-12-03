@@ -121,6 +121,9 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     let vSec = 2.4;
     let startTs = 0, rafId = 0, running = false;
     let voiceLvl = 0, smoothVoice = 0;
+    let arcsEnabled = true;
+    const introBolts = [];
+    let nextArcAt = 0.52, didS3 = false;
 
     const N_SEGS_1 = [[0, 1.9, 1], [2.4, 4.4, 0.72], [4.9, 6.0, 0.85]];
     const N_SEGS_2 = [[0.2, 2.3, 0.9], [3.2, 5.4, 0.82]];
@@ -263,6 +266,164 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
           const p = 3.5 / (3.5 + z1 * invR * 0.55);
           ctx2d.drawImage(beadSpr, cx + (x0 * cZ - y1 * sZ) * p - 10, cy + (x0 * sZ + y1 * cZ) * p - 10, 20, 20);
         }
+      }
+    }
+
+    function smoothChaikinWeighted(pts, w = 0.80) {
+      if (pts.length < 3) return pts;
+      const iw = 1.0 - w;
+      const out = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        out.push([a[0] * w + b[0] * iw, a[1] * w + b[1] * iw]);
+        out.push([a[0] * iw + b[0] * w, a[1] * iw + b[1] * w]);
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    function buildKineticBoltPoints(x0, y0, x1, y1, jitter, depth, bendX = 0, bendY = 0) {
+      const mx = (x0 + x1) * 0.5 + bendX, my = (y0 + y1) * 0.5 + bendY;
+      let pts = [[x0, y0], [mx, my], [x1, y1]];
+      let amp = jitter * 0.56;
+      for (let d = 0; d < depth; d++) {
+        const next = [pts[0]];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b[0] - a[0], dy = b[1] - a[1], ln = Math.hypot(dx, dy) || 1;
+          const nx = -dy / ln, ny = dx / ln;
+          const r = (Math.random() - 0.5) * 2.0;
+          const shaped = Math.sign(r) * Math.pow(Math.abs(r), 0.74);
+          next.push([(a[0] + b[0]) * 0.5 + nx * shaped * amp, (a[1] + b[1]) * 0.5 + ny * shaped * amp]);
+          next.push(b);
+        }
+        pts = next;
+        amp *= 0.48;
+      }
+      return smoothChaikinWeighted(pts, 0.80);
+    }
+
+    function boltEnvelope(age) {
+      if (age < 0.12) {
+        const p = age / 0.12;
+        return { tipU: Math.max(0.08, 1.0 - Math.pow(1.0 - p, 2.2)), alpha: 0.78 + p * 0.35, wBoost: 0.88 + p * 0.20 };
+      }
+      if (age < 0.24) {
+        const p = (age - 0.12) / 0.12;
+        return { tipU: 1.0, alpha: 1.42 - p * 0.20, wBoost: 1.22 - p * 0.11 };
+      }
+      if (age < 0.31) return { tipU: 1.0, alpha: 0.28, wBoost: 0.82 };
+      if (age < 0.45) {
+        const p = (age - 0.31) / 0.14;
+        return { tipU: 1.0, alpha: 1.08 - p * 0.24, wBoost: 1.06 - p * 0.08 };
+      }
+      const tail = Math.max(0, (age - 0.45) / 0.55);
+      return { tipU: 1.0, alpha: Math.max(0, 0.84 * Math.exp(-tail * 3.8)), wBoost: Math.max(0.58, 1.0 - tail * 0.40) };
+    }
+
+    function projectGimbalPt(rad, tx, tz, a) {
+      const cX = Math.cos(tx), sX = Math.sin(tx), cZ = Math.cos(tz), sZ = Math.sin(tz);
+      const invR = 1 / Math.max(1, rad);
+      const x0 = Math.cos(a) * rad, y0 = Math.sin(a) * rad;
+      const y1 = y0 * cX, z1 = y0 * sX;
+      const p = 3.5 / (3.5 + z1 * invR * 0.55);
+      return [cx + (x0 * cZ - y1 * sZ) * p, cy + (x0 * sZ + y1 * cZ) * p];
+    }
+
+    function spawnIntroBolt(now, x0, y0, x1, y1, durMs, widthPx, jitterPx, forks, bendX, bendY, alphaMul = 0.92, colType = 0) {
+      if (introBolts.length >= 10) introBolts.shift();
+      const pts = buildKineticBoltPoints(x0, y0, x1, y1, jitterPx, 3, bendX, bendY);
+      const branches = [{ pts, w: widthPx, minU: 0, aMul: alphaMul, col: colType }];
+      for (let f = 0; f < forks; f++) {
+        const idx = Math.min(pts.length - 2, Math.max(2, Math.floor((0.24 + f * 0.28 + Math.random() * 0.14) * pts.length)));
+        const a = pts[idx], b = pts[idx + 1];
+        const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) + (0.42 + Math.random() * 0.34) * (f % 2 ? -1 : 1);
+        const fLen = (0.28 + Math.random() * 0.26) * Math.hypot(x1 - x0, y1 - y0);
+        const tPts = buildKineticBoltPoints(a[0], a[1], a[0] + Math.cos(ang) * fLen, a[1] + Math.sin(ang) * fLen, jitterPx * 0.38, 2, 0, 0);
+        branches.push({ pts: tPts, w: widthPx * 0.54, minU: idx / pts.length, aMul: alphaMul * 0.72, col: 1 - colType });
+      }
+      introBolts.push({ born: now, dur: durMs, branches });
+    }
+
+    function strokeTaperedSubpath(pts, startIdx, endIdx, lw, strokeCol, alpha) {
+      if (endIdx <= startIdx || alpha <= 0.01) return;
+      ctx2d.beginPath();
+      ctx2d.moveTo(pts[startIdx][0], pts[startIdx][1]);
+      for (let i = startIdx + 1; i <= endIdx; i++) ctx2d.lineTo(pts[i][0], pts[i][1]);
+      ctx2d.strokeStyle = strokeCol;
+      ctx2d.lineWidth = lw;
+      ctx2d.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx2d.stroke();
+    }
+
+    function drawIntroBolts(tSec, now) {
+      if (!introBolts.length) return;
+      ctx2d.lineCap = 'round';
+      ctx2d.lineJoin = 'round';
+      for (let p = introBolts.length - 1; p >= 0; p--) {
+        const b = introBolts[p];
+        const age = (now - b.born) / b.dur;
+        if (age >= 1.0) { introBolts.splice(p, 1); continue; }
+        const env = boltEnvelope(age);
+        const shimmer = 0.88 + 0.12 * Math.sin(tSec * 44.0 + p * 2.1);
+        for (let bi = 0; bi < b.branches.length; bi++) {
+          const br = b.branches[bi];
+          if (env.tipU < br.minU) continue;
+          const locP = Math.min(1.0, (env.tipU - br.minU) / Math.max(0.05, 1.0 - br.minU));
+          const endIdx = Math.max(1, Math.floor((br.pts.length - 1) * locP));
+          const baseA = Math.min(1.0, env.alpha * br.aMul * shimmer);
+          const col = br.col === 0 ? p1Solid : p2Solid;
+          const w0 = br.w * env.wBoost;
+          const s1 = Math.max(1, Math.floor(endIdx * 0.28));
+          const s2 = Math.max(s1, Math.floor(endIdx * 0.68));
+          // Pass 1: Wide outer mist glow
+          const pw1 = w0 * 5.2, a1 = baseA * 0.18;
+          strokeTaperedSubpath(br.pts, 0, s1, pw1 * 1.15, col, a1);
+          strokeTaperedSubpath(br.pts, s1, s2, pw1 * 0.88, col, a1 * 0.94);
+          strokeTaperedSubpath(br.pts, s2, endIdx, Math.max(0.65, pw1 * 0.56), col, a1 * 0.82);
+          // Pass 2: Mid vivid plasma sheath
+          const pw2 = w0 * 2.3, a2 = baseA * 0.42;
+          strokeTaperedSubpath(br.pts, 0, s1, pw2 * 1.15, col, a2);
+          strokeTaperedSubpath(br.pts, s1, s2, pw2 * 0.88, col, a2 * 0.94);
+          strokeTaperedSubpath(br.pts, s2, endIdx, Math.max(0.65, pw2 * 0.56), col, a2 * 0.82);
+          // Pass 3: White-hot filament core
+          const pw3 = w0 * 0.88, a3 = baseA * 0.96;
+          strokeTaperedSubpath(br.pts, 0, s1, pw3 * 1.15, '#ffffff', a3);
+          strokeTaperedSubpath(br.pts, s1, s2, pw3 * 0.88, '#ffffff', a3 * 0.94);
+          strokeTaperedSubpath(br.pts, s2, endIdx, Math.max(0.65, pw3 * 0.56), '#ffffff', a3 * 0.82);
+        }
+      }
+      ctx2d.globalAlpha = 1;
+    }
+
+    function scheduleRimConduitBolts(t, now, rApp) {
+      if (!arcsEnabled) return;
+      const tx1 = 0.92 + Math.sin(t * 0.5) * 0.08;
+      const tx2 = -0.78 + Math.cos(t * 0.6) * 0.08;
+      const e = 1 - Math.pow(1 - rApp, 3);
+      if (t >= 0.45 && t < (vSec - 0.15) && t >= nextArcAt) {
+        nextArcAt = t + 0.56 + Math.random() * 0.42;
+        const topBand = Math.random() < 0.5;
+        const edgeAng = topBand
+          ? (-Math.PI * 0.72 + Math.random() * Math.PI * 0.44)
+          : (Math.PI * 0.28 + Math.random() * Math.PI * 0.44);
+        const rimRx = Math.min(W * 0.28, 360), rimRy = Math.min(H * 0.40, 290);
+        const x0 = cx + Math.cos(edgeAng) * rimRx, y0 = cy + Math.sin(edgeAng) * rimRy;
+        const [tx, ty] = projectGimbalPt(Math.max(90, 166 * e), tx1, 0.28, edgeAng + (Math.random() - 0.5) * 0.5);
+        spawnIntroBolt(now, x0, y0, tx, ty, 285, 1.35, 24, 1, -(ty - y0) * 0.12, (tx - x0) * 0.12, 0.84, Math.random() < 0.3 ? 1 : 0);
+        const pan = Math.max(-0.62, Math.min(0.62, Math.cos(edgeAng) * 0.52));
+        self.postMessage({ type: 'bootArcSfx', kind: 'rim', pan });
+      }
+      if (t >= vSec && !didS3) {
+        didS3 = true;
+        const angles = [-Math.PI * 0.56, Math.PI * 0.28, Math.PI * 0.76];
+        for (let i = 0; i < angles.length; i++) {
+          const a = angles[i];
+          const rOut = 290, x0 = cx + Math.cos(a) * rOut, y0 = cy + Math.sin(a) * rOut * 0.86;
+          const [tx, ty] = projectGimbalPt(108, tx2, -0.42, a + 0.2);
+          spawnIntroBolt(now, x0, y0, tx, ty, 380, 1.65, 26, 1, -(ty - y0) * 0.14, (tx - x0) * 0.14, 0.98, i === 1 ? 1 : 0);
+        }
+        self.postMessage({ type: 'bootArcSfx', kind: 'converge', pan: 0 });
       }
     }
 
@@ -462,6 +623,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
           ctx2d.globalAlpha = Math.max(0, Math.min(1, (1 - wf) * 0.24));
           ctx2d.fillRect(cx - 240, cy - 1.5, 480, 3);
         }
+        scheduleRimConduitBolts(t, now, rApp);
+        drawIntroBolts(t, now);
       }
 
       ctx2d.globalAlpha = 1;
@@ -475,6 +638,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         W = m.w; H = m.h; dpr = m.dpr || 1.25;
         cx = m.cx; cy = m.cy;
         isJarvis = Boolean(m.isJarvis);
+        arcsEnabled = m.arcsEnabled !== false;
+        introBolts.length = 0;
+        nextArcAt = 0.52;
+        didS3 = false;
         p1Rgba = m.p1Rgba || p1Rgba;
         p2Rgba = m.p2Rgba || p2Rgba;
         p1Solid = p1Rgba + '1)';
@@ -500,6 +667,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         voiceLvl = Math.max(voiceLvl, Number(m.lvl) || 0);
       } else if (m.type === 'stop') {
         running = false;
+        introBolts.length = 0;
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       }
     };
@@ -515,6 +683,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     }
     window.__AGY_BOOT_PLAYED__ = true;
     teardownBootOverlay();
+    const isJarvisBoot = modeArg === 'jarvis' ? true : (modeArg === 'normal' ? false : Boolean(st.jarvisMode));
+    if (isJarvisBoot && st.jarvisIgnition !== 'off' && typeof window.__AGY_JARVIS_ARM_IGNITE__ === 'function') {
+      try { window.__AGY_JARVIS_ARM_IGNITE__(st.jarvisIgnition); } catch (e) {}
+    }
     if (typeof setBootBgPaused === 'function') setBootBgPaused(true);
     if (document.documentElement) {
       document.documentElement.dataset.agyStageHold = '1';
@@ -523,7 +695,6 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     const bootShell = typeof ctx.findActiveShell === 'function' ? ctx.findActiveShell() : document.querySelector('.agy-shell');
     if (bootShell) bootShell.dataset.agyStageHold = '1';
 
-    const isJarvisBoot = modeArg === 'jarvis' ? true : (modeArg === 'normal' ? false : Boolean(st.jarvisMode));
     const jSkin = JARVIS_SKINS[st.jarvisStyle] || JARVIS_SKINS.malibu;
     const baseTheme = (THEMES && THEMES[st.themeName]) || (THEMES && THEMES[DEFAULT_THEME_KEY]) || {};
     const uiTheme = typeof resolveUiTheme === 'function' ? resolveUiTheme(baseTheme, st) : baseTheme;
@@ -545,7 +716,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     const safeOpTitle = typeof escapeHtml === 'function' ? escapeHtml(operatorTitle) : operatorTitle.replace(/[<>&"']/g, '');
     const voiceSpec = isJarvisBoot ? pickJarvisVoiceSpec() : null;
     const subline = isJarvisBoot ? voiceSpec.sub : pickNormalSubline();
-    const sfxEnabled = st.bootSfx !== false;
+    const sfxEnabled = st.bootSfx !== false && !st.masterMute;
+    const arcSfxEnabled = Boolean(isJarvisBoot && sfxEnabled && st.jarvisArcs !== false && st.jarvisArcSfx !== false);
 
     const telem = window.__AGY_LAST_TELEM__ || null;
     const hwRamTxt = (telem && telem.memUsedMb && telem.memTotalMb)
@@ -1384,6 +1556,276 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
       });
     }
 
+    // AB-2 Boot Lightning Sub-Bus (parallel to bootDry -> exact 5.2 kHz ceiling + tanh(1.4) + 35% calibration)
+    let bootArcBus = null;
+    const bootArcSources = [];
+    let lastBootArcTs = 0;
+
+    function clampBootArc(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function ensureBootArcBus() {
+      if (!arcSfxEnabled || finished) return null;
+      if (bootArcBus && bootArcBus.ctx && bootArcBus.ctx.state !== 'closed') return bootArcBus;
+      const ac = ensureBootAudio();
+      if (!ac) return null;
+      try {
+        const sr = ac.sampleRate || 44100;
+        const dryBus = ac.createGain();
+        dryBus.gain.value = 0.90;
+
+        const wetSend = ac.createGain();
+        wetSend.gain.value = 0.18;
+
+        const irLen = Math.max(256, Math.floor(0.22 * sr));
+        const ir = ac.createBuffer(2, irLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < irLen; i++) {
+            const env = Math.pow(1 - i / irLen, 2.8);
+            const w = (Math.random() * 2 - 1) * env;
+            lp += (w - lp) * 0.16;
+            d[i] = lp * 0.58;
+          }
+        }
+        const convolver = ac.createConvolver();
+        convolver.buffer = ir;
+
+        const mixSum = ac.createGain();
+        mixSum.gain.value = 1.0;
+
+        const mudCut = ac.createBiquadFilter();
+        mudCut.type = 'highpass';
+        mudCut.frequency.value = 42;
+        mudCut.Q.value = 0.7;
+
+        const warmCeil = ac.createBiquadFilter();
+        warmCeil.type = 'lowpass';
+        warmCeil.frequency.value = 6400;
+        warmCeil.Q.value = 0.65;
+
+        const nCurve = 2048;
+        const curve = new Float32Array(nCurve);
+        const drive = 1.4;
+        const norm = Math.tanh(drive);
+        for (let i = 0; i < nCurve; i++) {
+          const x = (i * 2) / (nCurve - 1) - 1;
+          curve[i] = Math.tanh(x * drive) / norm;
+        }
+        const limiter = ac.createWaveShaper();
+        limiter.curve = curve;
+        limiter.oversample = '2x';
+
+        const rawVol = Number(st.jarvisArcSfxVol !== undefined ? st.jarvisArcSfxVol : 35);
+        const pct = Number.isFinite(rawVol) ? clampBootArc(rawVol, 5, 100) : 35;
+        const masterGain = ac.createGain();
+        masterGain.gain.value = (pct / 100) * 1.65;
+
+        dryBus.connect(mixSum);
+        wetSend.connect(convolver);
+        convolver.connect(mixSum);
+        mixSum.connect(mudCut);
+        mudCut.connect(warmCeil);
+        warmCeil.connect(limiter);
+        limiter.connect(masterGain);
+        masterGain.connect(ac.destination);
+
+        // 1. silkBuf (2.0s)
+        const silkLen = Math.floor(2.0 * sr);
+        const silkBuf = ac.createBuffer(2, silkLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = silkBuf.getChannelData(ch);
+          let hp = 0, prevX = 0, lp = 0;
+          for (let i = 0; i < silkLen; i++) {
+            const gauss = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+            const grain = Math.random() < 0.0018 ? gauss * 1.45 : gauss * 0.045;
+            hp = 0.92 * (hp + grain - prevX);
+            prevX = grain;
+            lp += (hp - lp) * 0.34;
+            d[i] = clampBootArc(lp * 0.85, -0.95, 0.95);
+          }
+        }
+
+        // 2. airBuf (2.0s)
+        const airLen = Math.floor(2.0 * sr);
+        const airBuf = ac.createBuffer(2, airLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = airBuf.getChannelData(ch);
+          let b0 = 0, b1 = 0, b2 = 0, brown = 0;
+          for (let i = 0; i < airLen; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + w * 0.029;
+            b1 = 0.985 * b1 + w * 0.032;
+            b2 = 0.950 * b2 + w * 0.048;
+            const pink = (b0 + b1 + b2 + w * 0.06) * 0.25;
+            brown += (pink - brown) * 0.14;
+            d[i] = clampBootArc(brown * 1.35, -0.95, 0.95);
+          }
+        }
+
+        // 3. thunderBuf (2.5s)
+        const thLen = Math.floor(2.5 * sr);
+        const thunderBuf = ac.createBuffer(2, thLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = thunderBuf.getChannelData(ch);
+          let lp1 = 0, lp2 = 0;
+          for (let i = 0; i < thLen; i++) {
+            const w = Math.random() * 2 - 1;
+            lp1 += (w - lp1) * 0.045;
+            lp2 += (lp1 - lp2) * 0.055;
+            const swell = 0.82 + 0.18 * Math.sin((i / thLen) * Math.PI * 2);
+            d[i] = clampBootArc(lp2 * 4.4 * swell, -0.95, 0.95);
+          }
+        }
+
+        // 4. denseBuf (1.0s): S1 Velvet Zap dense micro-grain ozone ("fzzt" matching AB-2 silk)
+        const denseLen = Math.floor(1.0 * sr);
+        const denseBuf = ac.createBuffer(2, denseLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = denseBuf.getChannelData(ch);
+          let hp = 0, prevX = 0, lp = 0;
+          for (let i = 0; i < denseLen; i++) {
+            const g = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+            const gr = Math.random() < 0.02 ? g * 1.1 : g * 0.16;
+            hp = 0.9 * (hp + gr - prevX);
+            prevX = gr;
+            lp += (hp - lp) * 0.42;
+            d[i] = clampBootArc(lp * 1.2, -0.95, 0.95);
+          }
+        }
+
+        bootArcBus = {
+          ctx: ac, dryBus, wetSend, convolver, mixSum, mudCut, warmCeil, limiter, masterGain,
+          silkBuf, denseBuf, airBuf, thunderBuf
+        };
+        return bootArcBus;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playBootArcBuf(bus, buf, opts) {
+      const ac = bus.ctx;
+      if (!ac || !buf || ac.state !== 'running') return;
+      const delay = opts.delay || 0;
+      const t = ac.currentTime + delay;
+      const dur = opts.dur || 0.25;
+      const atk = Math.max(0.002, opts.atk || 0.008);
+      const peak = opts.gain || 0.2;
+
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = (opts.rate || 1.0) * (1 + (Math.random() * 2 - 1) * (opts.rateJit || 0.05));
+
+      const filt = ac.createBiquadFilter();
+      filt.type = opts.filterType || 'lowpass';
+      const fStart = (opts.freqStart || 2200) * (1 + (Math.random() * 2 - 1) * 0.07);
+      filt.frequency.setValueAtTime(fStart, t);
+      if (opts.freqEnd && opts.freqEnd !== opts.freqStart) {
+        filt.frequency.exponentialRampToValueAtTime(Math.max(40, opts.freqEnd), t + dur);
+      }
+      filt.Q.value = opts.q || 0.75;
+
+      const env = ac.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(peak, t + atk);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      const clampedPan = clampBootArc(opts.pan || 0, -0.65, 0.65);
+      const panNode = typeof ac.createStereoPanner === 'function'
+        ? ac.createStereoPanner()
+        : ac.createGain();
+      if (panNode.pan) panNode.pan.value = clampedPan;
+      else panNode.gain.value = 1;
+
+      const wetTap = ac.createGain();
+      wetTap.gain.value = clampBootArc((opts.wet !== undefined ? opts.wet : 0.65) / 0.65, 0, 1.5);
+
+      src.connect(filt);
+      filt.connect(env);
+      env.connect(panNode);
+      panNode.connect(bus.dryBus);
+      panNode.connect(wetTap);
+      wetTap.connect(bus.wetSend);
+
+      const item = { src, filt, env, panNode, wetTap };
+      bootArcSources.push(item);
+      src.onended = () => {
+        const idx = bootArcSources.indexOf(item);
+        if (idx >= 0) bootArcSources.splice(idx, 1);
+        try {
+          src.disconnect();
+          filt.disconnect();
+          env.disconnect();
+          panNode.disconnect();
+          wetTap.disconnect();
+        } catch (e) {}
+      };
+
+      const maxOff = Math.max(0, buf.duration - Math.min(dur, buf.duration * 0.7));
+      const offset = opts.randomOffset ? Math.random() * maxOff : (opts.offset || 0);
+      src.start(t, offset);
+      src.stop(t + dur + 0.03);
+    }
+
+    function playBootArcSfx(kind, panVal) {
+      if (!arcSfxEnabled || finished || !overlay.isConnected) return;
+      const nowMs = performance.now();
+      if (kind === 'rim' && (nowMs - lastBootArcTs) < 320) return;
+      const bus = ensureBootArcBus();
+      if (!bus || !bus.ctx || bus.ctx.state !== 'running') return;
+      lastBootArcTs = nowMs;
+
+      const pan = clampBootArc(panVal !== undefined ? panVal : 0, -0.65, 0.65);
+      const duck = voiceActive ? 0.68 : 1.0;
+      const playVelvetZap = (b, p, strength, delay = 0, gainScale = 1.0) => {
+        playBootArcBuf(b, b.denseBuf, {
+          delay, dur: 0.22 * (strength > 1 ? 1.35 : 1), atk: 0.004, gain: 0.62 * strength * gainScale,
+          filterType: 'bandpass', freqStart: 2600, freqEnd: 1100, q: 1.1,
+          rate: 1.0, rateJit: 0.08, pan: p, randomOffset: true, wet: 0.6
+        });
+        playBootArcBuf(b, b.airBuf, {
+          delay: delay + 0.01, dur: 0.26 * (strength > 1 ? 1.3 : 1), atk: 0.012, gain: 0.18 * strength * gainScale,
+          filterType: 'lowpass', freqStart: 1400, freqEnd: 500, q: 0.7,
+          rate: 1.0, rateJit: 0.05, pan: p * 0.6, randomOffset: true, wet: 0.65
+        });
+      };
+
+      if (kind === 'rim') {
+        playVelvetZap(bus, pan, 1.0, 0, duck);
+        playBootArcBuf(bus, bus.silkBuf, {
+          dur: 0.26, atk: 0.010, gain: 0.55 * duck,
+          filterType: 'bandpass', freqStart: 1800, freqEnd: 1050, q: 0.9,
+          rate: 0.96, rateJit: 0.05, pan: -pan * 0.35, randomOffset: true, wet: 0.65
+        });
+        playBootArcBuf(bus, bus.thunderBuf, {
+          dur: 0.36, atk: 0.024, gain: voiceActive ? 0.14 : 0.24,
+          filterType: 'lowpass', freqStart: 165, freqEnd: 85, q: 0.7,
+          rate: 0.94, pan: 0, randomOffset: true, wet: 0.45
+        });
+      } else if (kind === 'converge') {
+        playVelvetZap(bus, -0.42, 1.4, 0, 1.0);
+        playVelvetZap(bus, 0.38, 1.2, 0.045, 1.0);
+        playBootArcBuf(bus, bus.silkBuf, {
+          dur: 0.82, atk: 0.03, gain: 0.65,
+          filterType: 'bandpass', freqStart: 1250, freqEnd: 2300, q: 0.95,
+          rate: 1.0, pan: 0, randomOffset: true, wet: 0.9
+        });
+        playBootArcBuf(bus, bus.airBuf, {
+          dur: 0.85, atk: 0.035, gain: 0.40,
+          filterType: 'lowpass', freqStart: 1150, freqEnd: 420, q: 0.7,
+          rate: 0.96, pan: -0.2, randomOffset: true, wet: 0.8
+        });
+        playBootArcBuf(bus, bus.thunderBuf, {
+          delay: 0.04, dur: 1.45, atk: 0.06, gain: 0.78,
+          filterType: 'lowpass', freqStart: 210, freqEnd: 82, q: 0.75,
+          rate: 0.89, pan: 0, randomOffset: true, wet: 0.88
+        });
+      }
+    }
+
     function speakJarvisFallback(text) {
       try {
         if (!window.speechSynthesis) return;
@@ -1465,6 +1907,31 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
 
     function closeActx() {
       voiceActive = false;
+      while (bootArcSources.length) {
+        const item = bootArcSources.pop();
+        try { item.src.onended = null; } catch (e) {}
+        try { item.src.stop(); } catch (e) {}
+        try {
+          item.src.disconnect();
+          item.filt.disconnect();
+          item.env.disconnect();
+          item.panNode.disconnect();
+          item.wetTap.disconnect();
+        } catch (e) {}
+      }
+      if (bootArcBus) {
+        try {
+          bootArcBus.dryBus.disconnect();
+          bootArcBus.wetSend.disconnect();
+          bootArcBus.convolver.disconnect();
+          bootArcBus.mixSum.disconnect();
+          bootArcBus.mudCut.disconnect();
+          bootArcBus.warmCeil.disconnect();
+          bootArcBus.limiter.disconnect();
+          bootArcBus.masterGain.disconnect();
+        } catch (e) {}
+        bootArcBus = null;
+      }
       if (window.__AGY_BOOT_VOICE_SRC__) {
         try { window.__AGY_BOOT_VOICE_SRC__.stop(); } catch (e) {}
         window.__AGY_BOOT_VOICE_SRC__ = null;
@@ -1536,6 +2003,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
         const blob = new Blob([`(${bootWorkerMain.toString()})();`], { type: 'application/javascript' });
         bootWorkerUrl = URL.createObjectURL(blob);
         bootWorker = new Worker(bootWorkerUrl);
+        bootWorker.onmessage = (ev) => {
+          const d = ev && ev.data;
+          if (d && d.type === 'bootArcSfx') playBootArcSfx(d.kind, d.pan);
+        };
         window.__AGY_BOOT_WORKER__ = bootWorker;
         window.__AGY_BOOT_WORKER_URL__ = bootWorkerUrl;
         bootWorker.postMessage({
@@ -1544,6 +2015,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
           w: m0.w, h: m0.h, dpr: m0.dpr,
           cx: m0.cx, cy: m0.cy,
           isJarvis: isJarvisBoot,
+          arcsEnabled: st.jarvisArcs !== false,
           p1Rgba, p2Rgba, vSec
         }, [off]);
         usedWorker = true;
@@ -1600,6 +2072,7 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
       window.removeEventListener('resize', onResizeFx);
       if (window.__AGY_BOOT_UI_RAF__) { cancelAnimationFrame(window.__AGY_BOOT_UI_RAF__); window.__AGY_BOOT_UI_RAF__ = 0; }
       if (bootWorker) {
+        try { bootWorker.onmessage = null; } catch (e) {}
         try { bootWorker.postMessage({ type: 'stop' }); } catch (e) {}
       }
       window.__AGY_BOOT_FINISHED__ = true;
@@ -1631,9 +2104,10 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false, modeOverride = '')
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       if (finished) return;
       if (isJarvisBoot) {
-        // SJ-4 Spatial Glass Ignition + Real British J.A.R.V.I.S. Spoken Greeting
+        // SJ-4 Spatial Glass Ignition + AB-2 Lightning Pre-Warm + Real British J.A.R.V.I.S. Spoken Greeting
         playSpatialWhoosh(240, 1850, 0.72, 0.16, 0);
         playGlassTone(587.33, 0.55, 0.09, 0.16);
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => { if (!finished) ensureBootArcBus(); }, 110));
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => playJarvisVoiceLine(), 260));
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(0, 'IGNITED'), 320));
         window.__AGY_BOOT_TIMERS__.push(setTimeout(() => markCheck(1, 'VOICE OK'), 780));

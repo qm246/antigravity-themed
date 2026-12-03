@@ -1,10 +1,10 @@
 /* Lazy Home Screen Stylesheet — loaded only on empty Home view (0 live blur, 0 :has(), 0 universal *) */
 
 @keyframes agyScanSweep {
-  0% { top: -8px; opacity: 0; transform: scaleX(0.45); }
-  16% { opacity: 0.96; transform: scaleX(1); }
-  82% { opacity: 0.85; transform: scaleX(1.04); }
-  100% { top: calc(100% + 8px); opacity: 0; transform: scaleX(0.55); }
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scaleX(0.45); }
+  16% { opacity: 0.96; transform: translate3d(0, 18px, 0) scaleX(1); }
+  82% { opacity: 0.85; transform: translate3d(0, 96px, 0) scaleX(1.04); }
+  100% { opacity: 0; transform: translate3d(0, 118px, 0) scaleX(0.55); }
 }
 @keyframes agyClkMaskIn {
   0% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(5px); }
@@ -37,7 +37,7 @@
 #agy-ambient-clock {
   contain: layout style !important;
   position: absolute !important;
-  top: clamp(28px, 9.5%, 94px) !important;
+  top: clamp(16px, 4.2%, 42px) !important;
   left: 0 !important;
   right: 0 !important;
   bottom: auto !important;
@@ -52,6 +52,9 @@
   align-items: center !important;
   text-align: center !important;
 }
+#agy-ambient-clock[data-clk-style="orbital"] {
+  top: clamp(14px, 3.4%, 34px) !important;
+}
 #agy-ambient-clock .agy-clk-scan {
   position: absolute;
   left: -26px;
@@ -62,7 +65,7 @@
   pointer-events: none;
   background: linear-gradient(90deg, transparent 0%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.45) 18%, rgba(255, 255, 255, 0.96) 50%, rgba(var(--agy-react-rgb, 148, 163, 184), 0.45) 82%, transparent 100%);
   box-shadow: 0 0 12px rgba(var(--agy-react-rgb, 148, 163, 184), 0.85), 0 0 24px rgba(var(--agy-react-rgb, 148, 163, 184), 0.42);
-  will-change: top, transform, opacity;
+  will-change: transform, opacity;
   animation: agyScanSweep 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.02s both;
 }
 #agy-ambient-clock .agy-clk-time {
@@ -76,10 +79,14 @@
   letter-spacing: -0.025em;
   line-height: 0.98;
   font-variant-numeric: tabular-nums;
-  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.80)) drop-shadow(0 0 22px rgba(var(--agy-react-rgb, 148, 163, 184), 0.26));
-  transition: filter 0.45s ease;
-  will-change: clip-path, transform, opacity;
+  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.80));
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  transition: filter 0.3s ease, transform 0.2s ease;
   animation: agyClkMaskIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
+}
+#agy-ambient-clock .agy-clk-time:hover {
+  filter: drop-shadow(0 6px 26px rgba(var(--agy-react-rgb, 148, 163, 184), 0.34));
 }
 #agy-ambient-clock .agy-clk-num {
   background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 52%, rgba(203, 213, 225, 0.78) 100%);
@@ -93,13 +100,13 @@
   transform: translateY(-0.075em);
   padding: 0 0.02em;
   font-weight: 200;
-  color: rgb(var(--agy-react-rgb, 148, 163, 184));
-  opacity: 0.86;
-  text-shadow: 0 0 14px rgba(var(--agy-react-rgb, 148, 163, 184), 0.58);
+  color: rgba(241, 245, 249, 0.92);
+  opacity: 0.94;
+  text-shadow: 0 0 14px rgba(var(--agy-react-rgb, 148, 163, 184), 0.72);
   transition: color 0.45s ease, text-shadow 0.45s ease;
 }
 #agy-ambient-clock .agy-clk-meta {
-  margin-top: 10px;
+  margin-top: 7px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -141,7 +148,7 @@
   transition: color 0.45s ease;
 }
 #agy-ambient-clock .agy-clk-telem {
-  margin-top: 8px;
+  margin-top: 6px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -175,22 +182,6 @@
 #agy-ambient-clock .agy-clk-telem .agy-tl-warn { color: #fbbf24; }
 #agy-ambient-clock .agy-clk-telem .agy-tl-hot { color: #fb7185; }
 
-#agy-ambient-clock .agy-clk-pomo {
-  margin-top: 8px;
-  padding: 3px 11px;
-  border-radius: 999px;
-  background: rgba(7, 11, 19, 0.66);
-  border: 1px solid rgba(var(--agy-react-rgb, 148, 163, 184), 0.38);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.11em;
-  color: rgb(var(--agy-react-rgb, 148, 163, 184));
-  font-family: 'SF Mono', ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(var(--agy-react-rgb, 148, 163, 184), 0.16);
-  transition: border-color 0.45s ease, color 0.45s ease;
-}
-
 #agy-home-reticles {
   position: absolute !important;
   inset: 14px !important;
@@ -206,7 +197,6 @@
   border-style: solid;
   border-width: 0;
   transition: border-color 0.45s ease;
-  will-change: transform, opacity;
 }
 #agy-home-reticles i:nth-child(1) { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; border-top-left-radius: 3px; animation: agyRetLock1 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
 #agy-home-reticles i:nth-child(2) { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 3px; animation: agyRetLock2 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.02s both; }
@@ -221,15 +211,18 @@ html[data-agy-stage-hold="1"] :is(#agy-ambient-clock, #agy-home-reticles, #agy-a
 }
 
 @media (max-height: 640px) {
-  #agy-ambient-clock { top: 18px; }
+  #agy-ambient-clock { top: 10px !important; }
+  #agy-ambient-clock .agy-clk-orbit { width: 142px; height: 38px; margin-bottom: -10px; }
   #agy-ambient-clock .agy-clk-time { font-size: clamp(36px, 4.4vw, 48px); }
-  #agy-ambient-clock .agy-clk-meta { margin-top: 6px; }
-  #agy-ambient-clock .agy-clk-telem { margin-top: 5px; font-size: 9px; }
+  #agy-ambient-clock[data-clk-style="orbital"] .agy-clk-time { font-size: clamp(28px, 3.4vw, 38px); }
+  #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-time { font-size: clamp(32px, 3.8vw, 44px); }
+  #agy-ambient-clock .agy-clk-meta { margin-top: 5px; }
+  #agy-ambient-clock .agy-clk-telem { margin-top: 4px; font-size: 9px; }
 }
 
 /* N14: Circadian Home Subtitle + Editorial / Minimal Zen Clock Mode */
 #agy-ambient-clock .agy-clk-mood {
-  margin-top: 6px;
+  margin-top: 4px;
   font: 400 11px/1.25 'SF Pro Text', -apple-system, sans-serif;
   letter-spacing: 0.05em;
   color: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.88);
@@ -243,9 +236,86 @@ html[data-agy-stage-hold="1"] :is(#agy-ambient-clock, #agy-home-reticles, #agy-a
   background: rgba(var(--agy-accent-rgb, 148, 163, 184), 0.14);
   color: #ffffff;
 }
+html[data-agy-jarvis="1"] #agy-ambient-clock .agy-clk-mood {
+  color: rgba(var(--agy-j-hi-rgb, 165, 228, 245), 0.88);
+}
+html[data-agy-jarvis="1"] #agy-ambient-clock .agy-clk-mood:hover {
+  background: rgba(var(--agy-j-rgb, 0, 229, 255), 0.16);
+  color: #ffffff;
+}
 #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-scan,
 #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-rail,
 #agy-ambient-clock[data-clk-style="minimal"] .agy-clk-op {
   display: none !important;
+}
+
+/* C1: Orbital 24h Circadian Sun/Moon Horizon Arc + Gói 2 SF Mono Faces */
+#agy-ambient-clock .agy-clk-orbit {
+  display: none;
+  width: 176px;
+  height: 48px;
+  margin-bottom: -14px;
+  pointer-events: none;
+  opacity: 0.92;
+}
+#agy-ambient-clock .agy-clk-orbit svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+#agy-ambient-clock[data-clk-style="orbital"] .agy-clk-orbit {
+  display: block;
+}
+#agy-ambient-clock[data-clk-style="orbital"] .agy-clk-time {
+  font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+  font-size: clamp(36px, 3.8vw, 48px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+#agy-ambient-clock[data-clk-style="orbital"] .agy-clk-sep {
+  transform: translateY(-0.04em);
+  font-weight: 400;
+}
+#agy-ambient-clock[data-clk-style="minimal"] .agy-clk-time {
+  font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+  font-size: clamp(42px, 4.5vw, 58px);
+  font-weight: 300;
+  letter-spacing: 0.10em;
+}
+#agy-ambient-clock[data-clk-style="minimal"] .agy-clk-sep {
+  transform: translateY(-0.04em);
+  font-weight: 300;
+}
+#agy-ambient-clock[data-clk-style="orbital"] .agy-clk-scan {
+  opacity: 0.36;
+}
+#agy-ambient-clock .agy-clk-orb-base {
+  stroke: rgba(var(--agy-react-rgb, 148, 163, 184), 0.14);
+}
+#agy-ambient-clock .agy-clk-orb-track {
+  stroke: rgba(var(--agy-react-rgb, 148, 163, 184), 0.24);
+}
+#agy-ambient-clock .agy-clk-orb-arc {
+  stroke: rgb(var(--agy-react-rgb, 148, 163, 184));
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.45s ease;
+}
+#agy-ambient-clock .agy-clk-orb-dot {
+  fill: #f8fafc;
+  filter: drop-shadow(0 0 6px rgba(var(--agy-react-rgb, 148, 163, 184), 0.95));
+  transition: fill 0.35s ease;
+}
+#agy-ambient-clock .agy-clk-orb-dot[data-phase="day"] {
+  fill: #fef08a;
+  filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.92));
+}
+@media (prefers-reduced-motion: reduce) {
+  #agy-ambient-clock .agy-clk-scan,
+  #agy-ambient-clock .agy-clk-time,
+  #agy-ambient-clock .agy-clk-meta,
+  #agy-ambient-clock .agy-clk-telem,
+  #agy-home-reticles i {
+    animation: none !important;
+  }
 }
 
