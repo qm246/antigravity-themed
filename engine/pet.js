@@ -692,6 +692,10 @@ window.__AGY_LAZY_PET__ = function(helpers) {
 
   function clearLongArcStage() {
     activeArcItems = [];
+    if (window.__AGY_PET_LONG_ARC_HIT_T__) {
+      clearTimeout(window.__AGY_PET_LONG_ARC_HIT_T__);
+      window.__AGY_PET_LONG_ARC_HIT_T__ = 0;
+    }
     if (window.__AGY_PET_ARC_RAF__) {
       cancelAnimationFrame(window.__AGY_PET_ARC_RAF__);
       window.__AGY_PET_ARC_RAF__ = 0;
@@ -740,7 +744,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
       if (!it.spawned) {
         it.spawned = true;
         if (!it.bolt && typeof it.buildLate === 'function') it.bolt = it.buildLate();
-        if (typeof it.onSpawn === 'function') it.onSpawn();
+        if (typeof it.onSpawn === 'function') it.onSpawn(it);
       }
       const age = now - it.spawnAt;
       if (it.bolt && age <= it.bolt.lifeMs) {
@@ -763,6 +767,13 @@ window.__AGY_LAZY_PET__ = function(helpers) {
     if (!info) return;
     info.canvas.classList.add('is-firing');
     window.__AGY_PET_ARC_RAF__ = requestAnimationFrame(stepPetArcLoop);
+  }
+
+  function emitPetArcSfx(kind, px, vw, source) {
+    if (typeof window.__AGY_JARVIS_ARC_SFX__ !== 'function') return;
+    const pan = Math.max(-0.65, Math.min(0.65, ((px / Math.max(1, vw)) * 2 - 1) * 0.65));
+    const sfxSrc = source === 'manual' ? 'pet_manual' : 'pet_ambient';
+    window.__AGY_JARVIS_ARC_SFX__(kind, pan, sfxSrc);
   }
 
   function triggerPetLongStrike(targetMode = 'auto', source = 'ambient') {
@@ -894,11 +905,10 @@ window.__AGY_LAZY_PET__ = function(helpers) {
     document.querySelectorAll('.surface-composer.agy-comp-zapped').forEach((n) => n.classList.remove('agy-comp-zapped'));
     if (miniCoreEl) miniCoreEl.classList.remove('agy-core-zapped');
 
-    triggerPetArcBurst(pet, 2);
+    triggerPetArcBurst(pet, 2, source, true);
 
     const pal = readCoreLightningPalette();
     const now = performance.now();
-    const pan = Math.max(-0.65, Math.min(0.65, ((x1 / Math.max(1, info.vw)) * 2 - 1) * 0.6));
 
     if (resolvedMode === 'core3d') {
       const midX = (x0 + x1) * 0.5 + (Math.random() - 0.5) * 28;
@@ -913,6 +923,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
           { trunkW: 1.90, displace: 22, depth: 4, forkDensity: 1.25, isMainStrike: true, growMs: 36, lifeMs: 340, startPt: { x: x0, y: y0 }, endPt: { x: x1, y: y1 }, bounceStart: false }
         ),
         onSpawn: () => {
+          emitPetArcSfx('pet_strike', (x0 + x1) * 0.5, info.vw, source);
           window.__AGY_PET_LONG_ARC_HIT_T__ = setTimeout(() => {
             window.__AGY_PET_LONG_ARC_HIT_T__ = 0;
             if (!document.hidden && typeof window.__AGY_JARVIS_PET_ZAP__ === 'function') {
@@ -934,6 +945,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
           { trunkW: 1.85, displace: 14, depth: 4, forkDensity: 1.05, isMainStrike: true, growMs: 26, lifeMs: 235, startPt: { x: x0, y: y0 }, endPt: { x: x1, y: y1 }, bounceStart: false }
         ),
         onSpawn: () => {
+          emitPetArcSfx('pet_strike', x1, info.vw, source);
           window.__AGY_PET_LONG_ARC_HIT_T__ = setTimeout(() => {
             window.__AGY_PET_LONG_ARC_HIT_T__ = 0;
             if (document.hidden) return;
@@ -941,9 +953,6 @@ window.__AGY_LAZY_PET__ = function(helpers) {
             if (resolvedMode === 'minicore' || Math.random() < 0.35) {
               const mc = document.getElementById('agy-jarvis-composer-core');
               if (mc) mc.classList.add('agy-core-zapped');
-            }
-            if (typeof window.__AGY_JARVIS_ARC_SFX__ === 'function') {
-              window.__AGY_JARVIS_ARC_SFX__('short', pan, source);
             }
           }, 28);
         },
@@ -1011,6 +1020,11 @@ window.__AGY_LAZY_PET__ = function(helpers) {
                 endPt: spec.endPt,
               });
             },
+            onSpawn: (it) => {
+              const b = it && it.bolt;
+              const mx = b && b.startPt && b.endPt ? (b.startPt.x + b.endPt.x) * 0.5 : x1;
+              emitPetArcSfx('pet_crawl', mx, info.vw, source);
+            },
           });
         });
         /* Crisp lone R3 aftershock over top rim / BIFROST */
@@ -1038,6 +1052,11 @@ window.__AGY_LAZY_PET__ = function(helpers) {
               endPt: spec.endPt,
             });
           },
+          onSpawn: (it) => {
+            const b = it && it.bolt;
+            const mx = b && b.startPt && b.endPt ? (b.startPt.x + b.endPt.x) * 0.5 : x1;
+            emitPetArcSfx('pet_crawl', mx, info.vw, source);
+          },
         });
       }
     }
@@ -1046,7 +1065,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
     return true;
   }
 
-  function triggerPetArcBurst(pet, boltCount = 0) {
+  function triggerPetArcBurst(pet, boltCount = 0, source = 'ambient', silent = false) {
     if (!pet || !pet.isConnected || pet.dataset.agyPetSleep === '1' || document.hidden) return false;
     const st = getState();
     if (!st.jarvisMode || st.jarvisArcs === false) return false;
@@ -1099,6 +1118,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
       if (cur) clearPetArcVisual(cur);
     }, 300);
 
+    if (!silent) emitPetArcSfx('pet_spark', x0, info.vw, source);
     ensurePetArcLoopRunning();
     return true;
   }
@@ -1116,7 +1136,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
     });
     if (isJ) {
       if (isLongTask) triggerPetLongStrike('auto', 'manual');
-      else triggerPetArcBurst(pet, 2);
+      else triggerPetArcBurst(pet, 2, 'manual');
     }
     spawnPetSpark(pet, isJ ? (isLongTask ? '◈✦◈' : '◈') : (isLongTask ? '✦ ★ ✦' : '✦'));
     const doneMsg = xpRes.leveledUp
@@ -1502,7 +1522,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
         if (!isAuto) {
           const xpRes = addPetXp(cur, 1, true);
           playStageSfx('pet_spin');
-          if (curJ) triggerPetArcBurst(cur, 2);
+          if (curJ) triggerPetArcBurst(cur, 2, 'manual');
           spawnPetSpark(cur, curJ ? '◈✦◈' : '★ ✦ ★');
           const msg = xpRes.leveledUp
             ? (curJ ? `ARC CRYSTAL CAPTURED · UPGRADED Lv.${xpRes.lv} ◈` : `Chụp chuẩn! Lên Lv.${xpRes.lv}! ★`)
@@ -1579,7 +1599,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
             nextLongTick = 3 + Math.floor(Math.random() * 3);
             triggerPetLongStrike('auto', 'ambient');
           } else {
-            triggerPetArcBurst(pEl, 0);
+            triggerPetArcBurst(pEl, 0, 'ambient');
           }
         }
         if (!ac.signal.aborted && !document.hidden && getState().jarvisMode) scheduleNextPetArc(false);
@@ -1721,7 +1741,7 @@ window.__AGY_LAZY_PET__ = function(helpers) {
       playStageSfx('pet_happy');
       if (isJ) {
         if (rapidCount >= 3) triggerPetLongStrike('auto', 'manual');
-        else triggerPetArcBurst(pet, 2);
+        else triggerPetArcBurst(pet, 2, 'manual');
       }
       if (tapXp.leveledUp) {
         spawnPetSpark(pet, isJ ? '◈★◈' : '★✦★');

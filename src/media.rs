@@ -3363,6 +3363,9 @@ struct TelemetryPayload {
     cpu_pct: Option<u8>,
     mem_used_mb: u64,
     mem_total_mb: u64,
+    mem_cached_mb: u64,
+    mem_compressed_mb: u64,
+    mem_free_mb: u64,
     battery_pct: Option<u8>,
     charging: bool,
     low_power: bool,
@@ -3382,6 +3385,9 @@ impl TelemetryPayload {
             cpu_pct: t.cpu_pct,
             mem_used_mb: t.mem_used_mb,
             mem_total_mb: t.mem_total_mb,
+            mem_cached_mb: t.mem_cached_mb,
+            mem_compressed_mb: t.mem_compressed_mb,
+            mem_free_mb: t.mem_free_mb,
             battery_pct: t.battery_pct,
             charging: t.charging,
             low_power: t.low_power,
@@ -3529,7 +3535,8 @@ fn handle_sse_events(
             (a, b) => a != b,
         };
         let ram_delta = cur_t.agy_ram_mb.abs_diff(last_t.agy_ram_mb) >= 48
-            || cur_t.mem_used_mb.abs_diff(last_t.mem_used_mb) >= 256;
+            || cur_t.mem_used_mb.abs_diff(last_t.mem_used_mb) >= 256
+            || cur_t.mem_cached_mb.abs_diff(last_t.mem_cached_mb) >= 256;
         let urgent = cur_t.thermal_level != last_t.thermal_level
             || cur_t.low_power != last_t.low_power
             || cur_t.charging != last_t.charging
@@ -3794,8 +3801,17 @@ fn handle_connection(
         }
 
         if method == "GET" && pathname == "/sys_processes" {
-            let procs = crate::sys::top_processes(6);
-            let t = crate::sys::system_telemetry();
+            let fresh = parse_query_param(query, "fresh").as_deref() == Some("1");
+            let procs = if fresh {
+                crate::sys::top_processes_fresh(6)
+            } else {
+                crate::sys::top_processes(6)
+            };
+            let t = if fresh {
+                crate::sys::system_telemetry_fresh()
+            } else {
+                crate::sys::system_telemetry()
+            };
             send_json(
                 &mut stream,
                 "200 OK",
@@ -3807,6 +3823,9 @@ fn handle_connection(
                     "daemonRamKb": t.daemon_ram_kb,
                     "memUsedMb": t.mem_used_mb,
                     "memTotalMb": t.mem_total_mb,
+                    "memCachedMb": t.mem_cached_mb,
+                    "memCompressedMb": t.mem_compressed_mb,
+                    "memFreeMb": t.mem_free_mb,
                     "cpuPct": t.cpu_pct,
                     "thermalLevel": t.thermal_level
                 }),
@@ -3831,10 +3850,10 @@ fn handle_connection(
             let before_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
-            let sys_before_mb = if sys_purge {
-                crate::sys::system_telemetry().mem_used_mb
+            let before_t = if deep || sys_purge {
+                Some(crate::sys::system_telemetry_fresh())
             } else {
-                0
+                None
             };
             prune_glass_cache(&paths.themes_dir.join(".glass_cache"), 12);
             prune_glass_cache(&paths.themes_dir.join(".sketch_cache"), 16);
@@ -3854,30 +3873,58 @@ fn handle_connection(
             } else {
                 None
             };
-            // Optional opt-in macOS System Purge: invokes Apple's native Touch ID / Admin prompt for /usr/sbin/purge
+            // Optional opt-in macOS System Purge: Touch ID / Admin prompt that broadcasts kernel-wide memory pressure + drops disk/purgeable caches
             let mut sys_purge_ok = false;
             let mut sys_purge_cancelled = false;
+            let mut sys_purge_err: Option<String> = None;
             if sys_purge {
                 #[cfg(target_os = "macos")]
                 {
-                    if let Ok(out) = std::process::Command::new("/usr/bin/osascript")
-                        .args([
-                            "-e",
-                            "do shell script \"/usr/sbin/purge\" with administrator privileges",
-                        ])
+                    let script = r#"do shell script "/usr/bin/memory_pressure -S -l warn -s 2 >/dev/null 2>&1; /bin/sleep 0.4; /usr/sbin/purge >/dev/null 2>&1" with prompt "Antigravity Themed — Giải phóng RAM toàn máy macOS (Memory Pressure + Disk Cache Purge)" with administrator privileges"#;
+                    match std::process::Command::new("/usr/bin/osascript")
+                        .args(["-e", script])
                         .output()
                     {
-                        if out.status.success() {
-                            sys_purge_ok = true;
-                        } else {
-                            let err_txt = String::from_utf8_lossy(&out.stderr);
-                            if err_txt.contains("-128") || err_txt.to_lowercase().contains("cancel") {
-                                sys_purge_cancelled = true;
+                        Ok(out) => {
+                            if out.status.success() {
+                                sys_purge_ok = true;
+                            } else {
+                                let err_txt = String::from_utf8_lossy(&out.stderr);
+                                if err_txt.contains("-128") || err_txt.to_lowercase().contains("cancel") {
+                                    sys_purge_cancelled = true;
+                                } else {
+                                    let first_line = err_txt
+                                        .lines()
+                                        .find(|l| !l.trim().is_empty())
+                                        .unwrap_or("System purge command failed")
+                                        .trim();
+                                    let clean: String = first_line.chars().take(140).collect();
+                                    sys_purge_err = Some(clean);
+                                }
                             }
+                        }
+                        Err(e) => {
+                            let clean: String = format!("osascript error: {e}").chars().take(140).collect();
+                            sys_purge_err = Some(clean);
                         }
                     }
                 }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    sys_purge_err = Some("System purge is only supported on macOS".to_string());
+                }
             }
+            if sys_purge_ok {
+                std::thread::sleep(Duration::from_millis(350));
+            } else if deep {
+                std::thread::sleep(Duration::from_millis(120));
+            }
+            let after_t = if deep || sys_purge {
+                Some(crate::sys::system_telemetry_fresh())
+            } else {
+                None
+            };
+            sse_wake.1.notify_all();
             let after_kb = crate::sys::process_memory_stats(std::process::id())
                 .map(|m| m.working_set_kb)
                 .unwrap_or(0);
@@ -3887,31 +3934,51 @@ fn handle_connection(
                 "afterKb": after_kb,
                 "freedKb": before_kb.saturating_sub(after_kb)
             });
-            if let Some(cr) = cdp_rep {
-                let t = crate::sys::system_telemetry();
-                if let Some(obj) = body.as_object_mut() {
+            if let Some(obj) = body.as_object_mut() {
+                if let Some(cr) = cdp_rep {
                     obj.insert("pages".into(), cr["pages"].clone());
+                    obj.insert("targets".into(), cr["targets"].clone());
+                    obj.insert("pressureCount".into(), cr["pressureCount"].clone());
                     obj.insert("heapBeforeMb".into(), cr["heapBeforeMb"].clone());
                     obj.insert("heapAfterMb".into(), cr["heapAfterMb"].clone());
                     obj.insert("heapFreedMb".into(), cr["heapFreedMb"].clone());
+                }
+                if let (Some(bt), Some(at)) = (before_t, after_t) {
+                    obj.insert("agyBeforeMb".into(), json!(bt.agy_ram_mb));
+                    obj.insert("agyAfterMb".into(), json!(at.agy_ram_mb));
+                    obj.insert("agyFreedMb".into(), json!(bt.agy_ram_mb.saturating_sub(at.agy_ram_mb)));
                     if sys_purge {
                         obj.insert("sysPurgeRequested".into(), Value::Bool(true));
                         obj.insert("sysPurgeOk".into(), Value::Bool(sys_purge_ok));
                         obj.insert("sysPurgeCancelled".into(), Value::Bool(sys_purge_cancelled));
-                        obj.insert("sysBeforeMb".into(), json!(sys_before_mb));
-                        obj.insert("sysAfterMb".into(), json!(t.mem_used_mb));
-                        obj.insert("sysFreedMb".into(), json!(sys_before_mb.saturating_sub(t.mem_used_mb)));
+                        if let Some(ref err_s) = sys_purge_err {
+                            obj.insert("sysPurgeErr".into(), json!(err_s));
+                        }
+                        obj.insert("sysBeforeMb".into(), json!(bt.mem_used_mb));
+                        obj.insert("sysAfterMb".into(), json!(at.mem_used_mb));
+                        obj.insert("sysFreedMb".into(), json!(bt.mem_used_mb.saturating_sub(at.mem_used_mb)));
+                        obj.insert("cacheBeforeMb".into(), json!(bt.mem_cached_mb));
+                        obj.insert("cacheAfterMb".into(), json!(at.mem_cached_mb));
+                        obj.insert("cacheFreedMb".into(), json!(bt.mem_cached_mb.saturating_sub(at.mem_cached_mb)));
+                        obj.insert("freeBeforeMb".into(), json!(bt.mem_free_mb));
+                        obj.insert("freeAfterMb".into(), json!(at.mem_free_mb));
+                        obj.insert("freeGainedMb".into(), json!(at.mem_free_mb.saturating_sub(bt.mem_free_mb)));
+                        obj.insert("compressedBeforeMb".into(), json!(bt.mem_compressed_mb));
+                        obj.insert("compressedAfterMb".into(), json!(at.mem_compressed_mb));
                     }
                     obj.insert(
                         "telemetry".into(),
                         json!({
-                            "cpuPct": t.cpu_pct,
-                            "memUsedMb": t.mem_used_mb,
-                            "memTotalMb": t.mem_total_mb,
-                            "agyRamMb": t.agy_ram_mb,
-                            "agyProcCount": t.agy_proc_count,
-                            "daemonRamKb": t.daemon_ram_kb,
-                            "thermalLevel": t.thermal_level
+                            "cpuPct": at.cpu_pct,
+                            "memUsedMb": at.mem_used_mb,
+                            "memTotalMb": at.mem_total_mb,
+                            "memCachedMb": at.mem_cached_mb,
+                            "memCompressedMb": at.mem_compressed_mb,
+                            "memFreeMb": at.mem_free_mb,
+                            "agyRamMb": at.agy_ram_mb,
+                            "agyProcCount": at.agy_proc_count,
+                            "daemonRamKb": at.daemon_ram_kb,
+                            "thermalLevel": at.thermal_level
                         }),
                     );
                 }
@@ -4567,12 +4634,15 @@ mod tests {
         assert_eq!(st_p403, 403);
         let (st_p200, _, body_p200) = http_raw(
             port,
-            format!("GET /sys_processes HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: tok123\r\nConnection: close\r\n\r\n").as_bytes(),
+            format!("GET /sys_processes?fresh=1 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Agy-Token: tok123\r\nConnection: close\r\n\r\n").as_bytes(),
         );
         assert_eq!(st_p200, 200);
         let jp: Value = serde_json::from_slice(&body_p200).unwrap();
         assert_eq!(jp["ok"], true);
         assert!(jp["processes"].is_array());
+        assert!(jp["memCachedMb"].is_u64());
+        assert!(jp["memCompressedMb"].is_u64());
+        assert!(jp["memFreeMb"].is_u64());
 
         let (st_t403, _, _) = http_raw(
             port,

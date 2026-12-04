@@ -9,6 +9,10 @@
   // P13: Full BUILD_VER cache bust + zero-leak stale closure & stylesheet purge on hot-reload
   if (window.__AGY_MOD_VER__ !== BUILD_VER) {
     window.__AGY_MOD_VER__ = BUILD_VER;
+    if (typeof window.__AGY_READER_CLEANUP__ === 'function') {
+      try { window.__AGY_READER_CLEANUP__(); } catch (e) {}
+    }
+    window.__AGY_READER_CLEANUP__ = null;
     if (typeof window.__AGY_JARVIS_CLEANUP__ === 'function') {
       try { window.__AGY_JARVIS_CLEANUP__(true); } catch (e) {}
     }
@@ -57,6 +61,9 @@
   }
 
   function loadLazyModule(name) {
+    if (window.__AGY_MOD_VER__ && window.__AGY_MOD_VER__ !== BUILD_VER) {
+      return Promise.reject(new Error(`Stale build ${BUILD_VER} != ${window.__AGY_MOD_VER__}`));
+    }
     const mods = window.__AGY_LOADED_MODS__ || (window.__AGY_LOADED_MODS__ = {});
     const globalKey = `__AGY_LAZY_${name.toUpperCase()}__`;
     if (mods[name] === true && typeof window[globalKey] === 'function') {
@@ -78,26 +85,38 @@
         return r.text();
       })
       .then((code) => {
+        if (window.__AGY_MOD_VER__ && window.__AGY_MOD_VER__ !== BUILD_VER) {
+          throw new Error(`Stale build ${BUILD_VER} != ${window.__AGY_MOD_VER__}`);
+        }
         (new Function(code))();
         mods[name] = true;
         return window[globalKey];
       })
-      .catch(() => new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = url;
-        s.async = true;
-        s.onload = () => {
-          s.remove();
-          mods[name] = true;
-          resolve(window[globalKey]);
-        };
-        s.onerror = () => {
-          s.remove();
-          delete mods[name];
-          reject(new Error(`Failed to load lazy module: ${name}`));
-        };
-        (document.head || document.documentElement).appendChild(s);
-      }));
+      .catch((err) => {
+        if (window.__AGY_MOD_VER__ && window.__AGY_MOD_VER__ !== BUILD_VER) {
+          return Promise.reject(err);
+        }
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = url;
+          s.async = true;
+          s.onload = () => {
+            s.remove();
+            if (window.__AGY_MOD_VER__ && window.__AGY_MOD_VER__ !== BUILD_VER) {
+              reject(new Error(`Stale build ${BUILD_VER} != ${window.__AGY_MOD_VER__}`));
+              return;
+            }
+            mods[name] = true;
+            resolve(window[globalKey]);
+          };
+          s.onerror = () => {
+            s.remove();
+            if (mods[name] === promise) delete mods[name];
+            reject(new Error(`Failed to load lazy module: ${name}`));
+          };
+          (document.head || document.documentElement).appendChild(s);
+        });
+      });
     mods[name] = promise;
     return promise;
   }
@@ -544,16 +563,19 @@
       releaseOneShotModule('pet');
       released.push('pet');
     }
-    if ((!curDietSt.ambientSound || curDietSt.ambientSound === 'off') && !$id('agy-sys-inspector')) {
+    const taskRunning = Boolean(document.querySelector('[data-testid="input-cancel-button"]'));
+    if (!taskRunning && (!curDietSt.ambientSound || curDietSt.ambientSound === 'off') && !$id('agy-sys-inspector')) {
       window.__AGY_AMBIENT_INST__ = null;
       releaseOneShotModule('ambient');
       released.push('ambient');
     }
-    window.__AGY_VOICE_CUE_CACHE__ = null;
-    if (window.__AGY_SFX_CTX__ && window.__AGY_SFX_CTX__.state !== 'running') {
-      try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
-      window.__AGY_SFX_CTX__ = null;
-      window.__AGY_SFX_BUS__ = null;
+    if (!taskRunning) {
+      window.__AGY_VOICE_CUE_CACHE__ = null;
+      if (window.__AGY_SFX_CTX__ && window.__AGY_SFX_CTX__.state !== 'running') {
+        try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
+        window.__AGY_SFX_CTX__ = null;
+        window.__AGY_SFX_BUS__ = null;
+      }
     }
     if (typeof window.__AGY_JARVIS_ARC_AUDIO_STOP__ === 'function') {
       try { window.__AGY_JARVIS_ARC_AUDIO_STOP__(true); } catch (e) {}
@@ -2966,6 +2988,11 @@
     const shell = findActiveShell();
     if (!shell) return;
     const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+    if (isRunning) {
+      if (shell.dataset.agyRunning !== '1') shell.dataset.agyRunning = '1';
+    } else if (shell.dataset.agyRunning) {
+      delete shell.dataset.agyRunning;
+    }
     const wantThink = isRunning && getState().thinkingGlow;
     if (wantThink) {
       if (shell.dataset.agyThinking !== '1') shell.dataset.agyThinking = '1';
@@ -2980,7 +3007,7 @@
       return;
     }
     const st = getState();
-    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock && !st.tawaGreeting && !st.zebraTables && !st.microHud && !st.composerPet && st.ambientSound === 'off') || window.__AGY_READER_LOADING__) return;
+    if ((!st.codeTools && !st.convMap && !st.hidePromo && !st.autoCalm && !st.uiCraft && !st.ambientClock && !st.tawaGreeting && !st.zebraTables && !st.microHud && !st.composerPet && st.ambientSound === 'off' && !st.jarvisMode && !st.bootSfx) || window.__AGY_READER_LOADING__) return;
     window.__AGY_READER_LOADING__ = true;
     loadLazyModule('reader')
       .then((fn) => {
@@ -2999,7 +3026,7 @@
   }
 
   // Real 1-Click Deep RAM Purge: Renderer GC prep (lazy factories, AudioCtx, idle canvases, old code folds)
-  // + Rust Daemon /trim_ram?deep=1 (CDP HeapProfiler.collectGarbage + Memory.forciblyPurgeJavaScriptMemory + Daemon malloc pressure relief)
+  // + Rust Daemon /trim_ram?deep=1 (CDP Memory.simulatePressureNotification(moderate) + HeapProfiler.collectGarbage + Daemon malloc pressure relief)
   function purgeAllRam(opts = {}) {
     if (window.__AGY_PURGE_IN_FLIGHT__) return window.__AGY_PURGE_IN_FLIGHT__;
     const p = (async () => {
@@ -3075,24 +3102,41 @@
       }
       if (!opts.silent && typeof showQuickToast === 'function') {
         if (res && res.ok) {
+          const agyFreed = Number(res.agyFreedMb || 0);
+          const agyAfter = Number(res.agyAfterMb || 0);
           const hf = Number(res.heapFreedMb || 0);
           const ha = Number(res.heapAfterMb || 0);
+          const tgtCnt = Number(res.targets || res.pages || 0);
           const dMb = (Number(res.afterKb || 0) / 1024).toFixed(2);
-          const heapPart = ha > 0
-            ? (hf >= 0.05 ? `-${hf.toFixed(1)} MB V8 Heap` : `V8 ${ha.toFixed(1)} MB`)
-            : 'Cache sạch';
+          const agyPart = agyFreed >= 10
+            ? `Antigravity -${agyFreed} MB (còn ${agyAfter} MB)`
+            : (hf >= 0.05
+              ? `-${hf.toFixed(1)} MB V8 Heap`
+              : (ha > 0 ? `V8 ${ha.toFixed(1)} MB` : `Daemon ${dMb} MB`));
           if (opts.sys) {
             if (res.sysPurgeOk) {
-              const sFreedGb = (Number(res.sysFreedMb || 0) / 1024).toFixed(2);
-              const sAfterGb = (Number(res.sysAfterMb || 0) / 1024).toFixed(1);
-              showQuickToast(`⚡ System RAM Purge: -${sFreedGb} GB máy (còn ${sAfterGb} GB) · ${heapPart}`);
+              const appFreed = Number(res.sysFreedMb || 0);
+              const cacheFreed = Number(res.cacheFreedMb || 0);
+              const freeGained = Number(res.freeGainedMb || 0);
+              const sysAfterGb = (Number(res.sysAfterMb || 0) / 1024).toFixed(1);
+              const totGb = Math.max(1, Math.round(Number((res.telemetry && res.telemetry.memTotalMb) || 32768) / 1024));
+              const parts = [];
+              if (appFreed >= 25) parts.push(`-${(appFreed / 1024).toFixed(2)} GB App`);
+              if (cacheFreed >= 25) parts.push(`-${(cacheFreed / 1024).toFixed(2)} GB Cache`);
+              if (agyFreed >= 10) parts.push(`AGY -${agyFreed} MB`);
+              const head = parts.length ? parts.join(' · ') : 'Đã ép áp suất bộ nhớ & xả Cache';
+              const freeStr = freeGained >= 50 ? `Free +${(freeGained / 1024).toFixed(2)}G · ` : '';
+              showQuickToast(`⚡ System RAM Purge: ${head} (${freeStr}Còn ${sysAfterGb}/${totGb}G)`);
             } else if (res.sysPurgeCancelled) {
-              showQuickToast(`🧹 Đã dọn Antigravity (${heapPart}) · Đã hủy xả RAM toàn máy`);
+              showQuickToast(`🧹 Đã dọn ${agyPart} · Đã hủy xả RAM toàn máy`);
             } else {
-              showQuickToast(`🧹 Đã dọn ${heapPart} · Daemon ${dMb} MB`);
+              const errTxt = res.sysPurgeErr ? ` · Lỗi: ${res.sysPurgeErr}` : '';
+              showQuickToast(`🧹 Đã dọn ${agyPart} · Daemon ${dMb} MB${errTxt}`);
             }
           } else {
-            showQuickToast(`🧹 RAM Purge: ${heapPart} · Daemon ${dMb} MB (Chuột phải = System Purge)`);
+            const tgtLbl = tgtCnt > 0 ? ` (${tgtCnt}t)` : '';
+            const agyTail = (agyFreed < 10 && agyAfter > 0) ? ` · AGY ${agyAfter} MB` : '';
+            showQuickToast(`🧹 RAM Purge${tgtLbl}: ${agyPart}${agyTail} · Daemon ${dMb} MB (Chuột phải = Purge toàn máy)`);
           }
         } else {
           showQuickToast(`🧹 Đã dọn ${freedLocal} module/cache cục bộ trong renderer`);
@@ -3294,7 +3338,14 @@
         clearTimeout(window.__AGY_TICK_TIMER__);
         window.__AGY_TICK_TIMER__ = 0;
       }
-      if (!window.__AGY_TICK_RAF__) {
+      if (document.hidden) {
+        window.__AGY_TICK_TIMER__ = setTimeout(() => {
+          window.__AGY_TICK_TIMER__ = 0;
+          const force = Boolean(window.__AGY_FORCE_METRICS__);
+          window.__AGY_FORCE_METRICS__ = false;
+          tick(force);
+        }, 160);
+      } else if (!window.__AGY_TICK_RAF__) {
         window.__AGY_TICK_RAF__ = requestAnimationFrame(() => {
           window.__AGY_TICK_RAF__ = 0;
           const force = Boolean(window.__AGY_FORCE_METRICS__);
@@ -3305,14 +3356,14 @@
       return;
     }
     if (window.__AGY_TICK_RAF__ || window.__AGY_TICK_TIMER__) return;
-    if (!$id('agy-custom-theme-sidebar-btn')) {
+    if (!$id('agy-custom-theme-sidebar-btn') && !document.hidden) {
       window.__AGY_TICK_RAF__ = requestAnimationFrame(() => {
         window.__AGY_TICK_RAF__ = 0;
         tick(false);
       });
     } else {
       const sh = findActiveShell();
-      const delay = (sh && sh.dataset.agyThinking === '1') ? 560 : 360;
+      const delay = (sh && (sh.dataset.agyRunning === '1' || sh.dataset.agyThinking === '1')) ? 560 : 360;
       window.__AGY_TICK_TIMER__ = setTimeout(() => {
         window.__AGY_TICK_TIMER__ = 0;
         tick(false);
@@ -3691,6 +3742,7 @@
     }
     if (!window.__AGY_SSE__) connectAgyEvents();
     syncTitleBarOverlay();
+    scheduleTick();
     if (typeof window.__AGY_JARVIS_SET_PAUSED__ === 'function') {
       try { window.__AGY_JARVIS_SET_PAUSED__(false, false); } catch (e) {}
     }
@@ -3788,7 +3840,7 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-side-panel-open', 'data-aux-pane-open']
+      attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-side-panel-open', 'data-aux-pane-open', 'data-testid']
     });
   }
   tick(true);

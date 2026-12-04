@@ -906,24 +906,6 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
         }
       },
       {
-        icon: '⚡',
-        title: 'Trim Rust Daemon RAM & Dọn bộ nhớ đệm (malloc_zone_pressure_relief)',
-        meta: 'Rust Native',
-        kw: 'trim ram clean memory daemon free gc optimize toi uu bo nho',
-        run: () => {
-          const base = window.__AGY_MEDIA_BASE_URL__ ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '') : '';
-          if (!base) { showQuickToast('Chưa kết nối Rust Media Server'); return; }
-          const headers = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
-          fetch(`${base}/trim_ram`, { method: 'POST', headers })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((res) => {
-              if (res && res.ok) showQuickToast(`⚡ Daemon RAM: ${(res.afterKb / 1024).toFixed(2)} MB (giải phóng ${res.freedKb} KB)`);
-              else showQuickToast('Không thể trim RAM lúc này');
-            })
-            .catch(() => showQuickToast('Lỗi kết nối khi trim RAM'));
-        }
-      },
-      {
         icon: '≡',
         title: 'Reading Preset: SF Pro Clean (100% · Giãn 1.60 · Balanced)',
         meta: cur.msgSpacing === 'normal' && cur.lineHeight === 160 && cur.fontScale === 100 ? 'Đang dùng' : 'Apple Clean',
@@ -1376,16 +1358,16 @@ window.__AGY_LAZY_PALETTE__ = function(ctx, mode = 'palette') {
       }] : []),
       {
         icon: '🧹',
-        title: 'Giải phóng RAM Antigravity (V8 Major GC + VRAM + Daemon)',
+        title: 'Giải phóng RAM Antigravity (CDP Moderate + V8 GC + Daemon)',
         meta: 'RAM Purge',
-        kw: 'ram purge gc memory trim giai phong bo nho toi uu cache v8',
+        kw: 'ram purge gc memory trim giai phong bo nho toi uu cache v8 cdp',
         run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__(); }
       },
       {
         icon: '⚡',
-        title: 'System RAM Purge toàn máy macOS (Xả Inactive File Cache · Touch ID)',
+        title: 'System RAM Purge toàn máy macOS (Memory Pressure + Disk Cache · Touch ID)',
         meta: 'macOS Purge',
-        kw: 'system ram purge macos inactive cache giai phong ram may touch id',
+        kw: 'system ram purge macos memory pressure disk cache giai phong ram may touch id',
         run: () => { if (typeof window.__AGY_PURGE_RAM__ === 'function') window.__AGY_PURGE_RAM__({ sys: true }); }
       },
       {

@@ -1574,8 +1574,8 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   // AB-2: Silk Whisper + Distant Thunder V-ARC Lightning Audio Engine (35% default, 5.2kHz ambient / 6.4kHz ignite)
-  const ARC_COOLDOWNS = { short: 260, med: 420, surge: 750, v4: 1200, ig_snap: 220 };
-  const arcLastPlayTs = { short: 0, med: 0, surge: 0, v4: 0, ig_snap: 0 };
+  const ARC_COOLDOWNS = { short: 260, med: 420, surge: 750, v4: 1200, ig_snap: 220, pet_strike: 260, pet_crawl: 105, pet_spark: 240 };
+  const arcLastPlayTs = { short: 0, med: 0, surge: 0, v4: 0, ig_snap: 0, pet_strike: 0, pet_crawl: 0, pet_spark: 0 };
   let arcCtx = null;
   let arcDryBus = null;
   let arcWetSend = null;
@@ -1622,7 +1622,9 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function canPlayArcSfx(st, source, kind) {
-    if (!st || !st.jarvisMode || !st.jarvisBackdrop || !st.wpEnabled || st.focusMode) return false;
+    const isPetSource = source === 'pet_ambient' || source === 'pet_manual';
+    if (!st || !st.jarvisMode || st.focusMode) return false;
+    if (!isPetSource && (!st.jarvisBackdrop || !st.wpEnabled)) return false;
     if (st.jarvisArcs === false || st.jarvisArcSfx === false || st.masterMute || st.bootSfx === false) return false;
     if (document.hidden || window.__AGY_WIN_BLURRED__ || window.__AGY_BOOT_ACTIVE__) return false;
     if (typeof isVideoBatteryBlocked === 'function' && isVideoBatteryBlocked(st)) return false;
@@ -1630,6 +1632,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
     if (scope === 'active') {
       if (source === 'key') return false;
       if (source === 'ambient' && (kind === 'short' || kind === 'med')) return false;
+      if (source === 'pet_ambient' && kind === 'pet_spark') return false;
     }
     return true;
   }
@@ -1978,6 +1981,44 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
         filterType: 'lowpass', freqStart: 185, freqEnd: 85, q: 0.7,
         rate: 0.90, rateJit: 0.03, pan: 0, randomOffset: true, wet: 0.8
       });
+    } else if (kind === 'pet_strike') {
+      playArcBuf(arcNWaveBuf, {
+        dur: 0.19, atk: 0.002, gain: 0.68,
+        filterType: 'lowpass', freqStart: 4200, freqEnd: 1300, q: 0.72,
+        rate: 1.04, rateJit: 0.07, pan, wet: 0.55
+      });
+      playArcBuf(arcDenseBuf, {
+        delay: 0.008, dur: 0.24, atk: 0.005, gain: 0.54,
+        filterType: 'bandpass', freqStart: 2800, freqEnd: 1150, q: 1.05,
+        rate: 1.02, rateJit: 0.08, pan, randomOffset: true, wet: 0.65
+      });
+      playArcBuf(arcThunderBuf, {
+        delay: 0.018, dur: 0.46, atk: 0.020, gain: 0.34,
+        filterType: 'lowpass', freqStart: 175, freqEnd: 75, q: 0.72,
+        rate: 0.96, rateJit: 0.04, pan: pan * 0.4, randomOffset: true, wet: 0.55
+      });
+    } else if (kind === 'pet_crawl') {
+      playArcBuf(arcDenseBuf, {
+        dur: 0.095, atk: 0.003, gain: 0.38,
+        filterType: 'bandpass', freqStart: 3100, freqEnd: 1450, q: 1.25,
+        rate: 1.12, rateJit: 0.14, pan, randomOffset: true, wet: 0.45
+      });
+      playArcBuf(arcNWaveBuf, {
+        dur: 0.075, atk: 0.002, gain: 0.30,
+        filterType: 'bandpass', freqStart: 2600, freqEnd: 1200, q: 0.9,
+        rate: 1.18, rateJit: 0.12, pan, wet: 0.35
+      });
+    } else if (kind === 'pet_spark') {
+      playArcBuf(arcDenseBuf, {
+        dur: 0.12, atk: 0.003, gain: 0.36,
+        filterType: 'bandpass', freqStart: 2900, freqEnd: 1300, q: 1.15,
+        rate: 1.08, rateJit: 0.12, pan, randomOffset: true, wet: 0.45
+      });
+      playArcBuf(arcSilkBuf, {
+        dur: 0.15, atk: 0.006, gain: 0.28,
+        filterType: 'bandpass', freqStart: 1950, freqEnd: 1050, q: 1.0,
+        rate: 1.04, rateJit: 0.08, pan, randomOffset: true, wet: 0.5
+      });
     } else {
       const playIgniteVelvetZap = (p, strength, delay = 0) => {
         playArcBuf(arcDenseBuf, {
@@ -2027,21 +2068,27 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
   }
 
   function triggerArcSfx(kind, pan, source) {
-    const k = (kind === 'short' || kind === 'med' || kind === 'surge' || kind === 'v4' || kind === 'ig_snap') ? kind : 'med';
+    const valid = ['short', 'med', 'surge', 'v4', 'ig_snap', 'pet_strike', 'pet_crawl', 'pet_spark'];
+    const k = valid.includes(kind) ? kind : 'med';
+    const srcName = source || 'ambient';
     const st = getState();
-    if (!canPlayArcSfx(st, source || 'ambient', k)) return false;
+    if (!canPlayArcSfx(st, srcName, k)) return false;
 
     const nowMs = performance.now();
     const cooldown = ARC_COOLDOWNS[k] || 300;
-    if (source !== 'manual' && (nowMs - (arcLastPlayTs[k] || 0)) < cooldown) return false;
+    const isManual = srcName === 'manual' || srcName === 'pet_manual';
+    const bypassCd = isManual && k !== 'pet_crawl';
+    if (!bypassCd && (nowMs - (arcLastPlayTs[k] || 0)) < cooldown) return false;
 
     const ac = ensureArcAudio(st);
     if (!ac) return false;
 
-    const isPassive = source === 'ambient' || source === 'key';
+    const isPassive = srcName === 'ambient' || srcName === 'key' || srcName === 'pet_ambient';
+    const isPetSource = srcName === 'pet_ambient' || srcName === 'pet_manual';
+    const reqTs = nowMs;
     if (ac.state !== 'running') {
       ac.resume().then(() => {
-        if (!isPassive && arcCtx === ac && ac.state === 'running' && canPlayArcSfx(getState(), source || 'manual', k)) {
+        if ((!isPassive || (isPetSource && (performance.now() - reqTs) < 220)) && arcCtx === ac && ac.state === 'running' && canPlayArcSfx(getState(), srcName, k)) {
           arcLastPlayTs[k] = performance.now();
           fireAb2Kind(k, pan);
         }
@@ -2933,7 +2980,7 @@ window.__AGY_LAZY_JARVIS__ = function(ctx) {
           </span>
         </div>
         <div class="agy-jst-gauges">
-          ${mkGauge('mem', 'agy-jst-g-p1', 'MEM · 🧹', '--%', 'Bấm trái: Giải phóng V8 + Daemon RAM ngay · Chuột phải: macOS System Purge (Touch ID)')}
+          ${mkGauge('mem', 'agy-jst-g-p1', 'MEM · 🧹', '--%', 'Bấm trái: Dọn RAM Antigravity (CDP Moderate + V8) · Chuột phải: System RAM Purge toàn máy macOS (Touch ID)')}
           ${mkGauge('pwr', 'agy-jst-g-p2', 'PWR', 'AC', 'Bấm để mở Quick Palette (⌃⌥K)')}
           ${mkGauge('core', 'agy-jst-g-p3', 'CORE', 'NORM', 'Bấm để đổi Energy Mode (Calm / Normal / Overdrive)')}
         </div>

@@ -254,6 +254,32 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
         .collect()
 }
 
+pub fn filter_antigravity_purge_targets(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
+    targets
+        .into_iter()
+        .filter(|t| {
+            if t.web_socket_debugger_url.is_empty() {
+                return false;
+            }
+            let kind = t.target_type.as_str();
+            if !matches!(kind, "page" | "iframe" | "webview") {
+                return false;
+            }
+            if t.url.starts_with("devtools://")
+                || t.url.starts_with("chrome-extension://")
+                || t.url.starts_with("http://")
+                || t.url.starts_with("data:")
+            {
+                return false;
+            }
+            t.url.starts_with("https://127.0.0.1:")
+                || t.url.starts_with("plugin://")
+                || t.url.contains("workbench")
+                || t.url.contains("launchpad")
+        })
+        .collect()
+}
+
 pub fn connect_ws(ws_url: &str, read_timeout: Duration) -> Result<WsClient> {
     WsClient::connect(ws_url, read_timeout)
 }
@@ -419,18 +445,19 @@ pub fn cleanup_open_pages() -> Result<usize> {
 
 pub fn purge_open_pages_memory() -> Value {
     let Some(info) = read_port_info() else {
-        return json!({ "pages": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
+        return json!({ "pages": 0, "targets": 0, "pressureCount": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
     };
     let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1200)) else {
-        return json!({ "pages": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
+        return json!({ "pages": 0, "targets": 0, "pressureCount": 0, "heapBeforeMb": 0.0, "heapAfterMb": 0.0, "heapFreedMb": 0.0 });
     };
-    let pages = filter_antigravity_pages(targets);
+    let pages = filter_antigravity_purge_targets(targets);
     let mut purged_pages = 0usize;
+    let mut pressure_count = 0usize;
     let mut before_total = 0.0f64;
     let mut after_total = 0.0f64;
 
-    fn send_wait(ws: &mut WsClient, id: u64, method: &str, timeout: Duration) -> Option<Value> {
-        let req = json!({ "id": id, "method": method, "params": {} });
+    fn send_wait(ws: &mut WsClient, id: u64, method: &str, params: Value, timeout: Duration) -> Option<Value> {
+        let req = json!({ "id": id, "method": method, "params": params });
         ws.send_text(&req.to_string()).ok()?;
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
@@ -467,36 +494,63 @@ pub fn purge_open_pages_memory() -> Value {
             .unwrap_or(0.0)
     }
 
-    for page in pages {
-        let Ok(mut ws) = connect_ws(&page.web_socket_debugger_url, Duration::from_millis(220)) else {
+    for target in pages {
+        let Ok(mut ws) = connect_ws(&target.web_socket_debugger_url, Duration::from_millis(220)) else {
             continue;
         };
-        let _ = send_wait(&mut ws, 1, "Performance.enable", Duration::from_millis(400));
-        let b_bytes = extract_heap_bytes(send_wait(
+        let is_ui = matches!(target.target_type.as_str(), "page" | "iframe" | "webview");
+        let b_bytes = if is_ui {
+            let _ = send_wait(&mut ws, 1, "Performance.enable", json!({}), Duration::from_millis(350));
+            extract_heap_bytes(send_wait(
+                &mut ws,
+                2,
+                "Performance.getMetrics",
+                json!({}),
+                Duration::from_millis(450),
+            ))
+        } else {
+            0.0
+        };
+        if send_wait(
             &mut ws,
-            2,
-            "Performance.getMetrics",
-            Duration::from_millis(500),
-        ));
-        let _ = send_wait(&mut ws, 3, "HeapProfiler.enable", Duration::from_millis(400));
+            3,
+            "Memory.simulatePressureNotification",
+            json!({ "level": "moderate" }),
+            Duration::from_millis(650),
+        )
+        .is_some()
+        {
+            pressure_count += 1;
+        }
+        let _ = send_wait(&mut ws, 5, "HeapProfiler.enable", json!({}), Duration::from_millis(350));
         let _ = send_wait(
             &mut ws,
-            4,
+            6,
             "HeapProfiler.collectGarbage",
+            json!({}),
             Duration::from_millis(1200),
         );
         let _ = send_wait(
             &mut ws,
-            5,
+            7,
             "HeapProfiler.collectGarbage",
+            json!({}),
             Duration::from_millis(900),
         );
-        let a_bytes = extract_heap_bytes(send_wait(
-            &mut ws,
-            6,
-            "Performance.getMetrics",
-            Duration::from_millis(500),
-        ));
+        let _ = send_wait(&mut ws, 8, "HeapProfiler.disable", json!({}), Duration::from_millis(250));
+        let a_bytes = if is_ui {
+            let a = extract_heap_bytes(send_wait(
+                &mut ws,
+                9,
+                "Performance.getMetrics",
+                json!({}),
+                Duration::from_millis(450),
+            ));
+            let _ = send_wait(&mut ws, 10, "Performance.disable", json!({}), Duration::from_millis(250));
+            a
+        } else {
+            0.0
+        };
         ws.close();
         purged_pages += 1;
         before_total += b_bytes;
@@ -508,6 +562,8 @@ pub fn purge_open_pages_memory() -> Value {
     let f_mb = (((before_total - after_total).max(0.0) / 1_048_576.0) * 100.0).round() / 100.0;
     json!({
         "pages": purged_pages,
+        "targets": purged_pages,
+        "pressureCount": pressure_count,
         "heapBeforeMb": b_mb,
         "heapAfterMb": a_mb,
         "heapFreedMb": f_mb
@@ -676,5 +732,33 @@ mod tests {
 
         let drifted = json!({ "ready": true, "missingCore": ["shell", "mainBody"] });
         assert_eq!(detect_critical_drift(&drifted), vec!["shell", "mainBody"]);
+    }
+
+    #[test]
+    fn filters_safe_antigravity_purge_targets() {
+        let mk = |tt: &str, url: &str, ws: &str| CdpTarget {
+            id: format!("{tt}:{url}"),
+            target_type: tt.to_string(),
+            title: String::new(),
+            url: url.to_string(),
+            web_socket_debugger_url: ws.to_string(),
+        };
+        let filtered = filter_antigravity_purge_targets(vec![
+            mk("page", "https://127.0.0.1:53456/c/1", "ws://127.0.0.1:1/a"),
+            mk("iframe", "plugin://swarm--board/?x=1", "ws://127.0.0.1:1/b"),
+            mk("worker", "", "ws://127.0.0.1:1/c"),
+            mk("page", "data:text/html,hi", "ws://127.0.0.1:1/f"),
+            mk("page", "http://127.0.0.1:8787/", "ws://127.0.0.1:1/d"),
+            mk("page", "devtools://devtools/bundled/inspector.html", "ws://127.0.0.1:1/e"),
+            mk("page", "https://127.0.0.1:53456/no-ws", ""),
+        ]);
+        let ids: Vec<String> = filtered.into_iter().map(|t| t.id).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "page:https://127.0.0.1:53456/c/1",
+                "iframe:plugin://swarm--board/?x=1",
+            ]
+        );
     }
 }

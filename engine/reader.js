@@ -2779,7 +2779,8 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   function playJarvisVoiceCue(cueKey) {
     const st = getState();
     if (!st.jarvisMode || st.masterMute || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
-    if (window.__AGY_BOOT_ACTIVE__ || document.hidden) return false;
+    if (window.__AGY_BOOT_ACTIVE__) return false;
+    if (cueKey !== 'done' && document.hidden) return false;
     withAmbient((mod) => {
       if (typeof mod.playJarvisVoiceCue === 'function') mod.playJarvisVoiceCue(cueKey);
     });
@@ -3148,7 +3149,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
       if (el) el.remove();
       el = document.createElement('div');
       el.id = NORM_TELEM_ID;
-      el.title = 'Trái MEM: giải phóng RAM Antigravity · Phải MEM: System Purge toàn máy macOS (Touch ID) · ⚙: Antigravity Settings';
+      el.title = 'Trái MEM: dọn RAM Antigravity (CDP Moderate + V8) · Phải MEM: System RAM Purge toàn máy macOS (Touch ID) · ⚙: Settings';
       const mkG = (k, cls, lbl, initV, tip) => `
         <div class="agy-nst-g ${cls}" data-ng="${k}" title="${tip}">
           <svg class="agy-nst-svg" viewBox="0 0 34 34" aria-hidden="true">
@@ -3169,7 +3170,7 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           </span>
         </div>
         <div class="agy-nst-gauges">
-          ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Trái: dọn RAM Antigravity (0 mật khẩu) · Phải: System RAM Purge macOS (Touch ID)')}
+          ${mkG('mem', 'agy-nst-p1', 'MEM · 🧹', '--%', 'Bấm trái: Dọn RAM Antigravity (CDP Moderate + V8) · Chuột phải: System RAM Purge toàn máy macOS (Touch ID)')}
           ${mkG('pwr', 'agy-nst-p2', 'PWR', 'AC', 'Bấm mở Quick Palette (⌃⌥K)')}
           ${mkG('mode', 'agy-nst-p3', 'MODE', '4K', 'Bấm chuyển sang J.A.R.V.I.S. Mode (⌃⌥J)')}
         </div>
@@ -3576,14 +3577,21 @@ window.__AGY_LAZY_READER__ = function(ctx) {
   }
 
   function syncThinkingFeedback(shell, st) {
-    const thinking = shell.dataset.agyThinking === '1';
+    const isRunning = shell.dataset.agyRunning === '1' || Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+    const thinking = isRunning && st.thinkingGlow !== false;
     const now = Date.now();
+    const curPath = location.pathname;
     const aurora = document.getElementById(AURORA_ID);
     const comp = shell.querySelector('.surface-composer');
-    syncPetMood(thinking);
-    if (thinking) {
+    syncPetMood(isRunning);
+    if (isRunning) {
+      if (window.__AGY_THINK_DONE_T__) {
+        clearTimeout(window.__AGY_THINK_DONE_T__);
+        window.__AGY_THINK_DONE_T__ = 0;
+        window.__AGY_THINK_STOP_TS__ = 0;
+      }
       // J1 + J5: Token-Reactive Soft Wave Core & Specular Composer Rim pulse
-      if (st.jarvisMode) {
+      if (st.jarvisMode && !document.hidden) {
         const lastPulse = window.__AGY_STREAM_PULSE_TS__ || 0;
         if ((now - lastPulse) >= 85) {
           const cards = shell.querySelectorAll('[data-testid="agent-response"]');
@@ -3601,71 +3609,117 @@ window.__AGY_LAZY_READER__ = function(ctx) {
           }
         }
       }
-      if (!window.__AGY_THINK_START__) {
+      if (!window.__AGY_THINK_START__ || window.__AGY_THINK_PATH__ !== curPath) {
         window.__AGY_THINK_START__ = now;
+        window.__AGY_THINK_PATH__ = curPath;
+        window.__AGY_THINK_STOP_TS__ = 0;
         window.__AGY_STREAM_START_LEN__ = 0;
         const lastStartSfx = window.__AGY_LAST_START_SFX_TS__ || 0;
-        if ((now - lastStartSfx) >= 1800 && st.bootSfx) {
+        if ((now - lastStartSfx) >= 1800 && st.bootSfx && !document.hidden) {
           window.__AGY_LAST_START_SFX_TS__ = now;
           playStageSfx('task_start');
         }
       }
-      if (aurora && st.thinkingGlow !== false) {
-        if (window.__AGY_AURORA_DONE_T__) {
-          clearTimeout(window.__AGY_AURORA_DONE_T__);
-          window.__AGY_AURORA_DONE_T__ = 0;
+      if (aurora) {
+        if (thinking) {
+          if (window.__AGY_AURORA_DONE_T__) {
+            clearTimeout(window.__AGY_AURORA_DONE_T__);
+            window.__AGY_AURORA_DONE_T__ = 0;
+          }
+          aurora.classList.remove('agy-aurora-done');
+          aurora.classList.add('agy-aurora-active');
+        } else {
+          aurora.classList.remove('agy-aurora-active');
         }
-        aurora.classList.remove('agy-aurora-done');
-        aurora.classList.add('agy-aurora-active');
       }
       if (typeof window.__AGY_SYNC_SCROLL_PILL__ === 'function') window.__AGY_SYNC_SCROLL_PILL__();
     } else if (window.__AGY_THINK_START__) {
-      const dur = now - window.__AGY_THINK_START__;
-      window.__AGY_THINK_START__ = 0;
-      if (comp) comp.style.removeProperty('--agy-stream-glow');
-
-      // J5: Discreet translucent J.A.R.V.I.S. processing telemetry pill at end of finished card
-      if (st.jarvisMode && dur >= 900) {
-        const cards = shell.querySelectorAll('[data-testid="agent-response"]');
-        const lastCard = cards.length ? cards[cards.length - 1] : null;
-        if (lastCard) {
-          const chars = Math.max(0, (lastCard.textContent.length || 0) - (window.__AGY_STREAM_START_LEN__ || 0));
-          const sec = (dur / 1000).toFixed(1);
-          const tokRate = chars > 24 ? Math.max(8, Math.round((chars / 4) / Math.max(0.4, dur / 1000))) : 0;
-          let tp = lastCard.querySelector(':scope > .agy-j-resp-telem');
-          if (!tp) {
-            tp = document.createElement('div');
-            tp.className = 'agy-j-resp-telem';
-            lastCard.appendChild(tp);
+      if (window.__AGY_THINK_PATH__ && window.__AGY_THINK_PATH__ !== curPath) {
+        if (window.__AGY_THINK_DONE_T__) {
+          clearTimeout(window.__AGY_THINK_DONE_T__);
+          window.__AGY_THINK_DONE_T__ = 0;
+        }
+        window.__AGY_THINK_START__ = 0;
+        window.__AGY_THINK_STOP_TS__ = 0;
+        window.__AGY_THINK_PATH__ = '';
+        window.__AGY_STREAM_START_LEN__ = 0;
+        if (comp) comp.style.removeProperty('--agy-stream-glow');
+        if (aurora) aurora.classList.remove('agy-aurora-active');
+        return;
+      }
+      if (!window.__AGY_THINK_DONE_T__) {
+        const startTs = window.__AGY_THINK_START__;
+        const stopPath = curPath;
+        window.__AGY_THINK_STOP_TS__ = now;
+        window.__AGY_THINK_DONE_T__ = setTimeout(() => {
+          window.__AGY_THINK_DONE_T__ = 0;
+          const sh = findActiveShell();
+          const curSt = getState();
+          if (!sh || location.pathname !== stopPath) {
+            window.__AGY_THINK_START__ = 0;
+            window.__AGY_THINK_STOP_TS__ = 0;
+            window.__AGY_THINK_PATH__ = '';
+            window.__AGY_STREAM_START_LEN__ = 0;
+            return;
           }
-          tp.textContent = tokRate > 0 ? `◈ ${sec}s · ~${tokRate} tok/s · JW-4C` : `◈ ${sec}s · JW-4C`;
-        }
-      }
-      window.__AGY_STREAM_START_LEN__ = 0;
+          if (sh.querySelector('[data-testid="input-cancel-button"]')) {
+            window.__AGY_THINK_STOP_TS__ = 0;
+            return;
+          }
+          const endTs = window.__AGY_THINK_STOP_TS__ || Date.now();
+          const dur = Math.max(0, endTs - startTs);
+          window.__AGY_THINK_START__ = 0;
+          window.__AGY_THINK_STOP_TS__ = 0;
+          window.__AGY_THINK_PATH__ = '';
+          const compEl = sh.querySelector('.surface-composer');
+          if (compEl) compEl.style.removeProperty('--agy-stream-glow');
 
-      if (aurora) {
-        aurora.classList.remove('agy-aurora-active');
-        if (dur >= 600 && st.thinkingGlow !== false) {
-          aurora.classList.add('agy-aurora-done');
-          if (window.__AGY_AURORA_DONE_T__) clearTimeout(window.__AGY_AURORA_DONE_T__);
-          window.__AGY_AURORA_DONE_T__ = setTimeout(() => {
-            window.__AGY_AURORA_DONE_T__ = 0;
-            const el = document.getElementById(AURORA_ID);
-            if (el) el.classList.remove('agy-aurora-done');
-          }, 680);
-        }
-      }
-      const sc = window.__AGY_CRAFT_SCROLLER__;
-      if (sc && (sc.scrollHeight - sc.clientHeight - sc.scrollTop) > 180) {
-        window.__AGY_UNREAD_DONE__ = true;
-      }
-      if (typeof window.__AGY_SYNC_SCROLL_PILL__ === 'function') window.__AGY_SYNC_SCROLL_PILL__();
-      const lastChime = window.__AGY_LAST_CHIME_TS__ || 0;
-      if (dur >= 1200 && (now - lastChime) >= 2500) {
-        window.__AGY_LAST_CHIME_TS__ = now;
-        if (st.bootSfx) playStageSfx('task_done');
-        if (st.jarvisMode && dur >= 3000) playJarvisVoiceCue('done');
-        notifyPetTaskDone(dur);
+          // J5: Discreet translucent J.A.R.V.I.S. processing telemetry pill at end of finished card
+          if (curSt.jarvisMode && dur >= 900) {
+            const cards = sh.querySelectorAll('[data-testid="agent-response"]');
+            const lastCard = cards.length ? cards[cards.length - 1] : null;
+            if (lastCard) {
+              const chars = Math.max(0, (lastCard.textContent.length || 0) - (window.__AGY_STREAM_START_LEN__ || 0));
+              const sec = (dur / 1000).toFixed(1);
+              const tokRate = chars > 24 ? Math.max(8, Math.round((chars / 4) / Math.max(0.4, dur / 1000))) : 0;
+              let tp = lastCard.querySelector(':scope > .agy-j-resp-telem');
+              if (!tp) {
+                tp = document.createElement('div');
+                tp.className = 'agy-j-resp-telem';
+                lastCard.appendChild(tp);
+              }
+              tp.textContent = tokRate > 0 ? `◈ ${sec}s · ~${tokRate} tok/s · JW-4C` : `◈ ${sec}s · JW-4C`;
+            }
+          }
+          window.__AGY_STREAM_START_LEN__ = 0;
+
+          const aur = document.getElementById(AURORA_ID);
+          if (aur) {
+            aur.classList.remove('agy-aurora-active');
+            if (dur >= 600 && curSt.thinkingGlow !== false) {
+              aur.classList.add('agy-aurora-done');
+              if (window.__AGY_AURORA_DONE_T__) clearTimeout(window.__AGY_AURORA_DONE_T__);
+              window.__AGY_AURORA_DONE_T__ = setTimeout(() => {
+                window.__AGY_AURORA_DONE_T__ = 0;
+                const el = document.getElementById(AURORA_ID);
+                if (el) el.classList.remove('agy-aurora-done');
+              }, 680);
+            }
+          }
+          const sc = window.__AGY_CRAFT_SCROLLER__;
+          if (sc && (sc.scrollHeight - sc.clientHeight - sc.scrollTop) > 180) {
+            window.__AGY_UNREAD_DONE__ = true;
+          }
+          if (typeof window.__AGY_SYNC_SCROLL_PILL__ === 'function') window.__AGY_SYNC_SCROLL_PILL__();
+          const fireNow = Date.now();
+          const lastChime = window.__AGY_LAST_CHIME_TS__ || 0;
+          if (dur >= 1000 && (fireNow - lastChime) >= 2500) {
+            window.__AGY_LAST_CHIME_TS__ = fireNow;
+            if (curSt.bootSfx) playStageSfx('task_done');
+            if (curSt.jarvisMode && dur >= 1500) playJarvisVoiceCue('done');
+            notifyPetTaskDone(dur);
+          }
+        }, 700);
       }
     } else if (aurora && aurora.classList.contains('agy-aurora-active')) {
       aurora.classList.remove('agy-aurora-active');
@@ -3876,6 +3930,11 @@ window.__AGY_LAZY_READER__ = function(ctx) {
 
   function cleanup() {
     clearPathSettleTimers();
+    if (window.__AGY_THINK_DONE_T__) {
+      clearTimeout(window.__AGY_THINK_DONE_T__);
+      window.__AGY_THINK_DONE_T__ = 0;
+    }
+    window.__AGY_THINK_STOP_TS__ = 0;
     if (window.__AGY_CODE_SLICE_RAF__) {
       cancelAnimationFrame(window.__AGY_CODE_SLICE_RAF__);
       window.__AGY_CODE_SLICE_RAF__ = 0;

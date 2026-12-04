@@ -15,6 +15,9 @@ pub struct SystemTelemetry {
     pub cpu_pct: Option<u8>,
     pub mem_used_mb: u64,
     pub mem_total_mb: u64,
+    pub mem_cached_mb: u64,
+    pub mem_compressed_mb: u64,
+    pub mem_free_mb: u64,
     pub battery_pct: Option<u8>,
     pub charging: bool,
     pub low_power: bool,
@@ -289,13 +292,15 @@ struct VmStatistics64 {
     active_count: u32,
     inactive_count: u32,
     wire_count: u32,
-    _mid1: [u32; 18],
+    _counts64_a: [u64; 9],
     purgeable_count: u32,
-    _mid2: [u32; 9],
+    speculative_count: u32,
+    _counts64_b: [u64; 4],
     compressor_page_count: u32,
-    _mid3: [u32; 2],
+    throttled_count: u32,
+    external_page_count: u32,
     internal_page_count: u32,
-    _tail: [u32; 2],
+    total_uncompressed_pages_in_compressor: u64,
 }
 
 #[cfg(target_os = "macos")]
@@ -601,7 +606,7 @@ fn sample_net_throughput() -> (Option<u32>, Option<u32>) {
 }
 
 #[cfg(target_os = "macos")]
-fn cached_antigravity_footprint() -> (u64, u16, u64) {
+fn antigravity_footprint_inner(fresh: bool) -> (u64, u16, u64) {
     use std::ffi::c_void;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
@@ -617,10 +622,12 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
 
     static AGY_CACHE: OnceLock<Mutex<Option<(Instant, u64, u16, u64)>>> = OnceLock::new();
     let lock = AGY_CACHE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = lock.lock() {
-        if let Some((at, mb, cnt, dkb)) = *guard {
-            if at.elapsed() < Duration::from_secs(5) {
-                return (mb, cnt, dkb);
+    if !fresh {
+        if let Ok(guard) = lock.lock() {
+            if let Some((at, mb, cnt, dkb)) = *guard {
+                if at.elapsed() < Duration::from_secs(5) {
+                    return (mb, cnt, dkb);
+                }
             }
         }
     }
@@ -672,6 +679,16 @@ fn cached_antigravity_footprint() -> (u64, u16, u64) {
 
 #[cfg(target_os = "macos")]
 pub fn system_telemetry() -> SystemTelemetry {
+    system_telemetry_inner(false)
+}
+
+#[cfg(target_os = "macos")]
+pub fn system_telemetry_fresh() -> SystemTelemetry {
+    system_telemetry_inner(true)
+}
+
+#[cfg(target_os = "macos")]
+fn system_telemetry_inner(fresh: bool) -> SystemTelemetry {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
@@ -697,10 +714,12 @@ pub fn system_telemetry() -> SystemTelemetry {
 
     static TELEM_CACHE: OnceLock<Mutex<Option<(Instant, SystemTelemetry)>>> = OnceLock::new();
     let telem_lock = TELEM_CACHE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = telem_lock.lock() {
-        if let Some((ts, snap)) = *guard {
-            if ts.elapsed() < Duration::from_millis(1200) {
-                return snap;
+    if !fresh {
+        if let Ok(guard) = telem_lock.lock() {
+            if let Some((ts, snap)) = *guard {
+                if ts.elapsed() < Duration::from_millis(1200) {
+                    return snap;
+                }
             }
         }
     }
@@ -782,30 +801,42 @@ pub fn system_telemetry() -> SystemTelemetry {
     }
     let mut vm = std::mem::MaybeUninit::<VmStatistics64>::zeroed();
     let mut vm_cnt = HOST_VM_INFO64_COUNT;
-    let mem_used_mb = if unsafe {
+    let (mem_used_mb, mem_cached_mb, mem_compressed_mb, mem_free_mb) = if unsafe {
         host_statistics64(host, HOST_VM_INFO64, vm.as_mut_ptr().cast(), &mut vm_cnt)
     } == 0
     {
         let vm = unsafe { vm.assume_init() };
+        let ps = page_size as u64;
         let used_pages = (vm.internal_page_count as u64)
             .saturating_sub(vm.purgeable_count as u64)
             + (vm.wire_count as u64)
             + (vm.compressor_page_count as u64);
-        (used_pages * (page_size as u64)) / (1024 * 1024)
+        let cached_pages = (vm.external_page_count as u64) + (vm.purgeable_count as u64);
+        let compressed_pages = vm.compressor_page_count as u64;
+        let free_pages = vm.free_count as u64;
+        (
+            (used_pages * ps) / (1024 * 1024),
+            (cached_pages * ps) / (1024 * 1024),
+            (compressed_pages * ps) / (1024 * 1024),
+            (free_pages * ps) / (1024 * 1024),
+        )
     } else {
-        0
+        (0, 0, 0, 0)
     };
 
     let (battery_pct, charging) = cached_battery_info();
     let low_power = is_low_power_mode();
     let thermal_level = thermal_pressure_level();
     let (net_rx_kbps, net_tx_kbps) = sample_net_throughput();
-    let (agy_ram_mb, agy_proc_count, daemon_ram_kb) = cached_antigravity_footprint();
+    let (agy_ram_mb, agy_proc_count, daemon_ram_kb) = antigravity_footprint_inner(fresh);
 
     let res = SystemTelemetry {
         cpu_pct,
         mem_used_mb,
         mem_total_mb,
+        mem_cached_mb,
+        mem_compressed_mb,
+        mem_free_mb,
         battery_pct,
         charging,
         low_power,
@@ -831,6 +862,9 @@ pub fn system_telemetry() -> SystemTelemetry {
         cpu_pct: None,
         mem_used_mb: 0,
         mem_total_mb: 0,
+        mem_cached_mb: 0,
+        mem_compressed_mb: 0,
+        mem_free_mb: 0,
         battery_pct: None,
         charging: false,
         low_power: is_low_power_mode(),
@@ -841,6 +875,11 @@ pub fn system_telemetry() -> SystemTelemetry {
         agy_proc_count: 0,
         daemon_ram_kb,
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn system_telemetry_fresh() -> SystemTelemetry {
+    system_telemetry()
 }
 
 fn infer_service_label(port: u16, proc_name: &str, media_port: u16) -> String {
@@ -1046,6 +1085,16 @@ pub fn list_local_listening_ports(_media_port: u16) -> Vec<LocalPortInfo> {
 /// Pure-libproc top processes ranked by physical memory footprint (zero frameworks, zero `ps` subprocess, 2s cache).
 #[cfg(target_os = "macos")]
 pub fn top_processes(limit: usize) -> Vec<ProcessRamInfo> {
+    top_processes_inner(limit, false)
+}
+
+#[cfg(target_os = "macos")]
+pub fn top_processes_fresh(limit: usize) -> Vec<ProcessRamInfo> {
+    top_processes_inner(limit, true)
+}
+
+#[cfg(target_os = "macos")]
+fn top_processes_inner(limit: usize, fresh: bool) -> Vec<ProcessRamInfo> {
     use std::ffi::{c_void, CStr};
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
@@ -1063,10 +1112,12 @@ pub fn top_processes(limit: usize) -> Vec<ProcessRamInfo> {
     let cap = limit.clamp(1, 20);
     static PROC_CACHE: OnceLock<Mutex<Option<(Instant, Vec<ProcessRamInfo>)>>> = OnceLock::new();
     let lock = PROC_CACHE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = lock.lock() {
-        if let Some((at, ref cached)) = *guard {
-            if at.elapsed() < Duration::from_secs(2) {
-                return cached.iter().take(cap).cloned().collect();
+    if !fresh {
+        if let Ok(guard) = lock.lock() {
+            if let Some((at, ref cached)) = *guard {
+                if at.elapsed() < Duration::from_secs(2) {
+                    return cached.iter().take(cap).cloned().collect();
+                }
             }
         }
     }
@@ -1154,6 +1205,11 @@ pub fn top_processes(limit: usize) -> Vec<ProcessRamInfo> {
 #[cfg(not(target_os = "macos"))]
 pub fn top_processes(_limit: usize) -> Vec<ProcessRamInfo> {
     Vec::new()
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn top_processes_fresh(limit: usize) -> Vec<ProcessRamInfo> {
+    top_processes(limit)
 }
 
 /// Zero-polling macOS `kqueue` directory watcher (`EVFILT_VNODE`) using pure `libSystem.B.dylib`.
@@ -1536,12 +1592,22 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn test_system_telemetry_ttl_cache() {
+        assert_eq!(std::mem::size_of::<VmStatistics64>(), 152);
         let a = system_telemetry();
         let b = system_telemetry();
         assert!(a.mem_total_mb > 0);
         assert_eq!(a.mem_used_mb, b.mem_used_mb);
+        assert_eq!(a.mem_cached_mb, b.mem_cached_mb);
+        assert_eq!(a.mem_free_mb, b.mem_free_mb);
         assert_eq!(a.daemon_ram_kb, b.daemon_ram_kb);
         assert_eq!(a.agy_ram_mb, b.agy_ram_mb);
         assert_eq!(a.agy_proc_count, b.agy_proc_count);
+
+        let f = system_telemetry_fresh();
+        assert!(f.mem_total_mb > 0);
+        assert!(f.mem_used_mb <= f.mem_total_mb);
+        assert!(f.mem_used_mb + f.mem_cached_mb + f.mem_free_mb > 0);
+        let procs = top_processes_fresh(6);
+        assert!(!procs.is_empty());
     }
 }

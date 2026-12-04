@@ -300,6 +300,9 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
       const memUsed = Number(t.memUsedMb || 0);
       const memTotal = Math.max(1, Number(t.memTotalMb || 1));
       const memPct = Math.min(100, Math.round((memUsed / memTotal) * 100));
+      const memCachedGb = (Number(t.memCachedMb || 0) / 1024).toFixed(1);
+      const memCompGb = (Number(t.memCompressedMb || 0) / 1024).toFixed(1);
+      const memFreeGb = (Number(t.memFreeMb || 0) / 1024).toFixed(1);
       const agyMb = Number(t.agyRamMb || 0);
       const agyCnt = Number(t.agyProcCount || 0);
       const dKb = Number(t.daemonRamKb || 0);
@@ -341,6 +344,7 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
               <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, cpu)}%;"></div></div>
               <div style="display:flex;justify-content:space-between;margin:7px 0 3px;"><span style="color:#94a3b8;">MEMORY</span><b style="color:#f8fafc;">${(memUsed / 1024).toFixed(1)}/${Math.round(memTotal / 1024)}G (${memPct}%)</b></div>
               <div class="agy-insp-bar-track"><div class="agy-insp-bar-fill" style="width:${Math.max(2, memPct)}%;"></div></div>
+              <div style="font-size:9px;color:#64748b;margin-top:3px;display:flex;justify-content:space-between;"><span>Cache ${memCachedGb}G</span><span>Comp ${memCompGb}G</span><span>Free ${memFreeGb}G</span></div>
             </div>
             <div style="padding:5px 7px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
               <div style="font-size:8.5px;color:#64748b;margin-bottom:2px;letter-spacing:0.08em;">CPU TREND</div>
@@ -362,20 +366,20 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
             ${procRows}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:2px;flex-wrap:wrap;">
-            <button type="button" class="agy-insp-btn" data-insp="trim">🧹 Purge V8 + Daemon</button>
-            <button type="button" class="agy-insp-btn" data-insp="syspurge" title="Xả Inactive File Cache toàn máy macOS (hiện hộp thoại Touch ID / mật khẩu macOS)" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.42);color:#fde68a;">⚡ System Purge (Mac)</button>
+            <button type="button" class="agy-insp-btn" data-insp="trim">🧹 Purge Antigravity</button>
+            <button type="button" class="agy-insp-btn" data-insp="syspurge" title="Gửi tín hiệu Memory Pressure toàn máy + xả Disk Cache macOS (Touch ID)" style="background:rgba(245,158,11,0.14);border-color:rgba(245,158,11,0.42);color:#fde68a;">⚡ System Purge (Mac)</button>
             <button type="button" class="agy-insp-btn" data-insp="refresh" style="background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">↻</button>
           </div>
         </div>
       `;
     };
 
-    const loadProcs = () => {
+    const loadProcs = (fresh = false) => {
       if (!base) {
         renderBody(window.__AGY_LAST_TELEM__ || {}, false);
         return;
       }
-      fetch(`${base}/sys_processes`, { headers: authHeaders })
+      fetch(`${base}/sys_processes${fresh ? '?fresh=1' : ''}`, { headers: authHeaders })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!box.isConnected) return;
@@ -393,23 +397,23 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
       if (act === 'close') {
         closeSystemInspector();
       } else if (act === 'refresh') {
-        loadProcs();
+        loadProcs(true);
       } else if (act === 'trim' || act === 'syspurge') {
         const isSys = act === 'syspurge';
         btn.disabled = true;
-        btn.textContent = isSys ? 'Chờ Touch ID...' : 'Đang dọn...';
+        btn.textContent = isSys ? 'Đang xả RAM toàn máy...' : 'Đang dọn...';
         const runPurge = typeof window.__AGY_PURGE_RAM__ === 'function'
           ? window.__AGY_PURGE_RAM__({ sys: isSys })
           : (base ? fetch(`${base}/trim_ram?deep=1${isSys ? '&sys=1' : ''}`, { method: 'POST', headers: authHeaders }).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null));
         runPurge
           .then(() => {
             if (!box.isConnected) return;
-            loadProcs();
+            loadProcs(true);
           })
-          .catch(() => {
+          .finally(() => {
             if (btn.isConnected) {
               btn.disabled = false;
-              btn.textContent = isSys ? '⚡ System Purge (Mac)' : '🧹 Purge V8 + Daemon';
+              btn.textContent = isSys ? '⚡ System Purge (Mac)' : '🧹 Purge Antigravity';
             }
           });
       }
@@ -482,9 +486,18 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
     }
     const bus = window.__AGY_SFX_BUS__;
     if (bus.ctx.state === 'suspended') bus.ctx.resume().catch(() => {});
+    extendSfxIdle(4500);
+    return bus;
+  }
+
+  function extendSfxIdle(ms = 4500) {
+    const wantDue = Date.now() + Math.max(4500, Number(ms) || 4500);
+    if (window.__AGY_SFX_IDLE_T__ && (window.__AGY_SFX_IDLE_DUE__ || 0) >= wantDue) return;
     if (window.__AGY_SFX_IDLE_T__) clearTimeout(window.__AGY_SFX_IDLE_T__);
+    window.__AGY_SFX_IDLE_DUE__ = wantDue;
     window.__AGY_SFX_IDLE_T__ = setTimeout(() => {
       window.__AGY_SFX_IDLE_T__ = 0;
+      window.__AGY_SFX_IDLE_DUE__ = 0;
       if (window.__AGY_BOOT_ACTIVE__) return;
       if (window.__AGY_SFX_CTX__) {
         try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
@@ -492,31 +505,95 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
         window.__AGY_SFX_BUS__ = null;
         window.__AGY_VOICE_CUE_CACHE__ = null;
       }
-    }, 4500);
-    return bus;
+    }, Math.max(250, wantDue - Date.now()));
   }
 
   const JARVIS_CUE_MAP = {
     online: 'assets/jarvis-cue-online.m4a',
     done: 'assets/jarvis-cue-done.m4a'
   };
+
+  function playViaHtmlAudio(mediaUrl, vol = 0.72, onOk, onErr) {
+    try {
+      const prev = window.__AGY_VOICE_HTML_AUDIO__;
+      if (prev) {
+        try { prev.pause(); prev.src = ''; } catch (e) {}
+      }
+      const a = new Audio(mediaUrl);
+      a.volume = Math.max(0, Math.min(1, Number(vol) || 0.72));
+      a.preload = 'auto';
+      const cleanupEl = () => {
+        if (window.__AGY_VOICE_HTML_AUDIO__ === a) window.__AGY_VOICE_HTML_AUDIO__ = null;
+        a.onended = null;
+        a.onerror = null;
+      };
+      a.onended = cleanupEl;
+      a.onerror = () => {
+        cleanupEl();
+        if (typeof onErr === 'function') onErr();
+      };
+      window.__AGY_VOICE_HTML_AUDIO__ = a;
+      const p = a.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => { if (typeof onOk === 'function') onOk(); })
+          .catch(() => { cleanupEl(); if (typeof onErr === 'function') onErr(); });
+      } else if (typeof onOk === 'function') {
+        onOk();
+      }
+      return true;
+    } catch (e) {
+      if (typeof onErr === 'function') onErr();
+      return false;
+    }
+  }
+
   function playJarvisVoiceCue(cueKey) {
     const st = getState();
     if (!st.jarvisMode || st.masterMute || st.bootSfx === false || st.jarvisVoiceCues === false) return false;
-    if (window.__AGY_BOOT_ACTIVE__ || document.hidden) return false;
+    if (window.__AGY_BOOT_ACTIVE__) return false;
+    if (cueKey !== 'done' && document.hidden) return false;
     const asset = JARVIS_CUE_MAP[cueKey];
     if (!asset || typeof resolveMediaUrl !== 'function') return false;
+    const url = resolveMediaUrl(asset);
+    if (!url) return false;
+
+    const cooldownMs = cueKey === 'done' ? 3000 : 6000;
+    const lastMap = window.__AGY_LAST_VOICE_CUE_MAP__ || (window.__AGY_LAST_VOICE_CUE_MAP__ = {});
+    const inflight = window.__AGY_VOICE_INFLIGHT__ || (window.__AGY_VOICE_INFLIGHT__ = {});
     const now = Date.now();
-    if ((now - (window.__AGY_LAST_VOICE_CUE_TS__ || 0)) < 8000) return false;
-    window.__AGY_LAST_VOICE_CUE_TS__ = now;
+    if ((now - (lastMap[cueKey] || 0)) < cooldownMs) return false;
+    if ((now - (inflight[cueKey] || 0)) < 4000) return false;
+    inflight[cueKey] = now;
+
+    const markPlayed = () => {
+      inflight[cueKey] = 0;
+      lastMap[cueKey] = Date.now();
+    };
+    const clearInflight = () => {
+      inflight[cueKey] = 0;
+    };
 
     const bus = getSharedSfxBus();
-    if (!bus) return false;
+    if (!bus) {
+      return playViaHtmlAudio(url, 0.72, markPlayed, clearInflight);
+    }
     const ac = bus.ctx;
+    let settled = false;
+    const fallbackHtml = () => {
+      if (settled) return;
+      settled = true;
+      playViaHtmlAudio(url, 0.72, markPlayed, clearInflight);
+    };
+
     const playBuf = (audioBuf) => {
-      if (!audioBuf || ac.state === 'closed') return;
-      const run = () => {
-        if (ac.state !== 'running') return;
+      if (!audioBuf || ac.state === 'closed') {
+        fallbackHtml();
+        return;
+      }
+      const startWebAudio = () => {
+        if (settled || ac.state !== 'running') return false;
+        settled = true;
+        extendSfxIdle(Math.ceil((audioBuf.duration || 2) * 1000) + 2200);
         const src = ac.createBufferSource();
         src.buffer = audioBuf;
         const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 175;
@@ -524,9 +601,23 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
         const vg = ac.createGain(); vg.gain.value = 1.25;
         src.connect(hp).connect(eq).connect(vg).connect(bus.dry);
         src.start();
+        markPlayed();
+        return true;
       };
-      if (ac.state === 'running') run();
-      else ac.resume().then(run).catch(() => {});
+      if (ac.state === 'running') {
+        startWebAudio();
+        return;
+      }
+      const fbT = setTimeout(fallbackHtml, 350);
+      ac.resume()
+        .then(() => {
+          clearTimeout(fbT);
+          if (!startWebAudio()) fallbackHtml();
+        })
+        .catch(() => {
+          clearTimeout(fbT);
+          fallbackHtml();
+        });
     };
 
     const cache = window.__AGY_VOICE_CUE_CACHE__ || (window.__AGY_VOICE_CUE_CACHE__ = {});
@@ -534,18 +625,42 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
       playBuf(cache[cueKey]);
       return true;
     }
-    const url = resolveMediaUrl(asset);
-    if (!url) return false;
+
+    const rawCache = window.__AGY_VOICE_RAW_CACHE__ || (window.__AGY_VOICE_RAW_CACHE__ = {});
+    const decodeAndPlay = (rawArr) => {
+      if (!rawArr || !rawArr.byteLength || ac.state === 'closed') {
+        fallbackHtml();
+        return Promise.resolve();
+      }
+      return ac.decodeAudioData(rawArr.slice(0))
+        .then((decoded) => {
+          if (!decoded) {
+            fallbackHtml();
+            return;
+          }
+          if (window.__AGY_VOICE_CUE_CACHE__) window.__AGY_VOICE_CUE_CACHE__[cueKey] = decoded;
+          playBuf(decoded);
+        })
+        .catch(() => fallbackHtml());
+    };
+
+    if (rawCache[cueKey]) {
+      decodeAndPlay(rawCache[cueKey]);
+      return true;
+    }
+
     const hdrs = window.__AGY_MEDIA_TOKEN__ ? { 'X-Agy-Token': String(window.__AGY_MEDIA_TOKEN__) } : {};
     fetch(url, { headers: hdrs })
       .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .then((arr) => (arr ? ac.decodeAudioData(arr) : null))
-      .then((decoded) => {
-        if (!decoded) return;
-        if (window.__AGY_VOICE_CUE_CACHE__) window.__AGY_VOICE_CUE_CACHE__[cueKey] = decoded;
-        playBuf(decoded);
+      .then((arr) => {
+        if (!arr || !arr.byteLength) {
+          fallbackHtml();
+          return;
+        }
+        if (window.__AGY_VOICE_RAW_CACHE__) window.__AGY_VOICE_RAW_CACHE__[cueKey] = arr;
+        return decodeAndPlay(arr);
       })
-      .catch(() => {});
+      .catch(() => fallbackHtml());
     return true;
   }
 
@@ -721,6 +836,12 @@ window.__AGY_LAZY_AMBIENT__ = function(ctx) {
     if (window.__AGY_SFX_IDLE_T__) {
       clearTimeout(window.__AGY_SFX_IDLE_T__);
       window.__AGY_SFX_IDLE_T__ = 0;
+    }
+    window.__AGY_SFX_IDLE_DUE__ = 0;
+    window.__AGY_VOICE_INFLIGHT__ = null;
+    if (window.__AGY_VOICE_HTML_AUDIO__) {
+      try { window.__AGY_VOICE_HTML_AUDIO__.pause(); window.__AGY_VOICE_HTML_AUDIO__.src = ''; } catch (e) {}
+      window.__AGY_VOICE_HTML_AUDIO__ = null;
     }
     if (window.__AGY_SFX_CTX__) {
       try { window.__AGY_SFX_CTX__.close().catch(() => {}); } catch (e) {}
